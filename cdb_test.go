@@ -150,10 +150,23 @@ func TestSidecar(t *testing.T) {
 		if err := cdb.ReadSidecar(ctx, lib, path); err != nil {
 			t.Fatal(err)
 		}
+		got, err := cdb.Load(ctx, lib)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range got.Analyses {
+			if (a.Selected == 1) != (a.Uuid == "a") {
+				t.Errorf("analysis %s selected = %d", a.Uuid, a.Selected)
+			}
+		}
 	})
 
 	t.Run("scope", func(t *testing.T) {
 		otherTrack := lib.Tracks[1].Uuid
+		victim := cdb.Analysis{Engine: "victim", TrackUuid: otherTrack, Uuid: cdb.NewID()}
+		if err := cdb.Save(ctx, main, cdb.Library{Analyses: []cdb.Analysis{victim}}); err != nil {
+			t.Fatal(err)
+		}
 		forged := filepath.Join(t.TempDir(), "forged.cdb")
 		if err := os.WriteFile(forged, written, 0o644); err != nil {
 			t.Fatal(err)
@@ -165,7 +178,10 @@ func TestSidecar(t *testing.T) {
 		if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys = OFF"); err != nil {
 			t.Fatal(err)
 		}
-		err = cdb.Save(ctx, conn, cdb.Library{Analyses: []cdb.Analysis{{Engine: "forged", TrackUuid: otherTrack, Uuid: cdb.NewID()}}})
+		err = cdb.Save(ctx, conn, cdb.Library{Analyses: []cdb.Analysis{
+			{Engine: "forged", TrackUuid: otherTrack, Uuid: cdb.NewID()},
+			{Engine: "stolen", TrackUuid: trackUUID, Uuid: victim.Uuid},
+		}})
 		conn.Close()
 		if err != nil {
 			t.Fatal(err)
@@ -180,6 +196,9 @@ func TestSidecar(t *testing.T) {
 		for _, a := range got.Analyses {
 			if a.Engine == "forged" {
 				t.Error("ReadSidecar copied another track's analysis")
+			}
+			if a.Uuid == victim.Uuid && (a.TrackUuid != otherTrack || a.Engine != "victim") {
+				t.Errorf("ReadSidecar rewrote another track's analysis: %+v", a)
 			}
 		}
 	})
@@ -356,7 +375,7 @@ func TestMerge(t *testing.T) {
 		first, second, kept, shadowed, cue := cdb.NewID(), cdb.NewID(), cdb.NewID(), cdb.NewID(), cdb.NewID()
 		lib := cdb.Library{
 			Analyses: []cdb.Analysis{
-				{Engine: "rekordbox", Selected: 1, TrackUuid: first, Uuid: kept},
+				{Engine: "rekordbox", TrackUuid: first, Uuid: kept},
 				{Engine: "rekordbox", Selected: 1, TrackUuid: second, Uuid: shadowed},
 			},
 			Assets: []cdb.Asset{
@@ -380,6 +399,9 @@ func TestMerge(t *testing.T) {
 		for _, a := range got.Analyses {
 			if a.Uuid == shadowed {
 				t.Error("kept an analysis whose assets were dropped")
+			}
+			if a.Uuid == kept && a.Selected != 1 {
+				t.Error("kept analysis not selected in place of the dropped one")
 			}
 		}
 		i := slices.IndexFunc(got.Cues, func(c cdb.Cue) bool { return c.Uuid == cue })

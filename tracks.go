@@ -153,6 +153,26 @@ func dropShadowedAnalyses(ctx context.Context, q *Queries, from, into string) er
 			shadowed[*a.AnalysisUuid] = owner
 		}
 	}
+	if len(shadowed) == 0 {
+		return nil
+	}
+	keptAnalyses, err := q.ListTrackAnalyses(ctx, into)
+	if err != nil {
+		return err
+	}
+	analyses, err := q.ListTrackAnalyses(ctx, from)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(keptAnalyses, func(a Analysis) bool { return a.Selected == 1 }) {
+		for _, a := range analyses {
+			if owner, ok := shadowed[a.Uuid]; ok && a.Selected == 1 {
+				if err := q.SelectAnalysis(ctx, SelectAnalysisParams{TrackUuid: into, Uuid: owner}); err != nil {
+					return err
+				}
+			}
+		}
+	}
 	for analysis, owner := range shadowed {
 		if err := q.MergeCueAnalysis(ctx, MergeCueAnalysisParams{From: &analysis, Into: &owner}); err != nil {
 			return err

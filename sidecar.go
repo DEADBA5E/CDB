@@ -89,7 +89,7 @@ func ReadSidecar(ctx context.Context, db *sql.DB, path string) error {
 	}
 	defer tx.Rollback()
 	for _, table := range []string{"artists", "albums", "tracks"} {
-		if err := mergeTable(ctx, tx, table, "true"); err != nil {
+		if err := mergeTable(ctx, tx, table, "true", "true"); err != nil {
 			return err
 		}
 	}
@@ -109,14 +109,14 @@ func ReadSidecar(ctx context.Context, db *sql.DB, path string) error {
 		if _, err := tx.ExecContext(ctx, stmt); err != nil {
 			return errors.Wrapf(err, "cdb: sidecar prune %s", table)
 		}
-		if err := mergeTable(ctx, tx, table, "track_uuid IN (SELECT uuid FROM side.tracks)"); err != nil {
+		if err := mergeTable(ctx, tx, table, "track_uuid IN (SELECT uuid FROM side.tracks)", "track_uuid = excluded.track_uuid"); err != nil {
 			return err
 		}
 	}
 	return errors.Wrap(tx.Commit(), "cdb: sidecar")
 }
 
-func mergeTable(ctx context.Context, tx *sql.Tx, table, where string) error {
+func mergeTable(ctx context.Context, tx *sql.Tx, table, where, owned string) error {
 	rows, err := tx.QueryContext(ctx, "SELECT name FROM pragma_table_info(?) ORDER BY cid", table)
 	if err != nil {
 		return errors.Wrapf(err, "cdb: sidecar %s", table)
@@ -136,7 +136,7 @@ func mergeTable(ctx context.Context, tx *sql.Tx, table, where string) error {
 	}
 	rows.Close()
 	list := strings.Join(cols, ", ")
-	stmt := fmt.Sprintf("INSERT INTO main.%[1]s (%[2]s) SELECT %[2]s FROM side.%[1]s WHERE %[4]s ORDER BY rowid ON CONFLICT (uuid) DO UPDATE SET %[3]s", table, list, strings.Join(sets, ", "), where)
+	stmt := fmt.Sprintf("INSERT INTO main.%[1]s (%[2]s) SELECT %[2]s FROM side.%[1]s WHERE %[4]s ORDER BY rowid ON CONFLICT (uuid) DO UPDATE SET %[3]s WHERE %[5]s", table, list, strings.Join(sets, ", "), where, owned)
 	_, err = tx.ExecContext(ctx, stmt)
 	return errors.Wrapf(err, "cdb: sidecar merge %s", table)
 }
