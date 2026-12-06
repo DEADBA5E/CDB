@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"embed"
 	"io/fs"
+	"net/url"
 	"strings"
 
 	"github.com/cockroachdb/errors"
@@ -17,12 +18,10 @@ var migrations embed.FS
 
 var pragmas = []string{"busy_timeout(5000)", "foreign_keys(1)", "journal_mode(WAL)"}
 
-func Connect(dsn string) (*sql.DB, error) {
-	sep := "?"
-	if strings.Contains(dsn, "?") {
-		sep = "&"
-	}
-	conn, err := sql.Open("sqlite", dsn+sep+"_pragma="+strings.Join(pragmas, "&_pragma="))
+func Connect(path string) (*sql.DB, error) {
+	query := url.Values{"_pragma": pragmas, "_txlock": {"immediate"}}
+	u := url.URL{Opaque: url.PathEscape(path), RawQuery: query.Encode(), Scheme: "file"}
+	conn, err := sql.Open("sqlite", u.String())
 	if err != nil {
 		return nil, errors.Wrap(err, "cdb: open")
 	}
@@ -30,8 +29,8 @@ func Connect(dsn string) (*sql.DB, error) {
 	return conn, nil
 }
 
-func Open(ctx context.Context, dsn string) (*sql.DB, error) {
-	conn, err := Connect(dsn)
+func Open(ctx context.Context, path string) (*sql.DB, error) {
+	conn, err := Connect(path)
 	if err != nil {
 		return nil, err
 	}

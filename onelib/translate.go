@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"math"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,8 +18,6 @@ const (
 	Engine      = "rekordbox"
 	LibraryPath = "PIONEER/rekordbox/exportLibrary.db"
 	dateFormat  = "2006-01-02"
-	metaPrefix  = "onelibrary."
-	metaSchema  = metaPrefix + "schema"
 	ns          = "onelibrary"
 )
 
@@ -49,6 +48,13 @@ var anlzExts = []string{".DAT", ".EXT", ".2EX"}
 type storedTable struct {
 	Columns []string `json:"columns"`
 	Rows    [][]any  `json:"rows"`
+}
+
+type catalogExt struct {
+	Albums  []string               `json:"albums,omitempty"`
+	Artists []string               `json:"artists,omitempty"`
+	Schema  []string               `json:"schema"`
+	Tables  map[string]storedTable `json:"tables"`
 }
 
 type defaults struct {
@@ -82,7 +88,7 @@ func normalizeStored(t storedTable) storedTable {
 
 func handled(name string) bool {
 	switch name {
-	case "content", "cue", "recommendedLike":
+	case "album", "artist", "content", "cue", "recommendedLike":
 		return true
 	}
 	for _, l := range listTables {
@@ -296,4 +302,8 @@ func pinFrom(residuals []Row, col string) func(int) (int64, bool) {
 		}
 		return id(v), true
 	}
+}
+
+func itoa(i int64) string {
+	return strconv.FormatInt(i, 10)
 }

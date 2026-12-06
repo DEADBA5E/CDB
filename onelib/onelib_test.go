@@ -3,6 +3,7 @@ package onelib_test
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -68,7 +69,8 @@ func TestWired(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if _, err := onelib.Import(ctx, db, fixture); err != nil {
+	imported, err := onelib.Import(ctx, db, fixture)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -82,7 +84,7 @@ func TestWired(t *testing.T) {
 
 	t.Run("roundtrip", func(t *testing.T) {
 		out := t.TempDir()
-		if err := onelib.Export(ctx, db, out); err != nil {
+		if err := onelib.Export(ctx, db, imported.Uuid, out); err != nil {
 			t.Fatal(err)
 		}
 		want, err := onelib.ReadFile(ctx, filepath.Join(fixture, onelib.LibraryPath))
@@ -140,6 +142,14 @@ func golden(t *testing.T, path string, lib cdb.Library) {
 	for i := range lib.Assets {
 		lib.Assets[i].Data = nil
 	}
+	for i, c := range lib.Catalogs {
+		if c.Uri == nil || !filepath.IsAbs(*c.Uri) {
+			t.Errorf("catalog uri = %v; want an absolute path", c.Uri)
+			continue
+		}
+		uri := filepath.Base(*c.Uri)
+		lib.Catalogs[i].Uri = &uri
+	}
 	raw, err := json.MarshalIndent(lib, "", "  ")
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +204,7 @@ func TestNative(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := t.TempDir()
-	if err := onelib.Export(ctx, src, out); err != nil {
+	if err := onelib.Export(ctx, src, "", out); err != nil {
 		t.Fatal(err)
 	}
 	dst, err := cdb.Open(ctx, filepath.Join(t.TempDir(), "again.cdb"))
@@ -202,7 +212,10 @@ func TestNative(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer dst.Close()
-	got, err := onelib.Import(ctx, dst, out)
+	if _, err := onelib.Import(ctx, dst, out); err != nil {
+		t.Fatal(err)
+	}
+	got, err := cdb.Load(ctx, dst)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +226,7 @@ func TestNative(t *testing.T) {
 		}
 		g, w := got.Tracks[0], lib.Tracks[0]
 		g.Ext, g.Uuid, w.Uuid = nil, "", ""
-		g.Color, g.Lyricist = nil, nil
+		g.AlbumUuid, g.Color, g.Lyricist = nil, nil, nil
 		w.FileSize, w.Bitrate = g.FileSize, g.Bitrate
 		gj, _ := json.Marshal(g)
 		wj, _ := json.Marshal(w)
@@ -234,6 +247,112 @@ func TestNative(t *testing.T) {
 	t.Run("assets", func(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(out, "shaders/b.glsl")); err != nil {
 			t.Errorf("shader not exported: %v", err)
+		}
+	})
+}
+
+func TestCatalogs(t *testing.T) {
+	ctx := context.Background()
+	audio := []byte("not really an mp3")
+	device := func(t *testing.T) string {
+		dir := t.TempDir()
+		if err := os.CopyFS(dir, os.DirFS(fixture)); err != nil {
+			t.Fatal(err)
+		}
+		p := filepath.Join(dir, "Contents/Various Artists/The WIRED CD _ Rip. Sample. Mash. Share_/12.mp3")
+		if err := os.WriteFile(p, audio, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	open := func(t *testing.T) *sql.DB {
+		db, err := cdb.Open(ctx, filepath.Join(t.TempDir(), "lib.cdb"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { db.Close() })
+		return db
+	}
+	exportedPath := func(t *testing.T, db *sql.DB, catalog string) string {
+		out := t.TempDir()
+		if err := onelib.Export(ctx, db, catalog, out); err != nil {
+			t.Fatal(err)
+		}
+		got, err := onelib.ReadFile(ctx, filepath.Join(out, onelib.LibraryPath))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rows := got.Tables["content"].Rows; len(rows) != 1 {
+			t.Fatalf("%d content rows; want 1", len(rows))
+		}
+		return got.Tables["content"].Rows[0]["path"].(string)
+	}
+
+	t.Run("dedupe", func(t *testing.T) {
+		t.Parallel()
+		db := open(t)
+		if _, err := onelib.Import(ctx, db, device(t)); err != nil {
+			t.Fatal(err)
+		}
+		first, err := cdb.Load(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := onelib.Import(ctx, db, device(t)); err != nil {
+			t.Fatal(err)
+		}
+		lib, err := cdb.Load(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(lib.Tracks) != 1 || len(lib.CatalogTracks) != 2 || len(lib.Catalogs) != 2 {
+			t.Fatalf("%d tracks, %d catalog tracks, %d catalogs; want 1, 2, 2", len(lib.Tracks), len(lib.CatalogTracks), len(lib.Catalogs))
+		}
+		if lib.Tracks[0].Uuid != first.Tracks[0].Uuid {
+			t.Errorf("kept track %s; want the first import's %s", lib.Tracks[0].Uuid, first.Tracks[0].Uuid)
+		}
+		for _, c := range lib.Catalogs {
+			exportedPath(t, db, c.Uuid)
+		}
+	})
+
+	t.Run("replace", func(t *testing.T) {
+		t.Parallel()
+		db := open(t)
+		catalog, err := onelib.Import(ctx, db, fixture)
+		if err != nil {
+			t.Fatal(err)
+		}
+		imported, err := cdb.Load(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := imported.Tracks[0]
+		upgrade := old
+		upgrade.Uuid, upgrade.AlbumUuid, upgrade.Ext = cdb.NewID(), nil, nil
+		flac := "Contents/Various Artists/12.flac"
+		upgrade.FilePath = &flac
+		if err := cdb.Save(ctx, db, cdb.Library{Tracks: []cdb.Track{upgrade}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := cdb.Link(ctx, db, cdb.LinkReplaces, upgrade.Uuid, old.Uuid); err != nil {
+			t.Fatal(err)
+		}
+		if got := exportedPath(t, db, catalog.Uuid); got != "/"+flac {
+			t.Errorf("exported path %s; want the replacement /%s", got, flac)
+		}
+		lib, err := cdb.Load(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := lib.Resolve(old.Uuid); got != upgrade.Uuid {
+			t.Errorf("Resolve(old) = %s; want %s", got, upgrade.Uuid)
+		}
+		if err := cdb.Unlink(ctx, db, cdb.LinkReplaces, upgrade.Uuid, old.Uuid); err != nil {
+			t.Fatal(err)
+		}
+		if got := exportedPath(t, db, catalog.Uuid); got == "/"+flac {
+			t.Error("export still follows a removed link")
 		}
 	})
 }

@@ -9,8 +9,53 @@ import (
 	"context"
 )
 
+const deleteAnalysis = `-- name: DeleteAnalysis :exec
+DELETE FROM analyses WHERE uuid = ?
+`
+
+func (q *Queries) DeleteAnalysis(ctx context.Context, uuid string) error {
+	_, err := q.db.ExecContext(ctx, deleteAnalysis, uuid)
+	return err
+}
+
+const deleteCue = `-- name: DeleteCue :exec
+DELETE FROM cues WHERE uuid = ?
+`
+
+func (q *Queries) DeleteCue(ctx context.Context, uuid string) error {
+	_, err := q.db.ExecContext(ctx, deleteCue, uuid)
+	return err
+}
+
+const deleteTrack = `-- name: DeleteTrack :execrows
+DELETE FROM tracks WHERE uuid = ?
+`
+
+func (q *Queries) DeleteTrack(ctx context.Context, uuid string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteTrack, uuid)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteTrackLink = `-- name: DeleteTrackLink :exec
+DELETE FROM track_links WHERE track_uuid = ? AND other_uuid = ? AND kind = ?
+`
+
+type DeleteTrackLinkParams struct {
+	TrackUuid string
+	OtherUuid string
+	Kind      string
+}
+
+func (q *Queries) DeleteTrackLink(ctx context.Context, arg DeleteTrackLinkParams) error {
+	_, err := q.db.ExecContext(ctx, deleteTrackLink, arg.TrackUuid, arg.OtherUuid, arg.Kind)
+	return err
+}
+
 const getTrack = `-- name: GetTrack :one
-SELECT added_at, album, album_artist, artist, bitrate, color, comment, composer, created_at, disc_number, duration, ext, file_path, file_size, genre, isrc, "key", label, lyricist, mix_name, original_artist, play_count, rating, release_date, remixer, sample_depth, sample_rate, tempo, title, track_number, uuid, year FROM tracks WHERE uuid = ?
+SELECT added_at, album, album_artist, album_uuid, artist, bitrate, color, comment, composer, created_at, disc_number, duration, ext, file_path, file_size, genre, isrc, "key", label, lyricist, mix_name, original_artist, play_count, rating, release_date, remixer, sample_depth, sample_rate, tempo, title, track_number, uuid, year FROM tracks WHERE uuid = ?
 `
 
 func (q *Queries) GetTrack(ctx context.Context, uuid string) (Track, error) {
@@ -20,6 +65,7 @@ func (q *Queries) GetTrack(ctx context.Context, uuid string) (Track, error) {
 		&i.AddedAt,
 		&i.Album,
 		&i.AlbumArtist,
+		&i.AlbumUuid,
 		&i.Artist,
 		&i.Bitrate,
 		&i.Color,
@@ -51,6 +97,27 @@ func (q *Queries) GetTrack(ctx context.Context, uuid string) (Track, error) {
 		&i.Year,
 	)
 	return i, err
+}
+
+const insertAlbum = `-- name: InsertAlbum :exec
+INSERT INTO albums (artist_uuid, ext, name, uuid) VALUES (?, ?, ?, ?)
+`
+
+type InsertAlbumParams struct {
+	ArtistUuid *string
+	Ext        *string
+	Name       string
+	Uuid       string
+}
+
+func (q *Queries) InsertAlbum(ctx context.Context, arg InsertAlbumParams) error {
+	_, err := q.db.ExecContext(ctx, insertAlbum,
+		arg.ArtistUuid,
+		arg.Ext,
+		arg.Name,
+		arg.Uuid,
+	)
+	return err
 }
 
 const insertAnalysis = `-- name: InsertAnalysis :exec
@@ -89,6 +156,21 @@ func (q *Queries) InsertAnalysis(ctx context.Context, arg InsertAnalysisParams) 
 	return err
 }
 
+const insertArtist = `-- name: InsertArtist :exec
+INSERT INTO artists (ext, name, uuid) VALUES (?, ?, ?)
+`
+
+type InsertArtistParams struct {
+	Ext  *string
+	Name string
+	Uuid string
+}
+
+func (q *Queries) InsertArtist(ctx context.Context, arg InsertArtistParams) error {
+	_, err := q.db.ExecContext(ctx, insertArtist, arg.Ext, arg.Name, arg.Uuid)
+	return err
+}
+
 const insertAsset = `-- name: InsertAsset :exec
 INSERT INTO assets (analysis_uuid, data, ext, kind, mime, path, sha256, size, track_uuid, uuid)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -117,6 +199,63 @@ func (q *Queries) InsertAsset(ctx context.Context, arg InsertAssetParams) error 
 		arg.Path,
 		arg.Sha256,
 		arg.Size,
+		arg.TrackUuid,
+		arg.Uuid,
+	)
+	return err
+}
+
+const insertCatalog = `-- name: InsertCatalog :exec
+INSERT INTO catalogs (created_at, ext, kind, name, uri, uuid) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertCatalogParams struct {
+	CreatedAt *Time
+	Ext       *string
+	Kind      string
+	Name      *string
+	Uri       *string
+	Uuid      string
+}
+
+func (q *Queries) InsertCatalog(ctx context.Context, arg InsertCatalogParams) error {
+	_, err := q.db.ExecContext(ctx, insertCatalog,
+		arg.CreatedAt,
+		arg.Ext,
+		arg.Kind,
+		arg.Name,
+		arg.Uri,
+		arg.Uuid,
+	)
+	return err
+}
+
+const insertCatalogTrack = `-- name: InsertCatalogTrack :exec
+INSERT INTO catalog_tracks (catalog_uuid, ext, file_sha256, file_size, path, seen_at, source_id, track_uuid, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertCatalogTrackParams struct {
+	CatalogUuid string
+	Ext         *string
+	FileSha256  *string
+	FileSize    *int64
+	Path        *string
+	SeenAt      *Time
+	SourceID    string
+	TrackUuid   string
+	Uuid        string
+}
+
+func (q *Queries) InsertCatalogTrack(ctx context.Context, arg InsertCatalogTrackParams) error {
+	_, err := q.db.ExecContext(ctx, insertCatalogTrack,
+		arg.CatalogUuid,
+		arg.Ext,
+		arg.FileSha256,
+		arg.FileSize,
+		arg.Path,
+		arg.SeenAt,
+		arg.SourceID,
 		arg.TrackUuid,
 		arg.Uuid,
 	)
@@ -164,21 +303,23 @@ func (q *Queries) InsertCue(ctx context.Context, arg InsertCueParams) error {
 }
 
 const insertPlaylist = `-- name: InsertPlaylist :exec
-INSERT INTO playlists (ext, folder, kind, name, parent_uuid, position, uuid) VALUES (?, ?, ?, ?, ?, ?, ?)
+INSERT INTO playlists (catalog_uuid, ext, folder, kind, name, parent_uuid, position, uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertPlaylistParams struct {
-	Ext        *string
-	Folder     int64
-	Kind       string
-	Name       *string
-	ParentUuid *string
-	Position   int64
-	Uuid       string
+	CatalogUuid *string
+	Ext         *string
+	Folder      int64
+	Kind        string
+	Name        *string
+	ParentUuid  *string
+	Position    int64
+	Uuid        string
 }
 
 func (q *Queries) InsertPlaylist(ctx context.Context, arg InsertPlaylistParams) error {
 	_, err := q.db.ExecContext(ctx, insertPlaylist,
+		arg.CatalogUuid,
 		arg.Ext,
 		arg.Folder,
 		arg.Kind,
@@ -213,16 +354,17 @@ func (q *Queries) InsertPlaylistItem(ctx context.Context, arg InsertPlaylistItem
 
 const insertTrack = `-- name: InsertTrack :exec
 INSERT INTO tracks (
-  added_at, album, album_artist, artist, bitrate, color, comment, composer, created_at, disc_number, duration, ext,
+  added_at, album, album_artist, album_uuid, artist, bitrate, color, comment, composer, created_at, disc_number, duration, ext,
   file_path, file_size, genre, isrc, "key", label, lyricist, mix_name, original_artist, play_count, rating,
   release_date, remixer, sample_depth, sample_rate, tempo, title, track_number, uuid, year
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertTrackParams struct {
 	AddedAt        *Time
 	Album          *string
 	AlbumArtist    *string
+	AlbumUuid      *string
 	Artist         *string
 	Bitrate        *int64
 	Color          *string
@@ -259,6 +401,7 @@ func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) error 
 		arg.AddedAt,
 		arg.Album,
 		arg.AlbumArtist,
+		arg.AlbumUuid,
 		arg.Artist,
 		arg.Bitrate,
 		arg.Color,
@@ -292,6 +435,80 @@ func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) error 
 	return err
 }
 
+const insertTrackArtist = `-- name: InsertTrackArtist :exec
+INSERT INTO track_artists (artist_uuid, position, role, track_uuid) VALUES (?, ?, ?, ?)
+`
+
+type InsertTrackArtistParams struct {
+	ArtistUuid string
+	Position   int64
+	Role       string
+	TrackUuid  string
+}
+
+func (q *Queries) InsertTrackArtist(ctx context.Context, arg InsertTrackArtistParams) error {
+	_, err := q.db.ExecContext(ctx, insertTrackArtist,
+		arg.ArtistUuid,
+		arg.Position,
+		arg.Role,
+		arg.TrackUuid,
+	)
+	return err
+}
+
+const insertTrackLink = `-- name: InsertTrackLink :exec
+INSERT INTO track_links (ext, kind, other_uuid, track_uuid) VALUES (?, ?, ?, ?)
+`
+
+type InsertTrackLinkParams struct {
+	Ext       *string
+	Kind      string
+	OtherUuid string
+	TrackUuid string
+}
+
+func (q *Queries) InsertTrackLink(ctx context.Context, arg InsertTrackLinkParams) error {
+	_, err := q.db.ExecContext(ctx, insertTrackLink,
+		arg.Ext,
+		arg.Kind,
+		arg.OtherUuid,
+		arg.TrackUuid,
+	)
+	return err
+}
+
+const listAlbums = `-- name: ListAlbums :many
+SELECT artist_uuid, ext, name, uuid FROM albums ORDER BY rowid
+`
+
+func (q *Queries) ListAlbums(ctx context.Context) ([]Album, error) {
+	rows, err := q.db.QueryContext(ctx, listAlbums)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Album{}
+	for rows.Next() {
+		var i Album
+		if err := rows.Scan(
+			&i.ArtistUuid,
+			&i.Ext,
+			&i.Name,
+			&i.Uuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAnalyses = `-- name: ListAnalyses :many
 SELECT created_at, engine, ext, "key", lufs, peak, selected, tempo, track_uuid, uuid, version FROM analyses ORDER BY rowid
 `
@@ -318,6 +535,33 @@ func (q *Queries) ListAnalyses(ctx context.Context) ([]Analysis, error) {
 			&i.Uuid,
 			&i.Version,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listArtists = `-- name: ListArtists :many
+SELECT ext, name, uuid FROM artists ORDER BY rowid
+`
+
+func (q *Queries) ListArtists(ctx context.Context) ([]Artist, error) {
+	rows, err := q.db.QueryContext(ctx, listArtists)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Artist{}
+	for rows.Next() {
+		var i Artist
+		if err := rows.Scan(&i.Ext, &i.Name, &i.Uuid); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -369,6 +613,77 @@ func (q *Queries) ListAssets(ctx context.Context) ([]Asset, error) {
 	return items, nil
 }
 
+const listCatalogTracks = `-- name: ListCatalogTracks :many
+SELECT catalog_uuid, ext, file_sha256, file_size, path, seen_at, source_id, track_uuid, uuid FROM catalog_tracks ORDER BY rowid
+`
+
+func (q *Queries) ListCatalogTracks(ctx context.Context) ([]CatalogTrack, error) {
+	rows, err := q.db.QueryContext(ctx, listCatalogTracks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogTrack{}
+	for rows.Next() {
+		var i CatalogTrack
+		if err := rows.Scan(
+			&i.CatalogUuid,
+			&i.Ext,
+			&i.FileSha256,
+			&i.FileSize,
+			&i.Path,
+			&i.SeenAt,
+			&i.SourceID,
+			&i.TrackUuid,
+			&i.Uuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCatalogs = `-- name: ListCatalogs :many
+SELECT created_at, ext, kind, name, uri, uuid FROM catalogs ORDER BY rowid
+`
+
+func (q *Queries) ListCatalogs(ctx context.Context) ([]Catalog, error) {
+	rows, err := q.db.QueryContext(ctx, listCatalogs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Catalog{}
+	for rows.Next() {
+		var i Catalog
+		if err := rows.Scan(
+			&i.CreatedAt,
+			&i.Ext,
+			&i.Kind,
+			&i.Name,
+			&i.Uri,
+			&i.Uuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCues = `-- name: ListCues :many
 SELECT active_loop, analysis_uuid, color, comment, end_us, ext, kind, loop_denominator, loop_numerator, start_us, track_uuid, uuid FROM cues ORDER BY rowid
 `
@@ -396,6 +711,41 @@ func (q *Queries) ListCues(ctx context.Context) ([]Cue, error) {
 			&i.TrackUuid,
 			&i.Uuid,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listDuplicateFiles = `-- name: ListDuplicateFiles :many
+SELECT file_sha256, group_concat(DISTINCT track_uuid) AS track_uuids FROM catalog_tracks
+WHERE file_sha256 IS NOT NULL
+GROUP BY file_sha256 HAVING count(DISTINCT track_uuid) > 1
+ORDER BY file_sha256
+`
+
+type ListDuplicateFilesRow struct {
+	FileSha256 *string
+	TrackUuids string
+}
+
+func (q *Queries) ListDuplicateFiles(ctx context.Context) ([]ListDuplicateFilesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listDuplicateFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDuplicateFilesRow{}
+	for rows.Next() {
+		var i ListDuplicateFilesRow
+		if err := rows.Scan(&i.FileSha256, &i.TrackUuids); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -469,7 +819,7 @@ func (q *Queries) ListPlaylistItems(ctx context.Context) ([]PlaylistItem, error)
 }
 
 const listPlaylists = `-- name: ListPlaylists :many
-SELECT ext, folder, kind, name, parent_uuid, position, uuid FROM playlists ORDER BY rowid
+SELECT catalog_uuid, ext, folder, kind, name, parent_uuid, position, uuid FROM playlists ORDER BY rowid
 `
 
 func (q *Queries) ListPlaylists(ctx context.Context) ([]Playlist, error) {
@@ -482,6 +832,7 @@ func (q *Queries) ListPlaylists(ctx context.Context) ([]Playlist, error) {
 	for rows.Next() {
 		var i Playlist
 		if err := rows.Scan(
+			&i.CatalogUuid,
 			&i.Ext,
 			&i.Folder,
 			&i.Kind,
@@ -542,6 +893,70 @@ func (q *Queries) ListTrackAnalyses(ctx context.Context, trackUuid string) ([]An
 	return items, nil
 }
 
+const listTrackArtists = `-- name: ListTrackArtists :many
+SELECT artist_uuid, position, role, track_uuid FROM track_artists ORDER BY rowid
+`
+
+func (q *Queries) ListTrackArtists(ctx context.Context) ([]TrackArtist, error) {
+	rows, err := q.db.QueryContext(ctx, listTrackArtists)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TrackArtist{}
+	for rows.Next() {
+		var i TrackArtist
+		if err := rows.Scan(
+			&i.ArtistUuid,
+			&i.Position,
+			&i.Role,
+			&i.TrackUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrackAssetPaths = `-- name: ListTrackAssetPaths :many
+SELECT analysis_uuid, path FROM assets WHERE track_uuid = ? ORDER BY rowid
+`
+
+type ListTrackAssetPathsRow struct {
+	AnalysisUuid *string
+	Path         string
+}
+
+func (q *Queries) ListTrackAssetPaths(ctx context.Context, trackUuid *string) ([]ListTrackAssetPathsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTrackAssetPaths, trackUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTrackAssetPathsRow{}
+	for rows.Next() {
+		var i ListTrackAssetPathsRow
+		if err := rows.Scan(&i.AnalysisUuid, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrackAssets = `-- name: ListTrackAssets :many
 SELECT analysis_uuid, data, ext, kind, mime, path, sha256, size, track_uuid, uuid FROM assets WHERE track_uuid = ? ORDER BY rowid
 `
@@ -580,8 +995,80 @@ func (q *Queries) ListTrackAssets(ctx context.Context, trackUuid *string) ([]Ass
 	return items, nil
 }
 
+const listTrackCues = `-- name: ListTrackCues :many
+SELECT active_loop, analysis_uuid, color, comment, end_us, ext, kind, loop_denominator, loop_numerator, start_us, track_uuid, uuid FROM cues WHERE track_uuid = ? ORDER BY rowid
+`
+
+func (q *Queries) ListTrackCues(ctx context.Context, trackUuid string) ([]Cue, error) {
+	rows, err := q.db.QueryContext(ctx, listTrackCues, trackUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Cue{}
+	for rows.Next() {
+		var i Cue
+		if err := rows.Scan(
+			&i.ActiveLoop,
+			&i.AnalysisUuid,
+			&i.Color,
+			&i.Comment,
+			&i.EndUs,
+			&i.Ext,
+			&i.Kind,
+			&i.LoopDenominator,
+			&i.LoopNumerator,
+			&i.StartUs,
+			&i.TrackUuid,
+			&i.Uuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrackLinks = `-- name: ListTrackLinks :many
+SELECT ext, kind, other_uuid, track_uuid FROM track_links ORDER BY rowid
+`
+
+func (q *Queries) ListTrackLinks(ctx context.Context) ([]TrackLink, error) {
+	rows, err := q.db.QueryContext(ctx, listTrackLinks)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TrackLink{}
+	for rows.Next() {
+		var i TrackLink
+		if err := rows.Scan(
+			&i.Ext,
+			&i.Kind,
+			&i.OtherUuid,
+			&i.TrackUuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTracks = `-- name: ListTracks :many
-SELECT added_at, album, album_artist, artist, bitrate, color, comment, composer, created_at, disc_number, duration, ext, file_path, file_size, genre, isrc, "key", label, lyricist, mix_name, original_artist, play_count, rating, release_date, remixer, sample_depth, sample_rate, tempo, title, track_number, uuid, year FROM tracks ORDER BY rowid
+SELECT added_at, album, album_artist, album_uuid, artist, bitrate, color, comment, composer, created_at, disc_number, duration, ext, file_path, file_size, genre, isrc, "key", label, lyricist, mix_name, original_artist, play_count, rating, release_date, remixer, sample_depth, sample_rate, tempo, title, track_number, uuid, year FROM tracks ORDER BY rowid
 `
 
 func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
@@ -597,6 +1084,7 @@ func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
 			&i.AddedAt,
 			&i.Album,
 			&i.AlbumArtist,
+			&i.AlbumUuid,
 			&i.Artist,
 			&i.Bitrate,
 			&i.Color,
@@ -640,6 +1128,132 @@ func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
 	return items, nil
 }
 
+const mergeAnalyses = `-- name: MergeAnalyses :exec
+UPDATE analyses SET track_uuid = ?1 WHERE track_uuid = ?2
+`
+
+type MergeAnalysesParams struct {
+	Into string
+	From string
+}
+
+func (q *Queries) MergeAnalyses(ctx context.Context, arg MergeAnalysesParams) error {
+	_, err := q.db.ExecContext(ctx, mergeAnalyses, arg.Into, arg.From)
+	return err
+}
+
+const mergeAssets = `-- name: MergeAssets :exec
+UPDATE OR IGNORE assets SET track_uuid = ?1 WHERE track_uuid = ?2
+`
+
+type MergeAssetsParams struct {
+	Into *string
+	From *string
+}
+
+func (q *Queries) MergeAssets(ctx context.Context, arg MergeAssetsParams) error {
+	_, err := q.db.ExecContext(ctx, mergeAssets, arg.Into, arg.From)
+	return err
+}
+
+const mergeCatalogTracks = `-- name: MergeCatalogTracks :exec
+UPDATE catalog_tracks SET track_uuid = ?1 WHERE track_uuid = ?2
+`
+
+type MergeCatalogTracksParams struct {
+	Into string
+	From string
+}
+
+func (q *Queries) MergeCatalogTracks(ctx context.Context, arg MergeCatalogTracksParams) error {
+	_, err := q.db.ExecContext(ctx, mergeCatalogTracks, arg.Into, arg.From)
+	return err
+}
+
+const mergeCueAnalysis = `-- name: MergeCueAnalysis :exec
+UPDATE cues SET analysis_uuid = ?1 WHERE analysis_uuid = ?2
+`
+
+type MergeCueAnalysisParams struct {
+	Into *string
+	From *string
+}
+
+func (q *Queries) MergeCueAnalysis(ctx context.Context, arg MergeCueAnalysisParams) error {
+	_, err := q.db.ExecContext(ctx, mergeCueAnalysis, arg.Into, arg.From)
+	return err
+}
+
+const mergeCueItems = `-- name: MergeCueItems :exec
+UPDATE playlist_items SET cue_uuid = ?1 WHERE cue_uuid = ?2
+`
+
+type MergeCueItemsParams struct {
+	Into *string
+	From *string
+}
+
+func (q *Queries) MergeCueItems(ctx context.Context, arg MergeCueItemsParams) error {
+	_, err := q.db.ExecContext(ctx, mergeCueItems, arg.Into, arg.From)
+	return err
+}
+
+const mergeCues = `-- name: MergeCues :exec
+UPDATE cues SET track_uuid = ?1 WHERE track_uuid = ?2
+`
+
+type MergeCuesParams struct {
+	Into string
+	From string
+}
+
+func (q *Queries) MergeCues(ctx context.Context, arg MergeCuesParams) error {
+	_, err := q.db.ExecContext(ctx, mergeCues, arg.Into, arg.From)
+	return err
+}
+
+const mergePlaylistItems = `-- name: MergePlaylistItems :exec
+UPDATE playlist_items SET track_uuid = ?1 WHERE track_uuid = ?2
+`
+
+type MergePlaylistItemsParams struct {
+	Into *string
+	From *string
+}
+
+func (q *Queries) MergePlaylistItems(ctx context.Context, arg MergePlaylistItemsParams) error {
+	_, err := q.db.ExecContext(ctx, mergePlaylistItems, arg.Into, arg.From)
+	return err
+}
+
+const mergeTrackLinks = `-- name: MergeTrackLinks :exec
+UPDATE OR IGNORE track_links SET track_uuid = ?1 WHERE track_uuid = ?2 AND other_uuid <> ?1
+`
+
+type MergeTrackLinksParams struct {
+	Into string
+	From string
+}
+
+func (q *Queries) MergeTrackLinks(ctx context.Context, arg MergeTrackLinksParams) error {
+	_, err := q.db.ExecContext(ctx, mergeTrackLinks, arg.Into, arg.From)
+	return err
+}
+
+const mergeTrackLinksOther = `-- name: MergeTrackLinksOther :exec
+UPDATE OR IGNORE track_links SET other_uuid = ?1 WHERE other_uuid = ?2 AND track_uuid <> ?1
+`
+
+type MergeTrackLinksOtherParams struct {
+	Into string
+	From string
+}
+
+func (q *Queries) MergeTrackLinksOther(ctx context.Context, arg MergeTrackLinksOtherParams) error {
+	_, err := q.db.ExecContext(ctx, mergeTrackLinksOther, arg.Into, arg.From)
+	return err
+}
+
 const putMeta = `-- name: PutMeta :exec
 INSERT INTO meta ("key", value) VALUES (?, ?)
 ON CONFLICT ("key") DO UPDATE SET value = excluded.value
@@ -669,44 +1283,25 @@ func (q *Queries) SelectAnalysis(ctx context.Context, arg SelectAnalysisParams) 
 	return err
 }
 
-const setCueExt = `-- name: SetCueExt :exec
-UPDATE cues SET ext = ? WHERE uuid = ?
+const setCatalogTrackTrack = `-- name: SetCatalogTrackTrack :exec
+UPDATE catalog_tracks SET track_uuid = ? WHERE uuid = ?
 `
 
-type SetCueExtParams struct {
-	Ext  *string
-	Uuid string
+type SetCatalogTrackTrackParams struct {
+	TrackUuid string
+	Uuid      string
 }
 
-func (q *Queries) SetCueExt(ctx context.Context, arg SetCueExtParams) error {
-	_, err := q.db.ExecContext(ctx, setCueExt, arg.Ext, arg.Uuid)
+func (q *Queries) SetCatalogTrackTrack(ctx context.Context, arg SetCatalogTrackTrackParams) error {
+	_, err := q.db.ExecContext(ctx, setCatalogTrackTrack, arg.TrackUuid, arg.Uuid)
 	return err
 }
 
-const setPlaylistExt = `-- name: SetPlaylistExt :exec
-UPDATE playlists SET ext = ? WHERE uuid = ?
+const unselectAnalyses = `-- name: UnselectAnalyses :exec
+UPDATE analyses SET selected = 0 WHERE track_uuid = ?
 `
 
-type SetPlaylistExtParams struct {
-	Ext  *string
-	Uuid string
-}
-
-func (q *Queries) SetPlaylistExt(ctx context.Context, arg SetPlaylistExtParams) error {
-	_, err := q.db.ExecContext(ctx, setPlaylistExt, arg.Ext, arg.Uuid)
-	return err
-}
-
-const setTrackExt = `-- name: SetTrackExt :exec
-UPDATE tracks SET ext = ? WHERE uuid = ?
-`
-
-type SetTrackExtParams struct {
-	Ext  *string
-	Uuid string
-}
-
-func (q *Queries) SetTrackExt(ctx context.Context, arg SetTrackExtParams) error {
-	_, err := q.db.ExecContext(ctx, setTrackExt, arg.Ext, arg.Uuid)
+func (q *Queries) UnselectAnalyses(ctx context.Context, trackUuid string) error {
+	_, err := q.db.ExecContext(ctx, unselectAnalyses, trackUuid)
 	return err
 }

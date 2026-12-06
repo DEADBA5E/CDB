@@ -4,6 +4,13 @@
 
 package cdb
 
+type Album struct {
+	ArtistUuid *string
+	Ext        *string
+	Name       string
+	Uuid       string
+}
+
 type Analysis struct {
 	CreatedAt *Time
 	Engine    string
@@ -18,6 +25,12 @@ type Analysis struct {
 	Version   *string
 }
 
+type Artist struct {
+	Ext  *string
+	Name string
+	Uuid string
+}
+
 type Asset struct {
 	AnalysisUuid *string
 	Data         []byte
@@ -29,6 +42,27 @@ type Asset struct {
 	Size         *int64
 	TrackUuid    *string
 	Uuid         string
+}
+
+type Catalog struct {
+	CreatedAt *Time
+	Ext       *string
+	Kind      string
+	Name      *string
+	Uri       *string
+	Uuid      string
+}
+
+type CatalogTrack struct {
+	CatalogUuid string
+	Ext         *string
+	FileSha256  *string
+	FileSize    *int64
+	Path        *string
+	SeenAt      *Time
+	SourceID    string
+	TrackUuid   string
+	Uuid        string
 }
 
 type Cue struct {
@@ -52,13 +86,14 @@ type Meta struct {
 }
 
 type Playlist struct {
-	Ext        *string
-	Folder     int64
-	Kind       string
-	Name       *string
-	ParentUuid *string
-	Position   int64
-	Uuid       string
+	CatalogUuid *string
+	Ext         *string
+	Folder      int64
+	Kind        string
+	Name        *string
+	ParentUuid  *string
+	Position    int64
+	Uuid        string
 }
 
 type PlaylistItem struct {
@@ -72,6 +107,7 @@ type Track struct {
 	AddedAt        *Time
 	Album          *string
 	AlbumArtist    *string
+	AlbumUuid      *string
 	Artist         *string
 	Bitrate        *int64
 	Color          *string
@@ -101,4 +137,18 @@ type Track struct {
 	TrackNumber    *int64
 	Uuid           string
 	Year           *int64
+}
+
+type TrackArtist struct {
+	ArtistUuid string
+	Position   int64
+	Role       string
+	TrackUuid  string
+}
+
+type TrackLink struct {
+	Ext       *string
+	Kind      string
+	OtherUuid string
+	TrackUuid string
 }

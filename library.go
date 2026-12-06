@@ -22,6 +22,20 @@ const (
 )
 
 const (
+	CatalogOneLibrary = "onelibrary"
+	LinkReplaces      = "replaces"
+	LinkVersion       = "version"
+)
+
+const (
+	RoleArtist         = "artist"
+	RoleComposer       = "composer"
+	RoleLyricist       = "lyricist"
+	RoleOriginalArtist = "original_artist"
+	RoleRemixer        = "remixer"
+)
+
+const (
 	PlaylistHistory  = "history"
 	PlaylistHotCues  = "hotcues"
 	PlaylistPlaylist = "playlist"
@@ -29,12 +43,18 @@ const (
 )
 
 type Library struct {
+	Albums        []Album
 	Analyses      []Analysis
+	Artists       []Artist
 	Assets        []Asset
+	CatalogTracks []CatalogTrack
+	Catalogs      []Catalog
 	Cues          []Cue
 	Meta          []Meta
 	PlaylistItems []PlaylistItem
 	Playlists     []Playlist
+	TrackArtists  []TrackArtist
+	TrackLinks    []TrackLink
 	Tracks        []Track
 }
 
@@ -49,69 +69,90 @@ func NewAsset(trackUUID *string, kind, path string, data []byte) Asset {
 	return Asset{Data: data, Kind: kind, Path: path, Sha256: &sha, Size: &size, TrackUuid: trackUUID, Uuid: NewID()}
 }
 
+func list[T any](err *error, what string, f func() ([]T, error)) []T {
+	if *err != nil {
+		return nil
+	}
+	v, e := f()
+	*err = errors.Wrapf(e, "cdb: load %s", what)
+	return v
+}
+
 func Load(ctx context.Context, db DBTX) (Library, error) {
 	q := New(db)
-	var lib Library
 	var err error
-	if lib.Meta, err = q.ListMeta(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load meta")
+	lib := Library{
+		Albums:        list(&err, "albums", func() ([]Album, error) { return q.ListAlbums(ctx) }),
+		Analyses:      list(&err, "analyses", func() ([]Analysis, error) { return q.ListAnalyses(ctx) }),
+		Artists:       list(&err, "artists", func() ([]Artist, error) { return q.ListArtists(ctx) }),
+		Assets:        list(&err, "assets", func() ([]Asset, error) { return q.ListAssets(ctx) }),
+		CatalogTracks: list(&err, "catalog tracks", func() ([]CatalogTrack, error) { return q.ListCatalogTracks(ctx) }),
+		Catalogs:      list(&err, "catalogs", func() ([]Catalog, error) { return q.ListCatalogs(ctx) }),
+		Cues:          list(&err, "cues", func() ([]Cue, error) { return q.ListCues(ctx) }),
+		Meta:          list(&err, "meta", func() ([]Meta, error) { return q.ListMeta(ctx) }),
+		PlaylistItems: list(&err, "playlist items", func() ([]PlaylistItem, error) { return q.ListPlaylistItems(ctx) }),
+		Playlists:     list(&err, "playlists", func() ([]Playlist, error) { return q.ListPlaylists(ctx) }),
+		TrackArtists:  list(&err, "track artists", func() ([]TrackArtist, error) { return q.ListTrackArtists(ctx) }),
+		TrackLinks:    list(&err, "track links", func() ([]TrackLink, error) { return q.ListTrackLinks(ctx) }),
+		Tracks:        list(&err, "tracks", func() ([]Track, error) { return q.ListTracks(ctx) }),
 	}
-	if lib.Tracks, err = q.ListTracks(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load tracks")
+	return lib, err
+}
+
+func each[T any](items []T, what string, f func(T) error) error {
+	for _, item := range items {
+		if err := f(item); err != nil {
+			return errors.Wrapf(err, "cdb: save %s", what)
+		}
 	}
-	if lib.Analyses, err = q.ListAnalyses(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load analyses")
-	}
-	if lib.Cues, err = q.ListCues(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load cues")
-	}
-	if lib.Assets, err = q.ListAssets(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load assets")
-	}
-	if lib.Playlists, err = q.ListPlaylists(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load playlists")
-	}
-	if lib.PlaylistItems, err = q.ListPlaylistItems(ctx); err != nil {
-		return lib, errors.Wrap(err, "cdb: load playlist items")
-	}
-	return lib, nil
+	return nil
 }
 
 func Save(ctx context.Context, db DBTX, lib Library) error {
 	q := New(db)
-	for _, m := range lib.Meta {
-		if err := q.PutMeta(ctx, PutMetaParams(m)); err != nil {
-			return errors.Wrapf(err, "cdb: save meta %s", m.Key)
-		}
-	}
-	for _, t := range lib.Tracks {
-		if err := q.InsertTrack(ctx, InsertTrackParams(t)); err != nil {
-			return errors.Wrapf(err, "cdb: save track %s", t.Uuid)
-		}
-	}
-	for _, a := range lib.Analyses {
-		if err := q.InsertAnalysis(ctx, InsertAnalysisParams(a)); err != nil {
-			return errors.Wrapf(err, "cdb: save analysis %s", a.Uuid)
-		}
-	}
-	for _, c := range lib.Cues {
-		if err := q.InsertCue(ctx, InsertCueParams(c)); err != nil {
-			return errors.Wrapf(err, "cdb: save cue %s", c.Uuid)
-		}
-	}
-	for _, a := range lib.Assets {
-		if err := q.InsertAsset(ctx, InsertAssetParams(a)); err != nil {
-			return errors.Wrapf(err, "cdb: save asset %s", a.Path)
-		}
-	}
-	for _, p := range lib.Playlists {
-		if err := q.InsertPlaylist(ctx, InsertPlaylistParams(p)); err != nil {
-			return errors.Wrapf(err, "cdb: save playlist %s", p.Uuid)
-		}
-	}
-	for _, i := range lib.PlaylistItems {
-		if err := q.InsertPlaylistItem(ctx, InsertPlaylistItemParams(i)); err != nil {
-			return errors.Wrapf(err, "cdb: save playlist item %s/%d", i.PlaylistUuid, i.Position)
+	for _, save := range []func() error{
+		func() error {
+			return each(lib.Meta, "meta", func(v Meta) error { return q.PutMeta(ctx, PutMetaParams(v)) })
+		},
+		func() error {
+			return each(lib.Artists, "artist", func(v Artist) error { return q.InsertArtist(ctx, InsertArtistParams(v)) })
+		},
+		func() error {
+			return each(lib.Albums, "album", func(v Album) error { return q.InsertAlbum(ctx, InsertAlbumParams(v)) })
+		},
+		func() error {
+			return each(lib.Tracks, "track", func(v Track) error { return q.InsertTrack(ctx, InsertTrackParams(v)) })
+		},
+		func() error {
+			return each(lib.TrackArtists, "track artist", func(v TrackArtist) error { return q.InsertTrackArtist(ctx, InsertTrackArtistParams(v)) })
+		},
+		func() error {
+			return each(lib.TrackLinks, "track link", func(v TrackLink) error { return q.InsertTrackLink(ctx, InsertTrackLinkParams(v)) })
+		},
+		func() error {
+			return each(lib.Catalogs, "catalog", func(v Catalog) error { return q.InsertCatalog(ctx, InsertCatalogParams(v)) })
+		},
+		func() error {
+			return each(lib.CatalogTracks, "catalog track", func(v CatalogTrack) error { return q.InsertCatalogTrack(ctx, InsertCatalogTrackParams(v)) })
+		},
+		func() error {
+			return each(lib.Analyses, "analysis", func(v Analysis) error { return q.InsertAnalysis(ctx, InsertAnalysisParams(v)) })
+		},
+		func() error {
+			return each(lib.Cues, "cue", func(v Cue) error { return q.InsertCue(ctx, InsertCueParams(v)) })
+		},
+		func() error {
+			return each(lib.Assets, "asset", func(v Asset) error { return q.InsertAsset(ctx, InsertAssetParams(v)) })
+		},
+		func() error {
+			return each(lib.Playlists, "playlist", func(v Playlist) error { return q.InsertPlaylist(ctx, InsertPlaylistParams(v)) })
+		},
+		func() error {
+			return each(lib.PlaylistItems, "playlist item", func(v PlaylistItem) error { return q.InsertPlaylistItem(ctx, InsertPlaylistItemParams(v)) })
+		},
+	} {
+		if err := save(); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -119,16 +160,35 @@ func Save(ctx context.Context, db DBTX, lib Library) error {
 
 func (lib Library) Track(trackUUID string) Library {
 	var out Library
+	artists := map[string]bool{}
 	for _, t := range lib.Tracks {
-		if t.Uuid == trackUUID {
-			out.Tracks = append(out.Tracks, t)
+		if t.Uuid != trackUUID {
+			continue
+		}
+		out.Tracks = append(out.Tracks, t)
+		for _, a := range lib.Albums {
+			if t.AlbumUuid != nil && a.Uuid == *t.AlbumUuid {
+				out.Albums = append(out.Albums, a)
+				if a.ArtistUuid != nil {
+					artists[*a.ArtistUuid] = true
+				}
+			}
 		}
 	}
-	analyses := map[string]bool{}
+	for _, ta := range lib.TrackArtists {
+		if ta.TrackUuid == trackUUID {
+			out.TrackArtists = append(out.TrackArtists, ta)
+			artists[ta.ArtistUuid] = true
+		}
+	}
+	for _, a := range lib.Artists {
+		if artists[a.Uuid] {
+			out.Artists = append(out.Artists, a)
+		}
+	}
 	for _, a := range lib.Analyses {
 		if a.TrackUuid == trackUUID {
 			out.Analyses = append(out.Analyses, a)
-			analyses[a.Uuid] = true
 		}
 	}
 	for _, c := range lib.Cues {
@@ -140,4 +200,22 @@ func (lib Library) Track(trackUUID string) Library {
 		return a.TrackUuid == nil || *a.TrackUuid != trackUUID
 	})
 	return out
+}
+
+func (lib Library) Resolve(trackUUID string) string {
+	seen := map[string]bool{}
+	for !seen[trackUUID] {
+		seen[trackUUID] = true
+		next := ""
+		for _, l := range lib.TrackLinks {
+			if l.Kind == LinkReplaces && l.OtherUuid == trackUUID {
+				next = l.TrackUuid
+			}
+		}
+		if next == "" {
+			break
+		}
+		trackUUID = next
+	}
+	return trackUUID
 }
