@@ -1,0 +1,19 @@
+# AGENTS
+
+CDB is a SQLite DJ library format that translates row for row to and from rekordbox OneLibrary. Read doc/schema.md before changing the schema or the `onelib` translation.
+
+The schema is `migrations/` and the queries are `queries.sql`; run `god fix` to regenerate the sqlc code. The OneLibrary round trip on `testdata/wired` (`TestWired`) must stay exact. When the translation changes, rerun `go test ./onelib -run TestWired -update` and review the diff of `testdata/wired.golden.json`. Keep the module pure Go (no cgo), because BEA7 and other tools import it as their interchange format.
+
+<!-- god -->
+Write idiomatic Go.
+
+Write self-documenting code. Don't add verbose code comments or additional documentation.
+
+Comments are rejected by `god vet`. When a comment is truly necessary, prefix it with `// !`.
+
+Commit titles are `area: summary`, where area is a changed package path (enforced by the commit-msg hook). Write commit messages like user-facing release notes: what changes for people using the code and why, not a description of the code changes, which the diff already shows.
+
+Push with `god push`, not `git push`, so reviews reach CI.
+
+When `contract/` or the trust files change, run `god review diff`. If it saves a diff, show the user the diff and its approval id, and ask; only on their yes run `god review approve -diff <id>`, which prompts them to touch their key.
+<!-- /god -->

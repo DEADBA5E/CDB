@@ -1,0 +1,456 @@
+{
+  "Analyses": [
+    {
+      "CreatedAt": null,
+      "Engine": "rekordbox",
+      "Ext": null,
+      "Key": "Dm",
+      "Lufs": null,
+      "Peak": null,
+      "Selected": 1,
+      "Tempo": 11702,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "Version": null
+    }
+  ],
+  "Assets": [
+    {
+      "AnalysisUuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "Data": null,
+      "Ext": null,
+      "Kind": "anlz",
+      "Mime": null,
+      "Path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.DAT",
+      "Sha256": "39064a6185344ae617c6979bf464add4592e128cf81c7bc2a191963b3615c7d3",
+      "Size": 9232,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "028ab481-fd5b-5577-996b-833ca33a41f2"
+    },
+    {
+      "AnalysisUuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "Data": null,
+      "Ext": null,
+      "Kind": "anlz",
+      "Mime": null,
+      "Path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.EXT",
+      "Sha256": "07d0863e1b93c3048ce653b7cb79dc1f492668f2016294cb37bb0b4ae5a42c2a",
+      "Size": 200021,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "c40bb22e-4a6c-53f3-9db1-110bfb78cee1"
+    },
+    {
+      "AnalysisUuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "Data": null,
+      "Ext": null,
+      "Kind": "anlz",
+      "Mime": null,
+      "Path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.2EX",
+      "Sha256": "9bfd50483cf86e1fe6337dc73947ee7e527d630567a6e39454661d83928071a7",
+      "Size": 204511,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "e49acc33-4297-5f6d-a5fe-b0d4f6e6eba5"
+    },
+    {
+      "AnalysisUuid": null,
+      "Data": null,
+      "Ext": null,
+      "Kind": "artwork",
+      "Mime": "image/jpeg",
+      "Path": "PIONEER/Artwork/00001/b1.jpg",
+      "Sha256": "64700d07816cad12966ed6019f45d9bcf46621188c8a7a92e604b974e29deac7",
+      "Size": 2313,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "363f652d-dde4-57b6-a259-9a46a8c9b56d"
+    },
+    {
+      "AnalysisUuid": null,
+      "Data": null,
+      "Ext": null,
+      "Kind": "artwork.thumb",
+      "Mime": "image/jpeg",
+      "Path": "PIONEER/Artwork/00001/b1_m.jpg",
+      "Sha256": "7827f006ef5635c5ec456ee4957237b4548e85963b13b9521bfbbf46646e33de",
+      "Size": 10950,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "efa731d1-2079-505f-a46d-231589ac501f"
+    }
+  ],
+  "Cues": [],
+  "Meta": [
+    {
+      "Key": "onelibrary.album",
+      "Value": "{\"columns\":[\"album_id\",\"name\",\"artist_id\",\"image_id\",\"isComplation\",\"nameForSearch\"],\"rows\":[[1,\"The WIRED CD : Rip. Sample. Mash. Share.\",null,null,0,null]]}"
+    },
+    {
+      "Key": "onelibrary.artist",
+      "Value": "{\"columns\":[\"artist_id\",\"name\",\"nameForSearch\"],\"rows\":[[1,\"Various Artists\",null]]}"
+    },
+    {
+      "Key": "onelibrary.category",
+      "Value": "{\"columns\":[\"category_id\",\"menuItem_id\",\"sequenceNo\",\"isVisible\"],\"rows\":[[1,1,14,1],[2,2,1,1],[3,3,2,1],[4,4,3,1],[5,17,5,1],[6,5,11,1],[7,6,13,1],[8,7,12,1],[9,8,0,0],[10,9,15,1],[11,10,0,0],[12,11,4,1],[15,13,0,0],[17,24,9,1],[18,20,7,1],[19,14,0,0],[20,15,0,0],[21,16,0,0],[22,19,6,1],[23,18,0,0],[26,27,8,1],[27,22,10,0]]}"
+    },
+    {
+      "Key": "onelibrary.color",
+      "Value": "{\"columns\":[\"color_id\",\"name\"],\"rows\":[[1,\"Pink\"],[2,\"Red\"],[3,\"Orange\"],[4,\"Yellow\"],[5,\"Green\"],[6,\"Aqua\"],[7,\"Blue\"],[8,\"Purple\"]]}"
+    },
+    {
+      "Key": "onelibrary.genre",
+      "Value": "{\"columns\":[\"genre_id\",\"name\"],\"rows\":[]}"
+    },
+    {
+      "Key": "onelibrary.image",
+      "Value": "{\"columns\":[\"image_id\",\"path\"],\"rows\":[[1,\"/PIONEER/Artwork/00001/b1.jpg\"]]}"
+    },
+    {
+      "Key": "onelibrary.key",
+      "Value": "{\"columns\":[\"key_id\",\"name\"],\"rows\":[[1,\"Dm\"]]}"
+    },
+    {
+      "Key": "onelibrary.label",
+      "Value": "{\"columns\":[\"label_id\",\"name\"],\"rows\":[]}"
+    },
+    {
+      "Key": "onelibrary.menuItem",
+      "Value": "{\"columns\":[\"menuItem_id\",\"kind\",\"name\"],\"rows\":[[1,128,\"￺GENRE￻\"],[2,129,\"￺ARTIST￻\"],[3,130,\"￺ALBUM￻\"],[4,131,\"￺TRACK￻\"],[5,133,\"￺BPM￻\"],[6,134,\"￺RATING￻\"],[7,135,\"￺YEAR￻\"],[8,136,\"￺REMIXER￻\"],[9,137,\"￺LABEL￻\"],[10,138,\"￺ORIGINAL ARTIST￻\"],[11,139,\"￺KEY￻\"],[12,141,\"￺CUE￻\"],[13,142,\"￺COLOR￻\"],[14,146,\"￺TIME￻\"],[15,147,\"￺BITRATE￻\"],[16,148,\"￺FILE NAME￻\"],[17,132,\"￺PLAYLIST￻\"],[18,152,\"￺HOT CUE BANK￻\"],[19,149,\"￺HISTORY￻\"],[20,145,\"￺SEARCH￻\"],[21,150,\"￺COMMENTS￻\"],[22,140,\"￺DATE ADDED￻\"],[23,151,\"￺DJ PLAY COUNT￻\"],[24,144,\"￺FOLDER￻\"],[25,161,\"￺DEFAULT￻\"],[26,162,\"￺ALPHABET￻\"],[27,170,\"￺MATCHING￻\"]]}"
+    },
+    {
+      "Key": "onelibrary.property",
+      "Value": "{\"columns\":[\"deviceName\",\"dbVersion\",\"numberOfContents\",\"createdDate\",\"backGroundColorType\",\"myTagMasterDBID\"],\"rows\":[[\"DEADCATALOG\",\"1000\",1,\"2026-08-13\",4,3289112898]]}"
+    },
+    {
+      "Key": "onelibrary.recommendedLike",
+      "Value": "{\"columns\":[\"content_id_1\",\"content_id_2\",\"rating\",\"createdDate\"],\"rows\":[]}"
+    },
+    {
+      "Key": "onelibrary.schema",
+      "Value": "[\"CREATE TABLE content(content_id integer primary key, title varchar, titleForSearch varchar, subtitle varchar, bpmx100 integer, length integer, trackNo integer, discNo integer, artist_id_artist integer, artist_id_remixer integer, artist_id_originalArtist integer, artist_id_composer integer, artist_id_lyricist integer, album_id integer, genre_id integer, label_id integer, key_id integer, color_id integer, image_id integer, djComment varchar, rating integer, releaseYear integer, releaseDate varchar, dateCreated varchar, dateAdded varchar, path varchar, fileName varchar, fileSize integer, fileType integer, bitrate integer, bitDepth integer, samplingRate integer, isrc varchar, djPlayCount integer, isHotCueAutoLoadOn integer, isKuvoDeliverStatusOn integer, kuvoDeliveryComment varchar, masterDbId integer, masterContentId integer, analysisDataFilePath varchar, analysedBits integer, contentLink integer, hasModified integer, cueUpdateCount integer, analysisDataUpdateCount integer, informationUpdateCount integer)\",\"CREATE TABLE genre(genre_id integer primary key, name varchar)\",\"CREATE TABLE artist(artist_id integer primary key, name varchar, nameForSearch varchar)\",\"CREATE TABLE album(album_id integer primary key, name varchar, artist_id integer, image_id integer, isComplation integer, nameForSearch varchar)\",\"CREATE TABLE label(label_id integer primary key, name varchar)\",\"CREATE TABLE key(key_id integer primary key, name varchar)\",\"CREATE TABLE color(color_id integer primary key, name varchar)\",\"CREATE TABLE playlist(playlist_id integer primary key, sequenceNo integer, name varchar, image_id integer, attribute integer, playlist_id_parent integer)\",\"CREATE TABLE playlist_content(playlist_id integer, content_id integer, sequenceNo integer)\",\"CREATE TABLE hotCueBankList(hotCueBankList_id integer primary key, sequenceNo integer, name varchar, image_id integer, attribute integer, hotCueBankList_id_parent integer)\",\"CREATE TABLE hotCueBankList_cue(hotCueBankList_id integer, cue_id integer, sequenceNo integer)\",\"CREATE TABLE history(history_id integer primary key, sequenceNo integer, name varchar, attribute integer, history_id_parent integer)\",\"CREATE TABLE history_content(history_id integer, content_id integer, sequenceNo integer)\",\"CREATE TABLE image(image_id integer primary key, path varchar)\",\"CREATE TABLE cue(cue_id integer primary key, content_id integer, kind integer, colorTableIndex integer, cueComment varchar, isActiveLoop integer, beatLoopNumerator integer, beatLoopDenominator integer, inUsec integer, outUsec integer, in150FramePerSec integer, out150FramePerSec integer, inMpegFrameNumber integer, outMpegFrameNumber integer, inMpegAbs integer, outMpegAbs integer, inDecodingStartFramePosition integer, outDecodingStartFramePosition integer, inFileOffsetInBlock integer, OutFileOffsetInBlock integer, inNumberOfSampleInBlock integer, outNumberOfSampleInBlock integer)\",\"CREATE TABLE menuItem(menuItem_id integer primary key, kind integer, name varchar)\",\"CREATE TABLE category(category_id integer primary key, menuItem_id integer, sequenceNo integer, isVisible integer)\",\"CREATE TABLE sort(sort_id integer primary key, menuItem_id integer, sequenceNo integer, isVisible integer, isSelectedAsSubColumn integer)\",\"CREATE TABLE property(deviceName varchar, dbVersion varchar, numberOfContents integer, createdDate varchar, backGroundColorType integer, myTagMasterDBID integer)\",\"CREATE TABLE recommendedLike(content_id_1 integer, content_id_2 integer, rating integer, createdDate integer)\",\"CREATE TABLE myTag(myTag_id integer primary key, sequenceNo integer, name varchar, attribute integer, myTag_id_parent integer)\",\"CREATE TABLE myTag_content(myTag_id integer, content_id integer)\",\"CREATE INDEX index_playlist_content_playlist_id on playlist_content(playlist_id)\",\"CREATE INDEX index_myTag_content_myTag_id on myTag_content(myTag_id)\",\"CREATE INDEX index_myTag_content_content_id on myTag_content(content_id)\",\"CREATE INDEX index_hotCueBankList_cue_hotCueBankList_id on hotCueBankList_cue(hotCueBankList_id)\"]"
+    },
+    {
+      "Key": "onelibrary.sort",
+      "Value": "{\"columns\":[\"sort_id\",\"menuItem_id\",\"sequenceNo\",\"isVisible\",\"isSelectedAsSubColumn\"],\"rows\":[[0,25,1,1,0],[1,26,2,1,0],[2,2,3,1,1],[3,3,4,1,0],[4,5,5,1,0],[5,6,6,1,0],[6,1,0,0,0],[7,21,0,0,0],[8,14,0,0,0],[9,8,0,0,0],[10,9,0,0,0],[11,10,0,0,0],[12,11,7,1,0],[13,15,0,0,0],[15,13,0,0,0],[16,23,0,0,0],[17,22,8,1,0]]}"
+    }
+  ],
+  "PlaylistItems": [
+    {
+      "CueUuid": null,
+      "PlaylistUuid": "f6609aea-d564-5341-9bc0-7a4e67038272",
+      "Position": 1,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee"
+    },
+    {
+      "CueUuid": null,
+      "PlaylistUuid": "7b575ee5-dd91-56fc-9b87-cc2909b6b28e",
+      "Position": 0,
+      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee"
+    }
+  ],
+  "Playlists": [
+    {
+      "Ext": null,
+      "Folder": 0,
+      "Kind": "playlist",
+      "Name": "Indie Dance",
+      "ParentUuid": null,
+      "Position": 0,
+      "Uuid": "f6609aea-d564-5341-9bc0-7a4e67038272"
+    },
+    {
+      "Ext": null,
+      "Folder": 0,
+      "Kind": "playlist",
+      "Name": "CUE Analysis Playlist",
+      "ParentUuid": null,
+      "Position": 1,
+      "Uuid": "968a795b-77e4-5013-8f8b-745468131da8"
+    },
+    {
+      "Ext": null,
+      "Folder": 1,
+      "Kind": "tag",
+      "Name": "Genre",
+      "ParentUuid": null,
+      "Position": 0,
+      "Uuid": "ee706057-87fe-50ce-83b1-160ca57a5e45"
+    },
+    {
+      "Ext": null,
+      "Folder": 1,
+      "Kind": "tag",
+      "Name": "Components",
+      "ParentUuid": null,
+      "Position": 1,
+      "Uuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612"
+    },
+    {
+      "Ext": null,
+      "Folder": 1,
+      "Kind": "tag",
+      "Name": "Situation",
+      "ParentUuid": null,
+      "Position": 2,
+      "Uuid": "9fcec08a-0061-589c-8680-ccf0caf43413"
+    },
+    {
+      "Ext": null,
+      "Folder": 1,
+      "Kind": "tag",
+      "Name": "Untitled Column",
+      "ParentUuid": null,
+      "Position": 3,
+      "Uuid": "7c362952-285a-5e65-858e-893d0013b9c4"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":63851258}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Second Floor",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 1,
+      "Uuid": "7892a220-3815-5826-98fc-456db52c69b1"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":172170309}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Morning",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 4,
+      "Uuid": "330c8fa8-9895-50cf-a3e5-f898d003d80e"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":254127458}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Sub Bass",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 3,
+      "Uuid": "cabeaaa7-8a2d-5456-bbc7-fa56f165d932"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":385922720}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Main Floor",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 0,
+      "Uuid": "3d2d54bd-9045-5ac2-b493-9eab1c5ab9b6"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":528461816}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Nu Disco",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 3,
+      "Uuid": "95ad22d4-9e8f-5299-b377-e354d7ff6eb7"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":663810233}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Dark",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 6,
+      "Uuid": "987fcc7e-a612-5395-ada4-08e245b75855"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":749289028}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Beat",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 2,
+      "Uuid": "755218b7-6da7-5444-a2ba-a5d878111300"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":751204100}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Synth",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 0,
+      "Uuid": "1abfbcbf-cf5d-5d88-8afa-a146446b0e0b"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":929462862}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Mid Night",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 3,
+      "Uuid": "9dded1ef-d164-5a83-a306-09c2d6648288"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":956392078}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Percussion",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 4,
+      "Uuid": "fcf24fe1-d447-5362-b594-c0c9a3566216"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":1183929995}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Techno",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 2,
+      "Uuid": "4f9323e8-a409-5490-a196-e09648f9a4be"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":1700982490}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Bass Music",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 5,
+      "Uuid": "a855b517-114b-5df1-8227-2c2612d78f25"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":1794464311}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Acid House",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 0,
+      "Uuid": "7a970893-e507-5840-a651-183c35f0c7ec"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":1900467816}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Upper",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 7,
+      "Uuid": "fc8f1b0c-cf86-5732-b99e-105ee3f08bfa"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":1941301733}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Build up",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 5,
+      "Uuid": "9a0f9225-a39b-5240-a4c2-79391b155bab"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":2030430600}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Build down",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 7,
+      "Uuid": "e1343ff9-0ab6-5b04-8fe3-26fcb52280ec"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":2143062044}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Electro House",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 4,
+      "Uuid": "7b575ee5-dd91-56fc-9b87-cc2909b6b28e"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":2298232223}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Piano",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 5,
+      "Uuid": "a8f026ab-0637-53c4-9f13-5025a6d6221a"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":2507017949}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Vocal",
+      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "Position": 1,
+      "Uuid": "01f273bf-6f9b-500d-b3f6-e031db70b317"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":2823022216}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Trap",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 6,
+      "Uuid": "4a19e554-3792-5a09-ac2b-1285652586f9"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":3122028342}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "My Comment",
+      "ParentUuid": "7c362952-285a-5e65-858e-893d0013b9c4",
+      "Position": 0,
+      "Uuid": "157e8f8f-ee31-53cd-93bc-b4745e67d438"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":3199815128}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Peak Time",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 6,
+      "Uuid": "7b5cfc13-df87-5096-85cc-f46f3d63efbf"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":3598332851}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Deep House",
+      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "Position": 1,
+      "Uuid": "898a1550-99cb-5450-b0f0-fc3d5c832c4e"
+    },
+    {
+      "Ext": "{\"onelibrary\":{\"myTag_id\":3879871268}}",
+      "Folder": 0,
+      "Kind": "tag",
+      "Name": "Lounge",
+      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "Position": 2,
+      "Uuid": "1b342658-622e-57d9-af98-43d0ff4ca9e0"
+    }
+  ],
+  "Tracks": [
+    {
+      "AddedAt": "2026-08-13T00:00:00Z",
+      "Album": "The WIRED CD : Rip. Sample. Mash. Share.",
+      "AlbumArtist": null,
+      "Artist": "Various Artists",
+      "Bitrate": 0,
+      "Color": null,
+      "Comment": "http://www.jamendo.com/",
+      "Composer": null,
+      "CreatedAt": "2026-08-13T00:00:00Z",
+      "DiscNumber": 0,
+      "Duration": 425,
+      "Ext": "{\"onelibrary\":{\"analysedBits\":41,\"analysisDataUpdateCount\":null,\"artist_id_lyricist\":0,\"contentLink\":788224,\"cueUpdateCount\":null,\"informationUpdateCount\":null,\"masterContentId\":28498302,\"masterDbId\":556310639}}",
+      "FilePath": "Contents/Various Artists/The WIRED CD _ Rip. Sample. Mash. Share_/12.mp3",
+      "FileSize": 8105633,
+      "Genre": null,
+      "Isrc": "",
+      "Key": "Dm",
+      "Label": null,
+      "Lyricist": null,
+      "MixName": "",
+      "OriginalArtist": null,
+      "PlayCount": 0,
+      "Rating": 4,
+      "ReleaseDate": "",
+      "Remixer": null,
+      "SampleDepth": 16,
+      "SampleRate": 44100,
+      "Tempo": 11702,
+      "Title": "The Rapture - Sister Saviour (Blackstrobe Remix)",
+      "TrackNumber": 12,
+      "Uuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Year": 2004
+    }
+  ]
+}
