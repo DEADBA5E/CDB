@@ -1,0 +1,36 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "b79c8cf25fca6bf57402a12605409bbd407a4285",
+  "cost_usd": 1.2405989,
+  "findings": [
+    {
+      "file": "sidecar.go",
+      "line": 31,
+      "message": "WriteSidecar builds its DSN as path+\"?_txlock=immediate\", and modernc/sqlite cuts a non-file: DSN at the first '?'. A sidecar for an audio file such as \"Who Are You?.mp3\" is therefore written to \"Who Are You\", and the _txlock option is silently lost. Build the DSN with url.URL{Scheme: \"file\", Path: path} as onelib.openPlain already does. Connect has the same problem for any path the user passes to cdb.Open.",
+      "severity": "blocking"
+    },
+    {
+      "file": "tracks.go",
+      "line": 66,
+      "message": "After each merge, MergeTx loads every track link and runs a breadth-first search for each replaces link, which is roughly quadratic in the number of links. mergeKnownFiles calls MergeTx once per matching track during import, so re-importing a large device into a library with many links slows down sharply. Only paths through `into` can form a new cycle, so checking replacedBy from `into` alone is enough.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb_test.go",
+      "line": 0,
+      "message": "TestMerge only covers a kept track that already has a selected analysis. The new rule that the duplicate's analysis stays selected when the kept track has none, which the commit message relies on for exports keeping waveforms, has no test, so a regression there would go unnoticed.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb_test.go",
+      "line": 0,
+      "message": "TestSidecar does not check the new sidecar-reading promises in the commit message: the file stays unchanged (no switch to WAL), reading works from a read-only file, and a sidecar with a different schema version is refused. These behaviors are claimed but not tested.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Merging duplicates now keeps the kept track's cues and the duplicate's analyses, rejects missing tracks and replacement cycles, and runs device import in one transaction. Sidecars are read through ATTACH with a schema-version check. The logic is mostly sound, but WriteSidecar puts the sidecar at the wrong path when the audio file name contains '?'.",
+  "tree": "30603ab670191091cdc9c5531b00e3c19a24cc18",
+  "version": 1
+}
