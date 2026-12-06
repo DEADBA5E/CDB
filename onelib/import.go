@@ -141,13 +141,8 @@ func translate(t Tables, files fs.FS) (cdb.Library, error) {
 	lib.Meta = append(lib.Meta, cdb.Meta{Key: metaSchema, Value: string(schema)})
 	n := readNames(t)
 	trackByContent := map[int64]string{}
-	used := map[string]bool{}
 	for _, r := range rows(t, "content") {
-		uuid := cdb.ID(ns, "content", *orEmpty(str(r["path"])))
-		if used[uuid] || str(r["path"]) == nil || *str(r["path"]) == "" {
-			uuid = cdb.ID(ns, "content", "id", itoa(id(r["content_id"])))
-		}
-		used[uuid] = true
+		uuid := cdb.NewID()
 		trackByContent[id(r["content_id"])] = uuid
 		lib.Tracks = append(lib.Tracks, track(r, n, uuid))
 		lib.Analyses, lib.Assets = analysis(r, n, uuid, files, lib.Analyses, lib.Assets)
@@ -166,12 +161,12 @@ func translate(t Tables, files fs.FS) (cdb.Library, error) {
 			Color:           num(r["colorTableIndex"]),
 			Comment:         str(r["cueComment"]),
 			EndUs:           num(r["outUsec"]),
-			Kind:            id(r["kind"]),
+			Kind:            cdbCueKind(r["kind"]),
 			LoopDenominator: num(r["beatLoopDenominator"]),
 			LoopNumerator:   num(r["beatLoopNumerator"]),
 			StartUs:         num(r["inUsec"]),
 			TrackUuid:       trackUUID,
-			Uuid:            cdb.ID(ns, "cue", itoa(id(r["cue_id"]))),
+			Uuid:            cdb.NewID(),
 		}
 		cueByID[id(r["cue_id"])] = c.Uuid
 		lib.Cues = append(lib.Cues, c)
@@ -242,7 +237,7 @@ func track(r Row, n names, uuid string) cdb.Track {
 		FileSize:       num(r["fileSize"]),
 		Genre:          n.name("genre", r["genre_id"]),
 		Isrc:           str(r["isrc"]),
-		Key:            n.name("key", r["key_id"]),
+		Key:            camelot(n.name("key", r["key_id"])),
 		Label:          n.name("label", r["label_id"]),
 		Lyricist:       n.name("artist", r["artist_id_lyricist"]),
 		MixName:        str(r["subtitle"]),
@@ -268,11 +263,11 @@ func analysis(r Row, n names, trackUUID string, files fs.FS, analyses []cdb.Anal
 	}
 	a := cdb.Analysis{
 		Engine:    Engine,
-		Key:       n.name("key", r["key_id"]),
+		Key:       camelot(n.name("key", r["key_id"])),
 		Selected:  1,
 		Tempo:     num(r["bpmx100"]),
 		TrackUuid: trackUUID,
-		Uuid:      cdb.ID(trackUUID, "analysis", Engine),
+		Uuid:      cdb.NewID(),
 	}
 	base := strings.TrimSuffix(libraryPath(*p), path.Ext(*p))
 	for _, ext := range anlzExts {
@@ -308,7 +303,7 @@ func artwork(img, trackUUID string, files fs.FS, assets []cdb.Asset) []cdb.Asset
 func lists(t Tables, l listTable, lib cdb.Library, trackByContent, cueByID map[int64]string) (cdb.Library, error) {
 	uuidByID := map[int64]string{}
 	for _, r := range rows(t, l.table) {
-		uuidByID[id(r[l.id])] = cdb.ID(ns, l.kind, itoa(id(r[l.id])))
+		uuidByID[id(r[l.id])] = cdb.NewID()
 	}
 	for _, r := range rows(t, l.table) {
 		var folder int64
@@ -352,4 +347,22 @@ func lists(t Tables, l listTable, lib cdb.Library, trackByContent, cueByID map[i
 		lib.PlaylistItems = append(lib.PlaylistItems, item)
 	}
 	return lib, nil
+}
+
+func camelot(name *string) *string {
+	if name == nil {
+		return nil
+	}
+	k, ok := cdb.KeyFromName(*name)
+	if !ok {
+		return nil
+	}
+	return &k
+}
+
+func cdbCueKind(v any) string {
+	if k, ok := cdb.CueKindFromRekordbox(id(v)); ok {
+		return k
+	}
+	return cdb.CueMemory
 }

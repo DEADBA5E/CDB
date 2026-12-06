@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"testing"
 	"time"
 
@@ -16,6 +18,8 @@ import (
 )
 
 const fixture = "../testdata/wired"
+
+var uuidPattern = regexp.MustCompile(`[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`)
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
@@ -136,11 +140,17 @@ func golden(t *testing.T, path string, lib cdb.Library) {
 	for i := range lib.Assets {
 		lib.Assets[i].Data = nil
 	}
-	got, err := json.MarshalIndent(lib, "", "  ")
+	raw, err := json.MarshalIndent(lib, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got = append(got, '\n')
+	ids := map[string]string{}
+	got := uuidPattern.ReplaceAllFunc(append(raw, '\n'), func(u []byte) []byte {
+		if _, ok := ids[string(u)]; !ok {
+			ids[string(u)] = fmt.Sprintf("uuid-%d", len(ids)+1)
+		}
+		return []byte(ids[string(u)])
+	})
 	if *update {
 		if err := os.WriteFile(path, got, 0o644); err != nil {
 			t.Fatal(err)
@@ -162,21 +172,21 @@ func TestNative(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer src.Close()
-	trackUUID := cdb.ID("test", "track")
-	path, title, artist, album, key, genre := "Contents/a/b.flac", "Title", "Artist", "Album", "8A", "Techno"
+	trackUUID, cueUUID, playlistUUID, bankUUID := cdb.NewID(), cdb.NewID(), cdb.NewID(), cdb.NewID()
+	path, title, artist, album, key, genre := "Contents/a/b.flac", "Title", "Artist", "Album", "2A", "Techno"
 	tempo, added := int64(12800), cdb.NewTime(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC))
 	start, comment := int64(1_500_000), "drop"
 	name := "Set"
 	lib := cdb.Library{
 		Assets: []cdb.Asset{cdb.NewAsset(&trackUUID, cdb.AssetShader, "shaders/b.glsl", []byte("void main(){}"))},
-		Cues:   []cdb.Cue{{Comment: &comment, Kind: 1, StartUs: &start, TrackUuid: trackUUID, Uuid: cdb.ID("test", "cue")}},
+		Cues:   []cdb.Cue{{Comment: &comment, Kind: cdb.CueHotD, StartUs: &start, TrackUuid: trackUUID, Uuid: cueUUID}},
 		PlaylistItems: []cdb.PlaylistItem{
-			{PlaylistUuid: cdb.ID("test", "playlist"), Position: 1, TrackUuid: &trackUUID},
-			{CueUuid: ptr(cdb.ID("test", "cue")), PlaylistUuid: cdb.ID("test", "bank"), Position: 1},
+			{PlaylistUuid: playlistUUID, Position: 1, TrackUuid: &trackUUID},
+			{CueUuid: ptr(cueUUID), PlaylistUuid: bankUUID, Position: 1},
 		},
 		Playlists: []cdb.Playlist{
-			{Kind: cdb.PlaylistPlaylist, Name: &name, Uuid: cdb.ID("test", "playlist")},
-			{Kind: cdb.PlaylistHotCues, Name: &name, Uuid: cdb.ID("test", "bank")},
+			{Kind: cdb.PlaylistPlaylist, Name: &name, Uuid: playlistUUID},
+			{Kind: cdb.PlaylistHotCues, Name: &name, Uuid: bankUUID},
 		},
 		Tracks: []cdb.Track{{AddedAt: &added, Album: &album, AlbumArtist: &artist, Artist: &artist, FilePath: &path, Genre: &genre, Key: &key, Tempo: &tempo, Title: &title, Uuid: trackUUID}},
 	}

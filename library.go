@@ -28,8 +28,6 @@ const (
 	PlaylistTag      = "tag"
 )
 
-var Namespace = uuid.MustParse("c0deba5e-cdb0-4c0d-8000-000000000001")
-
 type Library struct {
 	Analyses      []Analysis
 	Assets        []Asset
@@ -40,26 +38,15 @@ type Library struct {
 	Tracks        []Track
 }
 
-func ID(parts ...string) string {
-	name := ""
-	for i, p := range parts {
-		if i > 0 {
-			name += "\x00"
-		}
-		name += p
-	}
-	return uuid.NewSHA1(Namespace, []byte(name)).String()
+func NewID() string {
+	return uuid.Must(uuid.NewV7()).String()
 }
 
 func NewAsset(trackUUID *string, kind, path string, data []byte) Asset {
 	sum := sha256.Sum256(data)
 	sha := hex.EncodeToString(sum[:])
 	size := int64(len(data))
-	owner := ""
-	if trackUUID != nil {
-		owner = *trackUUID
-	}
-	return Asset{Data: data, Kind: kind, Path: path, Sha256: &sha, Size: &size, TrackUuid: trackUUID, Uuid: ID("asset", owner, path)}
+	return Asset{Data: data, Kind: kind, Path: path, Sha256: &sha, Size: &size, TrackUuid: trackUUID, Uuid: NewID()}
 }
 
 func Load(ctx context.Context, db DBTX) (Library, error) {

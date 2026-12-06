@@ -4,7 +4,7 @@ CDB is a SQLite file. The schema is [migrations/00001_schema.sql](../migrations/
 
 It's a fresh v1 based on deadcatalog's catalog schema 2 ([nzoschke/deadcatalog#127](https://github.com/nzoschke/deadcatalog/pull/127)). It keeps that schema's rules:
 
-- Every table is keyed by a UUID, or by its parent's UUID. There are no local integer IDs.
+- Every table is keyed by a random UUIDv7 (`cdb.NewID`), or by its parent's UUID. There are no local integer IDs, and importing the same source twice gives new UUIDs.
 - Artist, album, genre, label, key and color names are stored on the track. There are no name tables.
 - Every key column is `NOT NULL`.
 - Rows keep insertion order, and readers order by `rowid`.
@@ -15,9 +15,9 @@ It drops the multi-catalog parts of schema 2: `catalogs`, `catalog_files`, `cata
 
 | Table | Key | What it holds |
 | --- | --- | --- |
-| `tracks` | `uuid` | Track metadata and file location. `tempo` is BPM × 100, `duration` is in seconds, and `file_path` is relative to the library root. |
-| `analyses` | `uuid` → `track_uuid` | One run of one engine (`rekordbox`, `bea7`, …) on a track, with its scalar results (`tempo`, `key`, `lufs`, `peak`). A track can have any number of analyses; at most one has `selected = 1`. |
-| `cues` | `uuid` → `track_uuid` | Hot cues, memory cues and loops, in µs. `analysis_uuid` is set for cues an engine generated. `kind` follows rekordbox: 0 is a memory cue, anything else a hot cue slot. |
+| `tracks` | `uuid` | Track metadata and file location. `tempo` is BPM × 100, `duration` is in seconds, `key` is Camelot (`1A`–`12B`, enforced by a CHECK), and `file_path` is relative to the library root. |
+| `analyses` | `uuid` → `track_uuid` | One run of one engine (`rekordbox`, `bea7`, …) on a track, with its scalar results (`tempo`, Camelot `key`, `lufs`, `peak`). A track can have any number of analyses; at most one has `selected = 1`. |
+| `cues` | `uuid` → `track_uuid` | Hot cues, memory cues and loops, in µs. `analysis_uuid` is set for cues an engine generated. `kind` is `memory` or a hot cue slot, `hot_a` to `hot_h`. |
 | `assets` | `uuid`, unique `(track_uuid, path)` | Files that belong to a track, or to the library when `track_uuid` is NULL: artwork, ANLZ files, beat grids, waveforms, shaders, visualizer JS. `kind` says what the file is, `analysis_uuid` links engine output to its analysis, and `data` is NULL when the file lives only at `path`. |
 | `playlists` | `uuid` → `parent_uuid` | Ordered trees. `kind` is `playlist`, `history`, `tag` or `hotcues`; `folder` marks inner nodes (for tags, the categories). |
 | `playlist_items` | `(playlist_uuid, position)` | Points at either a track (`track_uuid`) or a cue (`cue_uuid`), never both. |
@@ -44,6 +44,16 @@ Selecting a different analysis (`SelectAnalysis`) changes which engine's output 
 
 **Assets.** Any file can hang off a track, keyed by its path relative to the library root. Exporters copy every asset that has `data` into the device tree, so shaders and visualizer data travel with the library.
 
+## Keys and cue kinds
+
+`keys.go` converts keys and cue kinds:
+
+- `KeyFromName` and `KeyName` convert rekordbox key names (`Dm`, `F#m`, `Bb`; sharps and flats both parse) to and from Camelot.
+- `KeyFromRekordboxCode` and `RekordboxKeyCode` convert rekordbox and BEA7 key codes (0–11 major and 12–23 minor, counting up from A) to and from Camelot.
+- `CueKindFromRekordbox` and `RekordboxCueKind` convert cue kinds to and from rekordbox's numbers.
+
+When a rekordbox value doesn't convert, the importer stores the original in `ext.onelibrary`, so export still matches the source.
+
 ## OneLibrary
 
 OneLibrary (`PIONEER/rekordbox/exportLibrary.db`) is a SQLCipher 4 database: 4096-byte pages, 80 reserved bytes, and the key every rekordbox install shares. `onelib.Decrypt` and `onelib.Encrypt` handle it in pure Go, so CDB needs no cgo. Its 22 tables map to CDB like this:
@@ -53,8 +63,8 @@ OneLibrary (`PIONEER/rekordbox/exportLibrary.db`) is a SQLCipher 4 database: 409
 | `content` | `tracks`. Names are resolved through the name tables. `bpmx100` → `tempo`, `length` → `duration`, `subtitle` → `mix_name`, `djComment` → `comment`, `djPlayCount` → `play_count`, `releaseYear` → `year`, `bitDepth` → `sample_depth`, `samplingRate` → `sample_rate`, `dateCreated`/`dateAdded` → `created_at`/`added_at`, `path` → `file_path` (without the leading `/`). `fileName` and `fileType` are derived from the path. |
 | `content.analysisDataFilePath` and the ANLZ files | a selected `analyses` row with engine `rekordbox` (tempo and key), plus its `.DAT`, `.EXT` and `.2EX` files as `anlz` assets |
 | `content.image_id`, `image` and the artwork files | `artwork` and `artwork.thumb` assets (`b1.jpg`, `b1_m.jpg`) |
-| `artist`, `album`, `genre`, `label`, `key`, `color` | names on `tracks` (`album_artist` comes from `album.artist_id`) |
-| `cue` | `cues`. `inUsec`/`outUsec` → `start_us`/`end_us`, `colorTableIndex` → `color`, `cueComment` → `comment`, `isActiveLoop` → `active_loop`, `beatLoop*` → `loop_*`. The frame and MPEG offsets go in `ext`. |
+| `artist`, `album`, `genre`, `label`, `key`, `color` | names on `tracks` (`album_artist` comes from `album.artist_id`; key names become Camelot) |
+| `cue` | `cues`. `kind` 0, 1, 2, 3, 5–9 → `memory`, `hot_a`–`hot_h` (rekordbox skips 4). `inUsec`/`outUsec` → `start_us`/`end_us`, `colorTableIndex` → `color`, `cueComment` → `comment`, `isActiveLoop` → `active_loop`, `beatLoop*` → `loop_*`. The frame and MPEG offsets go in `ext`. |
 | `playlist`, `history`, `myTag`, `hotCueBankList` | `playlists` with `kind` `playlist`, `history`, `tag`, `hotcues`. `attribute` → `folder`, `sequenceNo` → `position`, and parent `0` becomes NULL. |
 | `playlist_content`, `history_content`, `myTag_content`, `hotCueBankList_cue` | `playlist_items`. `myTag_content` has no `sequenceNo`, so its position is its order. |
 | `property`, `menuItem`, `category`, `sort`, `recommendedLike`, the name tables, the schema DDL, and any table a later OneLibrary adds | `meta` key `onelibrary.<table>`, verbatim. `recommendedLike` content IDs become track UUIDs, and `property.numberOfContents` is recomputed on export. |

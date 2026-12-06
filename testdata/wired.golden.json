@@ -4,19 +4,19 @@
       "CreatedAt": null,
       "Engine": "rekordbox",
       "Ext": null,
-      "Key": "Dm",
+      "Key": "7A",
       "Lufs": null,
       "Peak": null,
       "Selected": 1,
       "Tempo": 11702,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
-      "Uuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "TrackUuid": "uuid-1",
+      "Uuid": "uuid-2",
       "Version": null
     }
   ],
   "Assets": [
     {
-      "AnalysisUuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "AnalysisUuid": "uuid-2",
       "Data": null,
       "Ext": null,
       "Kind": "anlz",
@@ -24,11 +24,11 @@
       "Path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.DAT",
       "Sha256": "39064a6185344ae617c6979bf464add4592e128cf81c7bc2a191963b3615c7d3",
       "Size": 9232,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
-      "Uuid": "028ab481-fd5b-5577-996b-833ca33a41f2"
+      "TrackUuid": "uuid-1",
+      "Uuid": "uuid-3"
     },
     {
-      "AnalysisUuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "AnalysisUuid": "uuid-2",
       "Data": null,
       "Ext": null,
       "Kind": "anlz",
@@ -36,11 +36,11 @@
       "Path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.EXT",
       "Sha256": "07d0863e1b93c3048ce653b7cb79dc1f492668f2016294cb37bb0b4ae5a42c2a",
       "Size": 200021,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
-      "Uuid": "c40bb22e-4a6c-53f3-9db1-110bfb78cee1"
+      "TrackUuid": "uuid-1",
+      "Uuid": "uuid-4"
     },
     {
-      "AnalysisUuid": "55dfba0a-0279-5f2a-8877-0cd6f06034e4",
+      "AnalysisUuid": "uuid-2",
       "Data": null,
       "Ext": null,
       "Kind": "anlz",
@@ -48,8 +48,8 @@
       "Path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.2EX",
       "Sha256": "9bfd50483cf86e1fe6337dc73947ee7e527d630567a6e39454661d83928071a7",
       "Size": 204511,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
-      "Uuid": "e49acc33-4297-5f6d-a5fe-b0d4f6e6eba5"
+      "TrackUuid": "uuid-1",
+      "Uuid": "uuid-5"
     },
     {
       "AnalysisUuid": null,
@@ -60,8 +60,8 @@
       "Path": "PIONEER/Artwork/00001/b1.jpg",
       "Sha256": "64700d07816cad12966ed6019f45d9bcf46621188c8a7a92e604b974e29deac7",
       "Size": 2313,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
-      "Uuid": "363f652d-dde4-57b6-a259-9a46a8c9b56d"
+      "TrackUuid": "uuid-1",
+      "Uuid": "uuid-6"
     },
     {
       "AnalysisUuid": null,
@@ -72,8 +72,8 @@
       "Path": "PIONEER/Artwork/00001/b1_m.jpg",
       "Sha256": "7827f006ef5635c5ec456ee4957237b4548e85963b13b9521bfbbf46646e33de",
       "Size": 10950,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
-      "Uuid": "efa731d1-2079-505f-a46d-231589ac501f"
+      "TrackUuid": "uuid-1",
+      "Uuid": "uuid-7"
     }
   ],
   "Cues": [],
@@ -134,15 +134,15 @@
   "PlaylistItems": [
     {
       "CueUuid": null,
-      "PlaylistUuid": "f6609aea-d564-5341-9bc0-7a4e67038272",
+      "PlaylistUuid": "uuid-8",
       "Position": 1,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee"
+      "TrackUuid": "uuid-1"
     },
     {
       "CueUuid": null,
-      "PlaylistUuid": "7b575ee5-dd91-56fc-9b87-cc2909b6b28e",
+      "PlaylistUuid": "uuid-9",
       "Position": 0,
-      "TrackUuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee"
+      "TrackUuid": "uuid-1"
     }
   ],
   "Playlists": [
@@ -153,7 +153,7 @@
       "Name": "Indie Dance",
       "ParentUuid": null,
       "Position": 0,
-      "Uuid": "f6609aea-d564-5341-9bc0-7a4e67038272"
+      "Uuid": "uuid-8"
     },
     {
       "Ext": null,
@@ -162,7 +162,7 @@
       "Name": "CUE Analysis Playlist",
       "ParentUuid": null,
       "Position": 1,
-      "Uuid": "968a795b-77e4-5013-8f8b-745468131da8"
+      "Uuid": "uuid-10"
     },
     {
       "Ext": null,
@@ -171,7 +171,7 @@
       "Name": "Genre",
       "ParentUuid": null,
       "Position": 0,
-      "Uuid": "ee706057-87fe-50ce-83b1-160ca57a5e45"
+      "Uuid": "uuid-11"
     },
     {
       "Ext": null,
@@ -180,7 +180,7 @@
       "Name": "Components",
       "ParentUuid": null,
       "Position": 1,
-      "Uuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612"
+      "Uuid": "uuid-12"
     },
     {
       "Ext": null,
@@ -189,7 +189,7 @@
       "Name": "Situation",
       "ParentUuid": null,
       "Position": 2,
-      "Uuid": "9fcec08a-0061-589c-8680-ccf0caf43413"
+      "Uuid": "uuid-13"
     },
     {
       "Ext": null,
@@ -198,223 +198,223 @@
       "Name": "Untitled Column",
       "ParentUuid": null,
       "Position": 3,
-      "Uuid": "7c362952-285a-5e65-858e-893d0013b9c4"
+      "Uuid": "uuid-14"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":63851258}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Second Floor",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 1,
-      "Uuid": "7892a220-3815-5826-98fc-456db52c69b1"
+      "Uuid": "uuid-15"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":172170309}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Morning",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 4,
-      "Uuid": "330c8fa8-9895-50cf-a3e5-f898d003d80e"
+      "Uuid": "uuid-16"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":254127458}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Sub Bass",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 3,
-      "Uuid": "cabeaaa7-8a2d-5456-bbc7-fa56f165d932"
+      "Uuid": "uuid-17"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":385922720}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Main Floor",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 0,
-      "Uuid": "3d2d54bd-9045-5ac2-b493-9eab1c5ab9b6"
+      "Uuid": "uuid-18"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":528461816}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Nu Disco",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 3,
-      "Uuid": "95ad22d4-9e8f-5299-b377-e354d7ff6eb7"
+      "Uuid": "uuid-19"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":663810233}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Dark",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 6,
-      "Uuid": "987fcc7e-a612-5395-ada4-08e245b75855"
+      "Uuid": "uuid-20"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":749289028}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Beat",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 2,
-      "Uuid": "755218b7-6da7-5444-a2ba-a5d878111300"
+      "Uuid": "uuid-21"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":751204100}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Synth",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 0,
-      "Uuid": "1abfbcbf-cf5d-5d88-8afa-a146446b0e0b"
+      "Uuid": "uuid-22"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":929462862}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Mid Night",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 3,
-      "Uuid": "9dded1ef-d164-5a83-a306-09c2d6648288"
+      "Uuid": "uuid-23"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":956392078}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Percussion",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 4,
-      "Uuid": "fcf24fe1-d447-5362-b594-c0c9a3566216"
+      "Uuid": "uuid-24"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":1183929995}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Techno",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 2,
-      "Uuid": "4f9323e8-a409-5490-a196-e09648f9a4be"
+      "Uuid": "uuid-25"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":1700982490}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Bass Music",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 5,
-      "Uuid": "a855b517-114b-5df1-8227-2c2612d78f25"
+      "Uuid": "uuid-26"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":1794464311}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Acid House",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 0,
-      "Uuid": "7a970893-e507-5840-a651-183c35f0c7ec"
+      "Uuid": "uuid-27"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":1900467816}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Upper",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 7,
-      "Uuid": "fc8f1b0c-cf86-5732-b99e-105ee3f08bfa"
+      "Uuid": "uuid-28"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":1941301733}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Build up",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 5,
-      "Uuid": "9a0f9225-a39b-5240-a4c2-79391b155bab"
+      "Uuid": "uuid-29"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":2030430600}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Build down",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 7,
-      "Uuid": "e1343ff9-0ab6-5b04-8fe3-26fcb52280ec"
+      "Uuid": "uuid-30"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":2143062044}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Electro House",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 4,
-      "Uuid": "7b575ee5-dd91-56fc-9b87-cc2909b6b28e"
+      "Uuid": "uuid-9"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":2298232223}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Piano",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 5,
-      "Uuid": "a8f026ab-0637-53c4-9f13-5025a6d6221a"
+      "Uuid": "uuid-31"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":2507017949}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Vocal",
-      "ParentUuid": "ae9ba2d2-d01a-5439-987f-06a0229c3612",
+      "ParentUuid": "uuid-12",
       "Position": 1,
-      "Uuid": "01f273bf-6f9b-500d-b3f6-e031db70b317"
+      "Uuid": "uuid-32"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":2823022216}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Trap",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 6,
-      "Uuid": "4a19e554-3792-5a09-ac2b-1285652586f9"
+      "Uuid": "uuid-33"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":3122028342}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "My Comment",
-      "ParentUuid": "7c362952-285a-5e65-858e-893d0013b9c4",
+      "ParentUuid": "uuid-14",
       "Position": 0,
-      "Uuid": "157e8f8f-ee31-53cd-93bc-b4745e67d438"
+      "Uuid": "uuid-34"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":3199815128}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Peak Time",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 6,
-      "Uuid": "7b5cfc13-df87-5096-85cc-f46f3d63efbf"
+      "Uuid": "uuid-35"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":3598332851}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Deep House",
-      "ParentUuid": "ee706057-87fe-50ce-83b1-160ca57a5e45",
+      "ParentUuid": "uuid-11",
       "Position": 1,
-      "Uuid": "898a1550-99cb-5450-b0f0-fc3d5c832c4e"
+      "Uuid": "uuid-36"
     },
     {
       "Ext": "{\"onelibrary\":{\"myTag_id\":3879871268}}",
       "Folder": 0,
       "Kind": "tag",
       "Name": "Lounge",
-      "ParentUuid": "9fcec08a-0061-589c-8680-ccf0caf43413",
+      "ParentUuid": "uuid-13",
       "Position": 2,
-      "Uuid": "1b342658-622e-57d9-af98-43d0ff4ca9e0"
+      "Uuid": "uuid-37"
     }
   ],
   "Tracks": [
@@ -435,7 +435,7 @@
       "FileSize": 8105633,
       "Genre": null,
       "Isrc": "",
-      "Key": "Dm",
+      "Key": "7A",
       "Label": null,
       "Lyricist": null,
       "MixName": "",
@@ -449,7 +449,7 @@
       "Tempo": 11702,
       "Title": "The Rapture - Sister Saviour (Blackstrobe Remix)",
       "TrackNumber": 12,
-      "Uuid": "eabd5bc8-62c4-596c-8f22-feb88b2898ee",
+      "Uuid": "uuid-1",
       "Year": 2004
     }
   ]

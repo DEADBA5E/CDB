@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"math"
 	"path"
-	"strconv"
 	"strings"
 	"time"
 
@@ -297,8 +296,4 @@ func pinFrom(residuals []Row, col string) func(int) (int64, bool) {
 		}
 		return id(v), true
 	}
-}
-
-func itoa(i int64) string {
-	return strconv.FormatInt(i, 10)
 }

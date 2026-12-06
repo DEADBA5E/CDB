@@ -38,7 +38,7 @@ type Cue struct {
 	Comment         *string
 	EndUs           *int64
 	Ext             *string
-	Kind            int64
+	Kind            string
 	LoopDenominator *int64
 	LoopNumerator   *int64
 	StartUs         *int64

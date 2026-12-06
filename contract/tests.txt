@@ -11,8 +11,28 @@ github.com/DEADBA5E/CDB/onelib_test
     golden
     roundtrip
 github.com/DEADBA5E/CDB_test
+  TestCueKinds
+    rekordbox
+      hot_a
+      hot_c
+      hot_d
+      hot_h
+      memory
+    unknown
   TestExt
     namespaces
+  TestKeys
+    names
+      A
+      Abm
+      C
+      C#
+      D#m
+      Dbm
+      Dm
+      F#m
+      Gb
+    roundtrip
   TestSidecar
     read
     write

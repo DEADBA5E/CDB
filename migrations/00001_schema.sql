@@ -16,7 +16,7 @@ CREATE TABLE meta (
   value TEXT NOT NULL CHECK (json_valid(value))
 );
 
--- tempo is BPM x 100; duration is in seconds.
+-- tempo is BPM x 100; duration is in seconds; key is Camelot.
 CREATE TABLE tracks (
   added_at DATETIME,
   album TEXT,
@@ -34,7 +34,7 @@ CREATE TABLE tracks (
   file_size INTEGER,
   genre TEXT,
   isrc TEXT,
-  "key" TEXT,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN ('1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A', '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B')),
   label TEXT,
   lyricist TEXT,
   mix_name TEXT,
@@ -53,12 +53,13 @@ CREATE TABLE tracks (
 );
 
 -- One run of an analysis engine (rekordbox, bea7, ...) over a track. A track
--- can have any number; at most one is selected. tempo is BPM x 100.
+-- can have any number; at most one is selected. tempo is BPM x 100; key is
+-- Camelot.
 CREATE TABLE analyses (
   created_at DATETIME,
   engine TEXT NOT NULL,
   ext TEXT CHECK (ext IS NULL OR (json_valid(ext) AND json_type(ext) = 'object')),
-  "key" TEXT,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN ('1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A', '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B')),
   lufs REAL,
   peak REAL,
   selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
@@ -69,8 +70,8 @@ CREATE TABLE analyses (
 );
 
 -- Hot cues, memory cues and loops. analysis_uuid is set for cues an engine
--- generated. kind follows rekordbox: 0 is a memory cue, otherwise a hot cue
--- slot. Positions are in microseconds; end_us is set for loops.
+-- generated. kind is memory or a hot cue slot, hot_a to hot_h. Positions are
+-- in microseconds; end_us is set for loops.
 CREATE TABLE cues (
   active_loop INTEGER,
   analysis_uuid TEXT REFERENCES analyses(uuid) ON DELETE CASCADE,
@@ -78,7 +79,7 @@ CREATE TABLE cues (
   comment TEXT,
   end_us INTEGER,
   ext TEXT CHECK (ext IS NULL OR (json_valid(ext) AND json_type(ext) = 'object')),
-  kind INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('memory', 'hot_a', 'hot_b', 'hot_c', 'hot_d', 'hot_e', 'hot_f', 'hot_g', 'hot_h')),
   loop_denominator INTEGER,
   loop_numerator INTEGER,
   start_us INTEGER,

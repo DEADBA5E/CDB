@@ -265,7 +265,7 @@ func (e *exporter) track(t cdb.Track, contentID int64) Row {
 		"isHotCueAutoLoadOn":       int64(1),
 		"isKuvoDeliverStatusOn":    int64(1),
 		"isrc":                     val(t.Isrc),
-		"key_id":                   e.key.id(t.Key),
+		"key_id":                   e.key.id(keyName(t.Key)),
 		"kuvoDeliveryComment":      "",
 		"label_id":                 e.label.id(t.Label),
 		"length":                   val(t.Duration),
@@ -304,7 +304,7 @@ func (e *exporter) cues(lib cdb.Library, trackIDs map[string]int64) (map[string]
 			"cue_id":              ids[i],
 			"inUsec":              val(c.StartUs),
 			"isActiveLoop":        val(c.ActiveLoop),
-			"kind":                c.Kind,
+			"kind":                rekordboxCueKind(c.Kind),
 			"outUsec":             val(c.EndUs),
 		}
 		for col, v := range residuals[i] {
@@ -399,4 +399,20 @@ func (e *exporter) recommended(trackIDs map[string]int64) {
 			}
 		}
 	}
+}
+
+func keyName(camelot *string) *string {
+	if camelot == nil {
+		return nil
+	}
+	name, ok := cdb.KeyName(*camelot)
+	if !ok {
+		return camelot
+	}
+	return &name
+}
+
+func rekordboxCueKind(kind string) int64 {
+	k, _ := cdb.RekordboxCueKind(kind)
+	return k
 }
