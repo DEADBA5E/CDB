@@ -170,6 +170,7 @@ func TestBeats(t *testing.T) {
 			{json: "[[1,12800,0]]", name: "short"},
 			{json: "[[1,12800,0,0,4]]", name: "long"},
 			{json: "[[1,128.5,0,0]]", name: "float"},
+			{json: "[[1,12800,469,468750]]", name: "times disagree"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

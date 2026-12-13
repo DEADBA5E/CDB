@@ -56,6 +56,9 @@ func DecodeBeats(value string) ([]Beat, error) {
 		if len(e) != len(beats[i]) {
 			return nil, errors.Errorf("beats_json: beat %d has %d values, want %d", i, len(e), len(beats[i]))
 		}
+		if e[2] != e[3]/1000 {
+			return nil, errors.Errorf("beats_json: beat %d time_ms %d is not time_us %d / 1000", i, e[2], e[3])
+		}
 		beats[i] = Beat(e)
 	}
 	return beats, nil
