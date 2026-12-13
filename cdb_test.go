@@ -5,13 +5,14 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"uuid"
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/stretchr/testify/require"
 )
 
 var tables = []string{
-	cdb.TableAlbums, cdb.TableAnalyses, cdb.TableAnalysisFiles, cdb.TableArtists, cdb.TableArtworkFiles, cdb.TableBeats,
+	cdb.TableActivities, cdb.TableActivityChanges, cdb.TableAlbums, cdb.TableAnalyses, cdb.TableAnalysisFiles, cdb.TableArtists, cdb.TableArtworkFiles, cdb.TableBeats,
 	cdb.TableCatalogFiles, cdb.TableCatalogPlaylistTracks, cdb.TableCatalogPlaylists, cdb.TableCatalogTracks, cdb.TableCatalogs,
 	cdb.TableCues, cdb.TablePhrases, cdb.TableTracks, cdb.TableVBRInfo, cdb.TableWaveforms,
 }
@@ -138,7 +139,7 @@ func TestBeats(t *testing.T) {
 			json  string
 			name  string
 		}{
-			{beats: nil, json: "[]", name: "empty"},
+			{beats: []cdb.Beat{}, json: "[]", name: "empty"},
 			{beats: []cdb.Beat{{1, 12800, 0}, {2, 12800, 469}}, json: "[[1,12800,0],[2,12800,469]]", name: "two"},
 		}
 		for _, tc := range tests {
@@ -148,8 +149,25 @@ func TestBeats(t *testing.T) {
 				require.Equal(t, tc.json, got)
 				beats, err := cdb.DecodeBeats(got)
 				require.NoError(t, err)
-				require.Len(t, beats, len(tc.beats))
+				require.Equal(t, tc.beats, beats)
 			})
 		}
+	})
+
+	t.Run("baseline", func(t *testing.T) {
+		db, _ := baseline(t)
+		var value string
+		require.NoError(t, db.QueryRow("SELECT beats_json FROM beats WHERE analysis_id=1").Scan(&value))
+		beats, err := cdb.DecodeBeats(value)
+		require.NoError(t, err)
+		require.Equal(t, []cdb.Beat{{1, 12345, 0}, {2, 12345, 486}}, beats)
+	})
+}
+
+func TestNewUUID(t *testing.T) {
+	t.Run("v7", func(t *testing.T) {
+		id, err := uuid.Parse(cdb.NewUUID())
+		require.NoError(t, err)
+		require.Equal(t, byte(7), id[6]>>4)
 	})
 }

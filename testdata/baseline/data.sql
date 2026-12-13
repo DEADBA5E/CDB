@@ -30,7 +30,7 @@ INSERT INTO
 INSERT INTO
   cues(analysis_id,cue_index,kind,time_ms,comment) VALUES(1,0,'hot_cue',1234,'Keep me');
 INSERT INTO
-  beats VALUES(1,'[[0,1,123.45],[486,2,123.45]]');
+  beats VALUES(1,'[[1,12345,0],[2,12345,486]]');
 INSERT INTO
   waveforms(analysis_id,waveform_id,kind,data) VALUES(1,0,'preview',X'0123ABCD');
 INSERT INTO
@@ -44,3 +44,9 @@ INSERT INTO
 INSERT INTO
   catalog_files(catalog_uuid,kind,path,data,sha256,size_bytes)
   VALUES('source','pdb','export.pdb',X'040506','fixture',3);
+INSERT INTO
+  activities(uuid,operation,status,src_json,dest_json,created_at,applied_at)
+  VALUES('activity','retag','applied','{}','{}','2026-11-29T12:00:00.000Z','2026-11-29T12:00:01.000Z');
+INSERT INTO
+  activity_changes(activity_uuid,change_index,action,table_name,key_json,before_json,after_json)
+  VALUES('activity',0,'update','tracks','{"uuid":"track"}','{"title":"Old"}','{"title":"Track"}');

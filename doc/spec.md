@@ -186,6 +186,10 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `playlist_uuid` | Playlist that contains this entry. |
 | `position` | Sort position inside the playlist. |
 
+### Beat grids
+
+`beats.beats_json` holds an analysis's beat grid as a compact JSON array of `[beat_number, tempo, time_ms]` integer triples, in time order. `beat_number` is the beat's position in its bar (1 is the downbeat), `tempo` is BPM multiplied by 100, and `time_ms` is the beat's time from the start of the audio in milliseconds. An empty grid is `[]`.
+
 ### File matching key
 
 `catalog_tracks.file_match_key` identifies observations that may be the same file. The version 1 key is `[1, artist, album, title, extension]`, stored as compact JSON in a `TEXT` column with an array validation constraint and a nonunique index.

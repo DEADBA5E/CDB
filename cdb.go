@@ -46,7 +46,7 @@ func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := CheckVersion(ctx, db); err != nil {
+	if err := Validate(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, errors.Wrapf(err, "%s", path)
 	}
