@@ -11,19 +11,21 @@ import (
 )
 
 var keys = map[string][]string{
-	TableActivities:       {"uuid"},
+	TableAlbums:           {"uuid"},
 	TableAnalyses:         {"uuid"},
-	TableAnalysisFiles:    {"analysis_id", "kind"},
+	TableAnalysisFiles:    {"analysis_uuid", "kind"},
+	TableArtists:          {"uuid"},
 	TableArtworkFiles:     {"track_uuid", "file_index"},
-	TableBeats:            {"analysis_id"},
+	TableBeats:            {"analysis_uuid"},
+	TableCatalogFiles:     {"uuid"},
 	TableCatalogPlaylists: {"uuid"},
 	TableCatalogTracks:    {"uuid"},
 	TableCatalogs:         {"uuid"},
-	TableCues:             {"analysis_id", "cue_index"},
-	TablePhrases:          {"analysis_id", "phrase_index"},
+	TableCues:             {"analysis_uuid", "cue_index"},
+	TablePhrases:          {"analysis_uuid", "phrase_index"},
 	TableTracks:           {"uuid"},
-	TableVBRInfo:          {"analysis_id"},
-	TableWaveforms:        {"analysis_id", "waveform_id"},
+	TableVBRInfo:          {"analysis_uuid"},
+	TableWaveforms:        {"analysis_uuid", "waveform_id"},
 }
 
 type playlist struct {
@@ -35,7 +37,7 @@ type playlist struct {
 
 func validateInvariants(ctx context.Context, db DBTX) error {
 	var owners int
-	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM catalogs WHERE id=0 AND kind='main' AND uuid='main'").Scan(&owners); err != nil {
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM catalogs WHERE kind='main'").Scan(&owners); err != nil {
 		return err
 	}
 	if owners != 1 {

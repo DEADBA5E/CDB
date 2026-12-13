@@ -16,7 +16,9 @@ Version 1 is the schema in [`migrations/00001_schema.sql`](../migrations/00001_s
 
 CDB files are [SQLite](https://sqlite.org/) databases. SQLite is broadly available, easy to inspect, and supported by most programming languages and operating systems. Writers enable foreign keys on every connection.
 
-Timestamp columns end in `_at` and are declared `DATETIME`. They hold UTC [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) text with millisecond precision, such as `2026-11-29T12:00:00.000Z`, the format SQLite's `strftime('%Y-%m-%dT%H:%M:%fZ')` writes, so they sort as text.
+Timestamp columns end in `_at` and are declared `DATETIME`. They hold UTC [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339) text with millisecond precision, such as `2026-11-29T12:00:00.000Z`, the format SQLite's `strftime('%Y-%m-%dT%H:%M:%fZ')` writes, so they sort as text. A date without a time, such as a release date, is midnight UTC on that day.
+
+Tempos are integers named `bpm_100`: BPM multiplied by 100, so 128.5 BPM is `12850`. Keys are [Camelot](https://mixedinkey.com/camelot-wheel/) values, `1A` to `12B`.
 
 ## Files
 
@@ -38,14 +40,13 @@ Data flows up from device exports, sidecars and source catalogs into a library d
 
 ## Identity and invariants
 
-Every file has one owning `catalogs` row with `id = 0`, `kind = 'main'`, `uuid = 'main'`, and default `name = 'main'`. The reserved UUID is a local sentinel, not a shared source identity. Its opaque `revision` token covers the whole database; source catalog revisions are empty. Every other catalog is a source, such as a rekordbox library or a USB export.
+Every record is identified by a UUIDv7 string in its `uuid` column, and references use `<table>_uuid` columns. Child rows of an analysis or a track are keyed by their parent's UUID and an index.
 
-Portable records (`tracks`, `catalogs`, `catalog_tracks`, `catalog_playlists`, `analyses`, `activities`) are identified by UUIDv7 strings. Integer IDs are local to a file.
-
-`tracks.content_revision` is the shared invalidation token for derived analysis files and sidecars; `tracks.audio_revision` and `tracks.artwork_revision` independently track accepted audio and standalone artwork. Tokens are opaque operational state, not file digests or portable identities, and are empty in portable projections such as sidecars.
+Every file has exactly one catalog with `kind = 'main'`, which represents the file itself; creating the schema inserts it with a new UUID and `name = 'main'`. It has no source URI or source audio. Every other catalog is a source, such as a rekordbox library or a USB export.
 
 A valid file has:
 
+- exactly one main catalog;
 - nonempty identities and child keys;
 - no playlist cycles, cross-catalog parents, folders containing tracks, or track-bearing playlists used as parents (empty playlists used as folders, as device libraries write them, are allowed);
 - at most one selected analysis per track, enforced by a unique index; unselected history is kept.
@@ -60,16 +61,14 @@ Repeated playlist membership is intentional: position, not track identity, ident
 
 | Field | Description |
 | --- | --- |
-| `album_id` | Album row for the track, when known. |
-| `artist_id` | Primary artist row for the track, when known. |
-| `artwork_revision` | Independent artwork revision; empty in portable projections. |
-| `audio_revision` | Independent accepted-audio revision; empty in portable projections. |
+| `added_at` | When the source added the track. |
+| `album_uuid` | Album for the track, when known. |
+| `artist_uuid` | Primary artist for the track, when known. |
 | `bitrate` | Encoded audio bitrate reported by the source. |
+| `bpm_100` | Tempo: BPM multiplied by 100. |
 | `color` | Track color tag. |
 | `comment` | Freeform track comment tag. |
-| `composer_id` | Composer artist row, when known. |
-| `content_revision` | Opaque track-content token shared by ANLZ and sidecar invalidation; empty in portable projections. |
-| `date_added` | Source date the track was added. |
+| `composer_uuid` | Composer artist, when known. |
 | `disc_number` | Disc number within a multi-disc release. |
 | `duration` | Track duration in seconds. |
 | `file_name` | Canonical content basename. |
@@ -79,15 +78,14 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `isrc` | Canonical ISRC, when promoted from source metadata. |
 | `key` | Musical key stored as a Camelot value. |
 | `mix_name` | Mix, subtitle, or version tag. |
-| `original_artist_id` | Original artist row, when known. |
+| `original_artist_uuid` | Original artist, when known. |
 | `play_count` | Source play count. |
 | `rating` | Source rating value. |
 | `record_label` | Track record label tag. |
-| `release_date` | Release date tag. |
-| `remixer_id` | Remixer artist row, when known. |
+| `released_at` | Release date tag. |
+| `remixer_uuid` | Remixer artist, when known. |
 | `sample_depth` | Audio sample depth in bits. |
 | `sample_rate` | Audio sample rate in hertz. |
-| `tempo` | BPM multiplied by 100. |
 | `title` | Track title. |
 | `track_number` | Track number within the release. |
 | `uuid` | Stable canonical track identifier. |
@@ -97,16 +95,16 @@ Repeated playlist membership is intentional: position, not track identity, ident
 
 | Field | Description |
 | --- | --- |
-| `id` | Local integer artist identifier. |
 | `name` | Artist name. |
+| `uuid` | Artist identifier. |
 
 #### `albums`
 
 | Field | Description |
 | --- | --- |
-| `artist_id` | Album artist row, when known. |
-| `id` | Local integer album identifier. |
+| `artist_uuid` | Album artist, when known. |
 | `name` | Album name. |
+| `uuid` | Album identifier. |
 
 #### `artwork_files`
 
@@ -132,6 +130,7 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `audio_fingerprint` | Optional decoded-audio fingerprint captured from the source observation. |
 | `audio_sha256` | Optional decoded-audio hash captured from the source observation. |
 | `bitrate` | Source-observed audio bitrate. |
+| `bpm_100` | Source-observed tempo: BPM multiplied by 100. |
 | `catalog_uuid` | Catalog that observed this track. |
 | `color` | Source-observed color label. |
 | `comment` | Source-observed track comment. |
@@ -139,7 +138,6 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `disc_number` | Source-observed disc number. |
 | `duration` | Source-observed duration in seconds. |
 | `external_ids` | Provider-specific source identifiers as a JSON object. |
-| `file_match_key` | Nullable versioned JSON tuple identifying metadata-and-format match candidates. |
 | `file_name` | Source-observed audio file name. |
 | `file_path` | Source-observed audio file path. |
 | `file_sha256` | Optional container file hash captured from the source observation. |
@@ -155,11 +153,10 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `provider` | Import provider that produced this observation. |
 | `rating` | Source-observed rating. |
 | `record_label` | Source-observed record label. |
-| `release_date` | Source-observed release date. |
+| `released_at` | Source-observed release date. |
 | `remixer` | Source-observed remixer name. |
 | `sample_depth` | Source-observed audio sample depth. |
 | `sample_rate` | Source-observed audio sample rate. |
-| `tempo` | Source-observed tempo in hundredths of a BPM. |
 | `title` | Source-observed track title. |
 | `track_number` | Source-observed track number. |
 | `track_uuid` | Canonical track this source observation resolves to. |
@@ -186,17 +183,44 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `playlist_uuid` | Playlist that contains this entry. |
 | `position` | Sort position inside the playlist. |
 
+### Analyses
+
+#### `analyses`
+
+One analysis run of a track. A track can have several; at most one is `selected`.
+
+| Field | Description |
+| --- | --- |
+| `analyzed_at` | When the analysis ran. |
+| `audio_path` | The audio file the analysis read. |
+| `bpm_100` | The analysis's tempo: BPM multiplied by 100. |
+| `gain` | Linear auto gain to reach -10 LUFS, `10^((-10 - lufs) / 20)`, as rekordbox stores it. |
+| `key` | The analysis's Camelot key. |
+| `lufs` | Integrated loudness in LUFS (EBU R128). |
+| `peak` | Sample peak, where full scale is 1. |
+| `phrase_end_beat` | The beat that ends the last phrase in `phrases`. |
+| `provider` | What produced the analysis, such as `rekordbox` or `deadbea7`. |
+| `selected` | 1 for the analysis readers should use, else 0. |
+| `track_uuid` | The analyzed track. |
+| `uuid` | Analysis identifier. |
+| `version` | The provider's version. |
+
 ### Beat grids
 
-`beats.beats_json` holds an analysis's beat grid as a compact JSON array of `[beat_number, tempo, time_ms]` integer triples, in time order. `beat_number` is the beat's position in its bar (1 is the downbeat), `tempo` is BPM multiplied by 100, and `time_ms` is the beat's time from the start of the audio in milliseconds. An empty grid is `[]`.
+`beats.beats_json` holds an analysis's beat grid as a compact JSON array with one `[beat_number, bpm_100, time_ms, time_us]` integer array per beat, in time order. It carries the same per-beat values as rekordbox's ANLZ beat grid tags:
 
-### File matching key
+| Value | ANLZ | Meaning |
+| --- | --- | --- |
+| `beat_number` | `PQTZ` `u16` | The beat's position in its bar, 1 to 4 (1 is the downbeat). |
+| `bpm_100` | `PQTZ` `u16` | Tempo at the beat: BPM multiplied by 100. |
+| `time_ms` | `PQTZ` `u32` | Time from the start of the audio in milliseconds. |
+| `time_us` | `PQT2` `u16` fraction | Exact time in microseconds: `time_ms * 1000 + fraction`. |
 
-`catalog_tracks.file_match_key` identifies observations that may be the same file. The version 1 key is `[1, artist, album, title, extension]`, stored as compact JSON in a `TEXT` column with an array validation constraint and a nonunique index.
+`time_us - time_ms * 1000` is PQT2's per-beat 16-bit fraction, from 0 to 65535. It is usually below 1000, but rekordbox doesn't carry it into the milliseconds, so it can be larger.
 
-Metadata uses Unicode NFC normalization and trims surrounding whitespace; case, punctuation, and internal whitespace remain significant. Extension is lowercase without the leading dot, taken from the observed filename or, when no filename is supplied, the observed path. Filenames and paths otherwise do not participate.
+Every value must fit its ANLZ field: `beat_number` from 1 to 4, `bpm_100` from 0 to 65535, `time_ms` from 0 to 4294967295, and the fraction from 0 to 65535. Readers and writers reject a grid with any value outside these ranges. An empty grid is `[]`.
 
-All three metadata fields and an extension are required. Incomplete metadata produces a NULL key; no placeholders or filename title fallbacks are used. Equal keys identify candidates across source paths and catalogs; a writer that matches automatically should also require equal positive `file_size` values. Canonical tracks do not store a matching key.
+The PQT2 header's analysis type, beat adjust offset and beat number offset have no columns; writers that need them keep the original tag in `analysis_files`.
 
 ## All Tables
 
@@ -216,8 +240,6 @@ All three metadata fields and an extension are required. Incomplete metadata pro
 - `catalog_tracks`: Observed source-catalog tracks or files inside a catalog, linked to canonical tracks.
 - `catalog_playlists`: Playlist and folder tree nodes for one catalog.
 - `catalog_playlist_tracks`: Ordered playlist entries pointing at observed catalog tracks.
-- `activities`: Planned, applied, and undone catalog workflow operations.
-- `activity_changes`: Row-level changes recorded for workflow audit and undo.
 
 ## Relationships
 
@@ -239,15 +261,12 @@ flowchart TB
   table_catalog_tracks["catalog_tracks"]
   table_catalog_playlists["catalog_playlists"]
   table_catalog_playlist_tracks["catalog_playlist_tracks"]
-  table_activities["activities"]
-  table_activity_changes["activity_changes"]
 
-  table_activity_changes -->|"activity_uuid"| table_activities
-  table_albums -->|"artist_id"| table_artists
+  table_albums -->|"artist_uuid"| table_artists
   table_analyses -->|"track_uuid"| table_tracks
-  table_analysis_files -->|"analysis_id"| table_analyses
+  table_analysis_files -->|"analysis_uuid"| table_analyses
   table_artwork_files -->|"track_uuid"| table_tracks
-  table_beats -->|"analysis_id"| table_analyses
+  table_beats -->|"analysis_uuid"| table_analyses
   table_catalog_files -->|"catalog_uuid"| table_catalogs
   table_catalog_playlist_tracks -->|"catalog_uuid, playlist_uuid"| table_catalog_playlists
   table_catalog_playlist_tracks -->|"catalog_uuid, catalog_track_uuid"| table_catalog_tracks
@@ -255,20 +274,19 @@ flowchart TB
   table_catalog_playlists -->|"catalog_uuid"| table_catalogs
   table_catalog_tracks -->|"catalog_uuid"| table_catalogs
   table_catalog_tracks -->|"track_uuid"| table_tracks
-  table_cues -->|"analysis_id"| table_analyses
-  table_phrases -->|"analysis_id"| table_analyses
-  table_tracks -->|"album_id"| table_albums
-  table_tracks -->|"artist_id; composer_id; original_artist_id; remixer_id"| table_artists
-  table_vbr_info -->|"analysis_id"| table_analyses
-  table_waveforms -->|"analysis_id"| table_analyses
+  table_cues -->|"analysis_uuid"| table_analyses
+  table_phrases -->|"analysis_uuid"| table_analyses
+  table_tracks -->|"album_uuid"| table_albums
+  table_tracks -->|"artist_uuid; composer_uuid; original_artist_uuid; remixer_uuid"| table_artists
+  table_vbr_info -->|"analysis_uuid"| table_analyses
+  table_waveforms -->|"analysis_uuid"| table_analyses
 ```
 
-- `activity_changes.activity_uuid` -> `activities.uuid`
-- `albums.artist_id` -> `artists.id`
+- `albums.artist_uuid` -> `artists.uuid`
 - `analyses.track_uuid` -> `tracks.uuid`
-- `analysis_files.analysis_id` -> `analyses.id`
+- `analysis_files.analysis_uuid` -> `analyses.uuid`
 - `artwork_files.track_uuid` -> `tracks.uuid`
-- `beats.analysis_id` -> `analyses.id`
+- `beats.analysis_uuid` -> `analyses.uuid`
 - `catalog_files.catalog_uuid` -> `catalogs.uuid`
 - `catalog_playlist_tracks.catalog_uuid, catalog_track_uuid` -> `catalog_tracks.catalog_uuid, uuid`
 - `catalog_playlist_tracks.catalog_uuid, playlist_uuid` -> `catalog_playlists.catalog_uuid, uuid`
@@ -276,15 +294,15 @@ flowchart TB
 - `catalog_playlists.catalog_uuid, parent_uuid` -> `catalog_playlists.catalog_uuid, uuid`
 - `catalog_tracks.catalog_uuid` -> `catalogs.uuid`
 - `catalog_tracks.track_uuid` -> `tracks.uuid`
-- `cues.analysis_id` -> `analyses.id`
-- `phrases.analysis_id` -> `analyses.id`
-- `tracks.album_id` -> `albums.id`
-- `tracks.artist_id` -> `artists.id`
-- `tracks.composer_id` -> `artists.id`
-- `tracks.original_artist_id` -> `artists.id`
-- `tracks.remixer_id` -> `artists.id`
-- `vbr_info.analysis_id` -> `analyses.id`
-- `waveforms.analysis_id` -> `analyses.id`
+- `cues.analysis_uuid` -> `analyses.uuid`
+- `phrases.analysis_uuid` -> `analyses.uuid`
+- `tracks.album_uuid` -> `albums.uuid`
+- `tracks.artist_uuid` -> `artists.uuid`
+- `tracks.composer_uuid` -> `artists.uuid`
+- `tracks.original_artist_uuid` -> `artists.uuid`
+- `tracks.remixer_uuid` -> `artists.uuid`
+- `vbr_info.analysis_uuid` -> `analyses.uuid`
+- `waveforms.analysis_uuid` -> `analyses.uuid`
 
 ## Related Reading
 

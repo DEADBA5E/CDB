@@ -1,270 +1,293 @@
 -- +goose Up
 PRAGMA user_version = 1;
 
--- UUIDs are generated as UUIDv7 values by the Go importers. Integer IDs are
--- local implementation IDs for tables that mirror external relational concepts.
-CREATE TABLE
-  catalogs (created_at DATETIME, id integer PRIMARY KEY, kind text, name text, revision text NOT NULL DEFAULT '' CHECK (kind
-  IS 'main' OR revision = ''), source_audio_path text, source_audio_sha256 text, source_uri text, updated_at DATETIME, uuid
-  text, CHECK ((kind IS 'main') = (id = 0)), CHECK ((kind IS 'main') = (uuid IS 'main')), CHECK (kind IS NOT 'main' OR
-  (source_uri IS NULL AND source_audio_path IS NULL AND source_audio_sha256 IS NULL)));
--- The reserved main row represents this database, not an imported source.
-INSERT INTO
-  catalogs (id, kind, name, uuid)
-VALUES
-  (0, 'main', 'main', 'main');
-CREATE UNIQUE INDEX
-  catalogs_uuid_unique ON catalogs(uuid);
-CREATE UNIQUE INDEX
-  catalogs_source_uri_unique ON catalogs(source_uri)
-WHERE
-  source_uri IS NOT NULL;
+CREATE TABLE catalogs (
+  created_at DATETIME,
+  kind TEXT NOT NULL,
+  name TEXT,
+  source_audio_path TEXT,
+  source_audio_sha256 TEXT,
+  source_uri TEXT,
+  updated_at DATETIME,
+  uuid TEXT NOT NULL PRIMARY KEY,
+  CHECK (kind IS NOT 'main' OR (source_uri IS NULL AND source_audio_path IS NULL AND source_audio_sha256 IS NULL))
+);
+CREATE UNIQUE INDEX catalogs_main_unique ON catalogs(kind) WHERE kind = 'main';
+CREATE UNIQUE INDEX catalogs_source_uri_unique ON catalogs(source_uri) WHERE source_uri IS NOT NULL;
 
-CREATE TABLE
-  catalog_files (catalog_uuid text NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE, data blob NOT NULL, id integer
-  PRIMARY KEY, imported_at DATETIME, kind text NOT NULL, path text NOT NULL, sha256 text NOT NULL, size_bytes integer NOT
-  NULL);
-CREATE UNIQUE INDEX
-  catalog_files_unique_version ON catalog_files(catalog_uuid, kind, path, sha256);
-CREATE INDEX
-  catalog_files_catalog ON catalog_files(catalog_uuid);
+-- The main catalog represents this database. Its UUIDv7 is generated here so any SQLite client can create a valid file.
+INSERT INTO catalogs (kind, name, uuid)
+SELECT
+  'main',
+  'main',
+  lower(
+    substr(t, 1, 8) || '-' || substr(t, 9, 4) || '-7' || substr(r, 1, 3) || '-' ||
+    substr('89ab', 1 + abs(random()) % 4, 1) || substr(r, 4, 3) || '-' || substr(r, 7, 12)
+  )
+FROM (
+  SELECT
+    printf('%012x', CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)) AS t,
+    hex(randomblob(9)) AS r
+);
 
-CREATE TABLE
-  artists (id integer PRIMARY KEY, name text);
+CREATE TABLE catalog_files (
+  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
+  data BLOB NOT NULL,
+  imported_at DATETIME,
+  kind TEXT NOT NULL,
+  path TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  uuid TEXT NOT NULL PRIMARY KEY
+);
+CREATE UNIQUE INDEX catalog_files_unique_version ON catalog_files(catalog_uuid, kind, path, sha256);
+CREATE INDEX catalog_files_catalog ON catalog_files(catalog_uuid);
 
-CREATE TABLE
-  albums (artist_id integer REFERENCES artists(id), id integer PRIMARY KEY, name text);
+CREATE TABLE artists (
+  name TEXT,
+  uuid TEXT NOT NULL PRIMARY KEY
+);
 
-CREATE TABLE
-  tracks (album_id integer REFERENCES albums(id), artist_id integer REFERENCES artists(id), artwork_revision text NOT
-  NULL DEFAULT '', audio_revision text NOT NULL DEFAULT '', bitrate integer, color text, comment text, composer_id
-  integer REFERENCES artists(id), content_revision text NOT NULL DEFAULT '', date_added text, disc_number integer,
-  duration integer, file_name text, file_path text, file_size integer, genre text, isrc text, "key" text CHECK ("key" IS
-  NULL OR "key" IN ('1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A', '1B', '2B', '3B', '4B',
-  '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B')), mix_name text, original_artist_id integer REFERENCES artists(id),
-  play_count integer, rating integer, record_label text, release_date text, remixer_id integer REFERENCES artists(id),
-  sample_depth integer, sample_rate integer, tempo integer, title text, track_number integer, uuid text NOT NULL PRIMARY
-  KEY, year integer);
+CREATE TABLE albums (
+  artist_uuid TEXT REFERENCES artists(uuid),
+  name TEXT,
+  uuid TEXT NOT NULL PRIMARY KEY
+);
+CREATE INDEX albums_artist_uuid ON albums(artist_uuid);
 
-CREATE INDEX
-  tracks_album_id ON tracks(album_id);
-CREATE INDEX
-  tracks_artist_id ON tracks(artist_id);
-CREATE INDEX
-  tracks_composer_id ON tracks(composer_id);
-CREATE INDEX
-  tracks_original_artist_id ON tracks(original_artist_id);
-CREATE INDEX
-  tracks_remixer_id ON tracks(remixer_id);
-CREATE INDEX
-  albums_artist_id ON albums(artist_id);
+CREATE TABLE tracks (
+  added_at DATETIME,
+  album_uuid TEXT REFERENCES albums(uuid),
+  artist_uuid TEXT REFERENCES artists(uuid),
+  bitrate INTEGER,
+  bpm_100 INTEGER,
+  color TEXT,
+  comment TEXT,
+  composer_uuid TEXT REFERENCES artists(uuid),
+  disc_number INTEGER,
+  duration INTEGER,
+  file_name TEXT,
+  file_path TEXT,
+  file_size INTEGER,
+  genre TEXT,
+  isrc TEXT,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN (
+    '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
+    '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
+  )),
+  mix_name TEXT,
+  original_artist_uuid TEXT REFERENCES artists(uuid),
+  play_count INTEGER,
+  rating INTEGER,
+  record_label TEXT,
+  released_at DATETIME,
+  remixer_uuid TEXT REFERENCES artists(uuid),
+  sample_depth INTEGER,
+  sample_rate INTEGER,
+  title TEXT,
+  track_number INTEGER,
+  uuid TEXT NOT NULL PRIMARY KEY,
+  year INTEGER
+);
+CREATE INDEX tracks_album_uuid ON tracks(album_uuid);
+CREATE INDEX tracks_artist_uuid ON tracks(artist_uuid);
+CREATE INDEX tracks_composer_uuid ON tracks(composer_uuid);
+CREATE INDEX tracks_original_artist_uuid ON tracks(original_artist_uuid);
+CREATE INDEX tracks_remixer_uuid ON tracks(remixer_uuid);
 
-CREATE TABLE
-  artwork_files (data blob, file_index integer, kind text, mime text, path text, provider text, sha256 text, track_uuid
-  text NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE, PRIMARY KEY (track_uuid, file_index));
+CREATE TABLE artwork_files (
+  data BLOB,
+  file_index INTEGER NOT NULL,
+  kind TEXT,
+  mime TEXT,
+  path TEXT,
+  provider TEXT,
+  sha256 TEXT,
+  track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE,
+  PRIMARY KEY (track_uuid, file_index)
+);
 
-CREATE TABLE
-  analyses (audio_path text, date text, id integer PRIMARY KEY, provider text, selected integer NOT NULL DEFAULT 0 CHECK
-  (selected IN (0, 1)), track_uuid text NOT NULL REFERENCES tracks(uuid), uuid text, version text);
-CREATE UNIQUE INDEX
-  analyses_uuid_unique ON analyses(uuid);
-CREATE UNIQUE INDEX
-  analyses_track_uuid_unique ON analyses(track_uuid, uuid);
-CREATE UNIQUE INDEX
-  analyses_track_selected_unique ON analyses(track_uuid)
-WHERE
-  selected = 1;
-CREATE INDEX
-  analyses_track_provider_id ON analyses(track_uuid, provider, id);
+CREATE TABLE analyses (
+  analyzed_at DATETIME,
+  audio_path TEXT,
+  bpm_100 INTEGER,
+  gain REAL,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN (
+    '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
+    '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
+  )),
+  lufs REAL,
+  peak REAL,
+  phrase_end_beat INTEGER,
+  provider TEXT,
+  selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+  track_uuid TEXT NOT NULL REFERENCES tracks(uuid),
+  uuid TEXT NOT NULL PRIMARY KEY,
+  version TEXT
+);
+CREATE UNIQUE INDEX analyses_track_selected_unique ON analyses(track_uuid) WHERE selected = 1;
+CREATE INDEX analyses_track_provider ON analyses(track_uuid, provider);
 
-CREATE TABLE
-  analysis_files (analysis_id integer REFERENCES analyses(id), data blob, kind text, path text, sha256 text, PRIMARY KEY
-  (analysis_id, kind));
+CREATE TABLE analysis_files (
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
+  data BLOB,
+  kind TEXT NOT NULL,
+  path TEXT,
+  sha256 TEXT,
+  PRIMARY KEY (analysis_uuid, kind)
+);
 
-CREATE TABLE
-  beats (analysis_id integer PRIMARY KEY REFERENCES analyses(id), beats_json text NOT NULL);
+-- Each beat is [beat_number, bpm_100, time_ms, time_us], the ANLZ PQTZ entry plus PQT2's microsecond fraction.
+CREATE TABLE beats (
+  analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid),
+  beats_json TEXT NOT NULL CHECK (json_valid(beats_json) AND json_type(beats_json) = 'array')
+);
 
-CREATE TABLE
-  cues (analysis_id integer REFERENCES analyses(id), color_blue integer, color_code integer, color_green integer,
-  color_id integer, color_red integer, comment text, cue_index integer, hot_cue integer, kind text, list_type integer,
-  loop_denominator integer, loop_numerator integer, loop_time_ms integer, source text, time_ms integer, PRIMARY KEY
-  (analysis_id, cue_index));
+CREATE TABLE cues (
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
+  color_blue INTEGER,
+  color_code INTEGER,
+  color_green INTEGER,
+  color_id INTEGER,
+  color_red INTEGER,
+  comment TEXT,
+  cue_index INTEGER NOT NULL,
+  hot_cue INTEGER,
+  kind TEXT,
+  list_type INTEGER,
+  loop_denominator INTEGER,
+  loop_numerator INTEGER,
+  loop_time_ms INTEGER,
+  source TEXT,
+  time_ms INTEGER,
+  PRIMARY KEY (analysis_uuid, cue_index)
+);
 
-CREATE TABLE
-  phrases (analysis_id integer REFERENCES analyses(id), beat integer, "index" integer, kind text, kind_code integer,
-  mood text, mood_code integer, phrase_index integer, variant_1 integer, variant_2 integer, variant_3 integer, PRIMARY
-  KEY (analysis_id, phrase_index));
+CREATE TABLE phrases (
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
+  beat INTEGER,
+  "index" INTEGER,
+  kind TEXT,
+  kind_code INTEGER,
+  mood TEXT,
+  mood_code INTEGER,
+  phrase_index INTEGER NOT NULL,
+  variant_1 INTEGER,
+  variant_2 INTEGER,
+  variant_3 INTEGER,
+  PRIMARY KEY (analysis_uuid, phrase_index)
+);
 
-CREATE TABLE
-  vbr_info (analysis_id integer PRIMARY KEY REFERENCES analyses(id), entries blob, entry_count integer);
+CREATE TABLE vbr_info (
+  analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid),
+  entries BLOB,
+  entry_count INTEGER
+);
 
-CREATE TABLE
-  waveforms (analysis_id integer REFERENCES analyses(id), data blob, entry_bytes integer, entry_count integer, kind
-  text, rate integer, source text, waveform_id integer, PRIMARY KEY (analysis_id, waveform_id));
+CREATE TABLE waveforms (
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
+  data BLOB,
+  entry_bytes INTEGER,
+  entry_count INTEGER,
+  kind TEXT,
+  rate INTEGER,
+  source TEXT,
+  waveform_id INTEGER NOT NULL,
+  PRIMARY KEY (analysis_uuid, waveform_id)
+);
 
--- A catalog track is one observed source-catalog track/file that resolves to a
--- canonical track. It is intentionally not unique by (catalog_uuid, track_uuid)
--- so duplicate source tracks can share one canonical track.
-CREATE TABLE
-  catalog_tracks (added_at DATETIME, album text, album_artist text, artist text, audio_fingerprint text, audio_sha256 text,
-  bitrate integer, catalog_uuid text NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE, color text, comment text,
-  composer text, disc_number integer, duration integer, external_ids text CHECK (external_ids IS NULL OR
-  (json_valid(external_ids) AND json_type(external_ids) = 'object')), file_match_key text CHECK (file_match_key IS NULL
-  OR (json_valid(file_match_key) AND json_type(file_match_key) = 'array' AND json_array_length(file_match_key) = 5)),
-  file_name text, file_path text, file_sha256 text, file_size integer, file_uri text, genre text, isrc text, "key" text
-  CHECK ("key" IS NULL OR "key" IN ('1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A', '1B',
-  '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B')), mix_name text, observed_at DATETIME,
-  original_artist text, play_count integer, provider text NOT NULL, rating integer, record_label text, release_date
-  text, remixer text, sample_depth integer, sample_rate integer, tempo integer, title text, track_number integer,
-  track_uuid text NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE, uuid text PRIMARY KEY, year integer);
+-- A catalog track is one observed source track. Several can resolve to one canonical track.
+CREATE TABLE catalog_tracks (
+  added_at DATETIME,
+  album TEXT,
+  album_artist TEXT,
+  artist TEXT,
+  audio_fingerprint TEXT,
+  audio_sha256 TEXT,
+  bitrate INTEGER,
+  bpm_100 INTEGER,
+  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
+  color TEXT,
+  comment TEXT,
+  composer TEXT,
+  disc_number INTEGER,
+  duration INTEGER,
+  external_ids TEXT CHECK (external_ids IS NULL OR (json_valid(external_ids) AND json_type(external_ids) = 'object')),
+  file_name TEXT,
+  file_path TEXT,
+  file_sha256 TEXT,
+  file_size INTEGER,
+  file_uri TEXT,
+  genre TEXT,
+  isrc TEXT,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN (
+    '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
+    '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
+  )),
+  mix_name TEXT,
+  observed_at DATETIME,
+  original_artist TEXT,
+  play_count INTEGER,
+  provider TEXT NOT NULL,
+  rating INTEGER,
+  record_label TEXT,
+  released_at DATETIME,
+  remixer TEXT,
+  sample_depth INTEGER,
+  sample_rate INTEGER,
+  title TEXT,
+  track_number INTEGER,
+  track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE,
+  uuid TEXT NOT NULL PRIMARY KEY,
+  year INTEGER
+);
+CREATE INDEX catalog_tracks_catalog ON catalog_tracks(catalog_uuid);
+CREATE INDEX catalog_tracks_track ON catalog_tracks(track_uuid);
+CREATE UNIQUE INDEX catalog_tracks_catalog_uuid_unique ON catalog_tracks(catalog_uuid, uuid);
+CREATE INDEX catalog_tracks_file_uri ON catalog_tracks(catalog_uuid, provider, file_uri) WHERE file_uri IS NOT NULL;
+CREATE INDEX catalog_tracks_audio_fingerprint ON catalog_tracks(audio_fingerprint) WHERE audio_fingerprint IS NOT NULL AND audio_fingerprint <> '';
+CREATE INDEX catalog_tracks_audio_sha256 ON catalog_tracks(audio_sha256) WHERE audio_sha256 IS NOT NULL AND audio_sha256 <> '';
+CREATE INDEX catalog_tracks_file_sha256 ON catalog_tracks(file_sha256) WHERE file_sha256 IS NOT NULL AND file_sha256 <> '';
+CREATE INDEX catalog_tracks_isrc ON catalog_tracks(isrc) WHERE isrc IS NOT NULL AND isrc <> '';
 
-CREATE INDEX
-  catalog_tracks_catalog ON catalog_tracks(catalog_uuid);
-CREATE INDEX
-  catalog_tracks_file_match_key ON catalog_tracks(file_match_key)
-WHERE
-  file_match_key IS NOT NULL;
-CREATE INDEX
-  catalog_tracks_track ON catalog_tracks(track_uuid);
-CREATE UNIQUE INDEX
-  catalog_tracks_catalog_uuid_unique ON catalog_tracks(catalog_uuid, uuid);
-CREATE UNIQUE INDEX
-  catalog_tracks_catalog_uuid_track_unique ON catalog_tracks(catalog_uuid, uuid, track_uuid);
-CREATE INDEX
-  catalog_tracks_file_uri ON catalog_tracks(catalog_uuid, provider, file_uri)
-WHERE
-  file_uri IS NOT NULL;
-CREATE INDEX
-  catalog_tracks_audio_fingerprint ON catalog_tracks(audio_fingerprint)
-WHERE
-  audio_fingerprint IS NOT NULL AND audio_fingerprint <> '';
-CREATE INDEX
-  catalog_tracks_audio_sha256 ON catalog_tracks(audio_sha256)
-WHERE
-  audio_sha256 IS NOT NULL AND audio_sha256 <> '';
-CREATE INDEX
-  catalog_tracks_file_sha256 ON catalog_tracks(file_sha256)
-WHERE
-  file_sha256 IS NOT NULL AND file_sha256 <> '';
-CREATE INDEX
-  catalog_tracks_isrc ON catalog_tracks(isrc)
-WHERE
-  isrc IS NOT NULL AND isrc <> '';
+CREATE TABLE catalog_playlists (
+  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('folder', 'playlist')),
+  name TEXT NOT NULL,
+  parent_uuid TEXT,
+  position INTEGER NOT NULL DEFAULT 0,
+  uuid TEXT NOT NULL PRIMARY KEY,
+  FOREIGN KEY (catalog_uuid, parent_uuid) REFERENCES catalog_playlists(catalog_uuid, uuid) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX catalog_playlists_catalog_uuid_unique ON catalog_playlists(catalog_uuid, uuid);
+CREATE INDEX catalog_playlists_tree ON catalog_playlists(catalog_uuid, parent_uuid, position);
 
-CREATE TABLE
-  catalog_playlists (catalog_uuid text NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE, kind text NOT NULL CHECK
-  (kind IN ('folder', 'playlist')), name text NOT NULL, parent_uuid text, position integer NOT NULL DEFAULT 0, uuid text
-  PRIMARY KEY, FOREIGN KEY (catalog_uuid, parent_uuid) REFERENCES catalog_playlists(catalog_uuid, uuid) ON DELETE
-  CASCADE);
-
-CREATE UNIQUE INDEX
-  catalog_playlists_catalog_uuid_unique ON catalog_playlists(catalog_uuid, uuid);
-CREATE INDEX
-  catalog_playlists_tree ON catalog_playlists(catalog_uuid, parent_uuid, position);
-
-CREATE TABLE
-  catalog_playlist_tracks (catalog_track_uuid text NOT NULL, catalog_uuid text NOT NULL, playlist_uuid text NOT NULL,
-  position integer NOT NULL, PRIMARY KEY (playlist_uuid, position), FOREIGN KEY (catalog_uuid, playlist_uuid) REFERENCES
-  catalog_playlists(catalog_uuid, uuid) ON DELETE CASCADE, FOREIGN KEY (catalog_uuid, catalog_track_uuid) REFERENCES
-  catalog_tracks(catalog_uuid, uuid) ON DELETE restrict);
-
-CREATE INDEX
-  catalog_playlist_tracks_catalog_track ON catalog_playlist_tracks(catalog_track_uuid);
-
-CREATE TABLE
-  activities (applied_at DATETIME, artifact_uri text, created_at DATETIME NOT NULL, dest_json text NOT NULL, error text,
-  operation text NOT NULL, plan_json text, src_json text NOT NULL, status text NOT NULL CHECK (status IN ('planned',
-  'running', 'applied', 'undone', 'failed')), summary_json text NOT NULL DEFAULT '{}', undo_json text, undone_at DATETIME,
-  uuid text PRIMARY KEY);
-
-CREATE TABLE
-  activity_changes (action text NOT NULL, activity_uuid text NOT NULL REFERENCES activities(uuid) ON DELETE CASCADE,
-  after_json text, before_json text, change_index integer NOT NULL, key_json text, table_name text, PRIMARY KEY
-  (activity_uuid, change_index));
-
-CREATE INDEX
-  activity_changes_table_key ON activity_changes(table_name, key_json);
+CREATE TABLE catalog_playlist_tracks (
+  catalog_track_uuid TEXT NOT NULL,
+  catalog_uuid TEXT NOT NULL,
+  playlist_uuid TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (playlist_uuid, position),
+  FOREIGN KEY (catalog_uuid, playlist_uuid) REFERENCES catalog_playlists(catalog_uuid, uuid) ON DELETE CASCADE,
+  FOREIGN KEY (catalog_uuid, catalog_track_uuid) REFERENCES catalog_tracks(catalog_uuid, uuid) ON DELETE RESTRICT
+);
+CREATE INDEX catalog_playlist_tracks_catalog_track ON catalog_playlist_tracks(catalog_track_uuid);
 
 -- +goose Down
-DROP INDEX IF EXISTS
-  activity_changes_table_key;
-DROP TABLE IF EXISTS
-  activity_changes;
-DROP TABLE IF EXISTS
-  activities;
-
-DROP INDEX IF EXISTS
-  catalog_playlist_tracks_catalog_track;
-DROP TABLE IF EXISTS
-  catalog_playlist_tracks;
-DROP INDEX IF EXISTS
-  catalog_playlists_tree;
-DROP INDEX IF EXISTS
-  catalog_playlists_catalog_uuid_unique;
-DROP TABLE IF EXISTS
-  catalog_playlists;
-DROP INDEX IF EXISTS
-  catalog_tracks_isrc;
-DROP INDEX IF EXISTS
-  catalog_tracks_file_match_key;
-DROP INDEX IF EXISTS
-  catalog_tracks_file_sha256;
-DROP INDEX IF EXISTS
-  catalog_tracks_audio_sha256;
-DROP INDEX IF EXISTS
-  catalog_tracks_audio_fingerprint;
-DROP INDEX IF EXISTS
-  catalog_tracks_file_uri;
-DROP INDEX IF EXISTS
-  catalog_tracks_catalog_uuid_track_unique;
-DROP INDEX IF EXISTS
-  catalog_tracks_catalog_uuid_unique;
-DROP INDEX IF EXISTS
-  catalog_tracks_track;
-DROP INDEX IF EXISTS
-  catalog_tracks_catalog;
-DROP TABLE IF EXISTS
-  catalog_tracks;
-DROP TABLE IF EXISTS
-  waveforms;
-DROP TABLE IF EXISTS
-  vbr_info;
-DROP TABLE IF EXISTS
-  phrases;
-DROP TABLE IF EXISTS
-  cues;
-DROP TABLE IF EXISTS
-  beats;
-DROP TABLE IF EXISTS
-  analysis_files;
-DROP INDEX IF EXISTS
-  analyses_track_provider_id;
-DROP INDEX IF EXISTS
-  analyses_track_selected_unique;
-DROP INDEX IF EXISTS
-  analyses_track_uuid_unique;
-DROP INDEX IF EXISTS
-  analyses_uuid_unique;
-DROP TABLE IF EXISTS
-  analyses;
-DROP TABLE IF EXISTS
-  artwork_files;
-DROP TABLE IF EXISTS
-  tracks;
-DROP TABLE IF EXISTS
-  albums;
-DROP TABLE IF EXISTS
-  artists;
-DROP INDEX IF EXISTS
-  catalog_files_catalog;
-DROP INDEX IF EXISTS
-  catalog_files_unique_version;
-DROP TABLE IF EXISTS
-  catalog_files;
-DROP INDEX IF EXISTS
-  catalogs_source_uri_unique;
-DROP INDEX IF EXISTS
-  catalogs_uuid_unique;
-DROP TABLE IF EXISTS
-  catalogs;
+DROP TABLE IF EXISTS catalog_playlist_tracks;
+DROP TABLE IF EXISTS catalog_playlists;
+DROP TABLE IF EXISTS catalog_tracks;
+DROP TABLE IF EXISTS waveforms;
+DROP TABLE IF EXISTS vbr_info;
+DROP TABLE IF EXISTS phrases;
+DROP TABLE IF EXISTS cues;
+DROP TABLE IF EXISTS beats;
+DROP TABLE IF EXISTS analysis_files;
+DROP TABLE IF EXISTS analyses;
+DROP TABLE IF EXISTS artwork_files;
+DROP TABLE IF EXISTS tracks;
+DROP TABLE IF EXISTS albums;
+DROP TABLE IF EXISTS artists;
+DROP TABLE IF EXISTS catalog_files;
+DROP TABLE IF EXISTS catalogs;
 PRAGMA user_version = 0;

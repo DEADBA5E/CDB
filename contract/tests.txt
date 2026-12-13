@@ -2,17 +2,27 @@
 github.com/DEADBA5E/CDB_test
   TestBeats
     baseline
+    encode rejects
     rejects
+      beat number 0
+      beat number 5
+      bpm overflow
       empty
       float
+      fraction overflow
       long
+      negative fraction
+      negative time
       null
       object
       short
+      time overflow
     round trip
       empty
+      fraction past a millisecond
       two
   TestNewUUID
+    main catalog
     v7
   TestOpen
     baseline
@@ -22,9 +32,11 @@ github.com/DEADBA5E/CDB_test
     rejects
       dropped column
       dropped index
+      empty child index
       empty key
       folder entries
       migration mismatch
+      no main catalog
       playlist cycle
       version 0
       version 2
