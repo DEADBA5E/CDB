@@ -184,9 +184,10 @@ func TestNative(t *testing.T) {
 	folder, playlist, observation := cdb.NewUUID(), cdb.NewUUID(), cdb.NewUUID()
 	added := cdb.NewTime(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC))
 	lib := cdb.Library{
-		Albums:   []cdb.Album{{ArtistUuid: &artist, Name: ptr("Album"), Uuid: album}},
-		Analyses: []cdb.Analysis{{Bpm100: ptr[int64](12800), Key: ptr("2A"), Provider: ptr(onelib.Provider), Selected: 1, TrackUuid: track, Uuid: analysis}},
-		Artists:  []cdb.Artist{{Name: ptr("Artist"), Uuid: artist}},
+		Albums:        []cdb.Album{{ArtistUuid: &artist, Name: ptr("Album"), Uuid: album}},
+		Analyses:      []cdb.Analysis{{Bpm100: ptr[int64](12800), Key: ptr("2A"), Provider: ptr(onelib.Provider), Selected: 1, TrackUuid: track, Uuid: analysis}},
+		AnalysisFiles: []cdb.AnalysisFile{{AnalysisUuid: analysis, Kind: "DAT", Path: ptr("PIONEER/USBANLZ/P001/ANLZ0000.DAT")}},
+		Artists:       []cdb.Artist{{Name: ptr("Artist"), Uuid: artist}},
 		CatalogPlaylistTracks: []cdb.CatalogPlaylistTrack{
 			{CatalogTrackUuid: observation, CatalogUuid: catalog, PlaylistUuid: playlist, Position: 1},
 		},
@@ -213,6 +214,11 @@ func TestNative(t *testing.T) {
 	_, err := onelib.Import(t.Context(), dst, out)
 	require.NoError(t, err)
 	got := imported(t, dst)
+
+	t.Run("files", func(t *testing.T) {
+		_, err := os.Stat(filepath.Join(out, "PIONEER/USBANLZ/P001/ANLZ0000.DAT"))
+		require.ErrorIs(t, err, os.ErrNotExist)
+	})
 
 	t.Run("tables", func(t *testing.T) {
 		tests := []struct {

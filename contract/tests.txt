@@ -5,6 +5,7 @@ github.com/DEADBA5E/CDB/onelib_test
       round trip
       tampered
   TestNative
+    files
     tables
       albums
       analyses

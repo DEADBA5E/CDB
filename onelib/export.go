@@ -70,21 +70,25 @@ func (in *interner) id(key *string) any {
 }
 
 type exporter struct {
-	albums   map[string]int64
-	artists  map[string]int64
-	catalog  *cdb.Catalog
-	color    *interner
-	content  map[string]int64
-	files    map[string][]byte
-	genre    *interner
-	image    *interner
-	key      *interner
-	label    *interner
-	lib      cdb.Library
-	master   map[string]any
-	tables   Tables
-	trackIDs map[string]int64
-	tracks   []cdb.Track
+	albums         map[string]int64
+	analysisFiles  map[string][]cdb.AnalysisFile
+	artists        map[string]int64
+	artworkFiles   map[string][]cdb.ArtworkFile
+	catalog        *cdb.Catalog
+	color          *interner
+	content        map[string]int64
+	cuesByAnalysis map[string][]cdb.Cue
+	files          map[string][]byte
+	genre          *interner
+	image          *interner
+	key            *interner
+	label          *interner
+	lib            cdb.Library
+	master         map[string]any
+	selected       map[string]string
+	tables         Tables
+	trackIDs       map[string]int64
+	tracks         []cdb.Track
 }
 
 func (e *exporter) table(name string) *Table {
@@ -102,14 +106,18 @@ func FromCDB(lib cdb.Library, catalogUUID string) (Tables, map[string][]byte, er
 		return Tables{}, nil, err
 	}
 	e := &exporter{
-		albums:   map[string]int64{},
-		artists:  map[string]int64{},
-		content:  map[string]int64{},
-		files:    map[string][]byte{},
-		lib:      lib,
-		master:   map[string]any{},
-		tables:   Tables{Schema: d.Schema, Tables: map[string]*Table{}},
-		trackIDs: map[string]int64{},
+		albums:         map[string]int64{},
+		analysisFiles:  map[string][]cdb.AnalysisFile{},
+		artists:        map[string]int64{},
+		artworkFiles:   map[string][]cdb.ArtworkFile{},
+		content:        map[string]int64{},
+		cuesByAnalysis: map[string][]cdb.Cue{},
+		files:          map[string][]byte{},
+		lib:            lib,
+		master:         map[string]any{},
+		selected:       map[string]string{},
+		tables:         Tables{Schema: d.Schema, Tables: map[string]*Table{}},
+		trackIDs:       map[string]int64{},
 	}
 	for name, s := range d.Tables {
 		e.tables.Tables[name] = fromStored(s)
@@ -122,6 +130,7 @@ func FromCDB(lib cdb.Library, catalogUUID string) (Tables, map[string][]byte, er
 	if catalogUUID != "" && e.catalog == nil {
 		return Tables{}, nil, errors.Newf("onelib: no catalog %s", catalogUUID)
 	}
+	e.index()
 	e.selectTracks()
 	e.color = newInterner(e.table("color"), "color", "name")
 	e.genre = newInterner(e.table("genre"), "genre", "name")
@@ -222,13 +231,21 @@ func (e *exporter) albumID(uuid *string) any {
 	return nil
 }
 
-func (e *exporter) selected(trackUUID string) *cdb.Analysis {
-	for i, a := range e.lib.Analyses {
-		if a.TrackUuid == trackUUID && a.Selected == 1 {
-			return &e.lib.Analyses[i]
+func (e *exporter) index() {
+	for _, a := range e.lib.Analyses {
+		if a.Selected == 1 {
+			e.selected[a.TrackUuid] = a.Uuid
 		}
 	}
-	return nil
+	for _, f := range e.lib.AnalysisFiles {
+		e.analysisFiles[f.AnalysisUuid] = append(e.analysisFiles[f.AnalysisUuid], f)
+	}
+	for _, f := range e.lib.ArtworkFiles {
+		e.artworkFiles[f.TrackUuid] = append(e.artworkFiles[f.TrackUuid], f)
+	}
+	for _, c := range e.lib.Cues {
+		e.cuesByAnalysis[c.AnalysisUuid] = append(e.cuesByAnalysis[c.AnalysisUuid], c)
+	}
 }
 
 func (e *exporter) contents() {
@@ -284,19 +301,19 @@ func (e *exporter) contents() {
 			"titleForSearch":           nil,
 			"trackNo":                  val(t.TrackNumber),
 		}
-		if a := e.selected(t.Uuid); a != nil {
-			for _, f := range e.lib.AnalysisFiles {
-				if f.AnalysisUuid != a.Uuid || f.Path == nil {
-					continue
-				}
+		for _, f := range e.analysisFiles[e.selected[t.Uuid]] {
+			if f.Path == nil {
+				continue
+			}
+			if f.Data != nil {
 				e.files[*f.Path] = f.Data
-				if f.Kind == "DAT" {
-					r["analysisDataFilePath"] = devicePath(*f.Path)
-				}
+			}
+			if f.Kind == "DAT" {
+				r["analysisDataFilePath"] = devicePath(*f.Path)
 			}
 		}
-		for _, f := range e.lib.ArtworkFiles {
-			if f.TrackUuid != t.Uuid || f.Path == nil {
+		for _, f := range e.artworkFiles[t.Uuid] {
+			if f.Path == nil {
 				continue
 			}
 			if f.Data != nil {
@@ -313,14 +330,7 @@ func (e *exporter) contents() {
 func (e *exporter) cues() {
 	var n int64
 	for _, t := range e.tracks {
-		a := e.selected(t.Uuid)
-		if a == nil {
-			continue
-		}
-		for _, c := range e.lib.Cues {
-			if c.AnalysisUuid != a.Uuid {
-				continue
-			}
+		for _, c := range e.cuesByAnalysis[e.selected[t.Uuid]] {
 			n++
 			var kind int64
 			if c.HotCue != nil {

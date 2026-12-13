@@ -2,7 +2,7 @@
 
 Package `onelib` imports and exports rekordbox's device database, OneLibrary (`PIONEER/rekordbox/exportLibrary.db`), in pure Go. The file is SQLCipher 4 with 4096-byte pages and the key every rekordbox install shares; `onelib.Decrypt` and `onelib.Encrypt` handle it without cgo.
 
-`onelib.Import(ctx, db, root)` reads a device into a new catalog with kind `onelibrary`. `onelib.Export(ctx, db, catalog, root)` writes that catalog back as a device, with its artwork and ANLZ files; an empty catalog exports every track with no playlists.
+`onelib.Import(ctx, db, root)` reads a device into a new catalog with kind `onelibrary`. It always creates new tracks, artists and albums; it doesn't match them against ones already in the library, so importing the same device twice duplicates it. `onelib.Export(ctx, db, catalog, root)` writes that catalog back as a device, with its artwork and ANLZ files; an empty catalog exports every track with no playlists.
 
 | OneLibrary | CDB |
 | --- | --- |
