@@ -117,6 +117,7 @@ func TestOpen(t *testing.T) {
 			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET parent_uuid='00000000-0000-7000-8000-00000000f002' WHERE uuid='00000000-0000-7000-8000-00000000f001'", name: "playlist cycle"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET kind='folder' WHERE uuid='00000000-0000-7000-8000-00000000f002'", name: "folder entries"},
 			{change: "DELETE FROM catalogs WHERE kind='main'", name: "no main catalog"},
+			{change: "UPDATE cues SET cue_index=''", name: "empty child index"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

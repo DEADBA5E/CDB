@@ -15,17 +15,17 @@ var keys = map[string][]string{
 	TableAnalyses:         {"uuid"},
 	TableAnalysisFiles:    {"analysis_uuid", "kind"},
 	TableArtists:          {"uuid"},
-	TableArtworkFiles:     {"track_uuid"},
+	TableArtworkFiles:     {"track_uuid", "file_index"},
 	TableBeats:            {"analysis_uuid"},
 	TableCatalogFiles:     {"uuid"},
 	TableCatalogPlaylists: {"uuid"},
 	TableCatalogTracks:    {"uuid"},
 	TableCatalogs:         {"uuid"},
-	TableCues:             {"analysis_uuid"},
-	TablePhrases:          {"analysis_uuid"},
+	TableCues:             {"analysis_uuid", "cue_index"},
+	TablePhrases:          {"analysis_uuid", "phrase_index"},
 	TableTracks:           {"uuid"},
 	TableVBRInfo:          {"analysis_uuid"},
-	TableWaveforms:        {"analysis_uuid"},
+	TableWaveforms:        {"analysis_uuid", "waveform_id"},
 }
 
 type playlist struct {

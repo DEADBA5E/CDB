@@ -25,6 +25,7 @@ github.com/DEADBA5E/CDB_test
     rejects
       dropped column
       dropped index
+      empty child index
       empty key
       folder entries
       migration mismatch
