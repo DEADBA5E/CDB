@@ -1,0 +1,110 @@
+package cdb
+
+import (
+	"context"
+	"database/sql"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/cockroachdb/errors"
+)
+
+var keys = map[string][]string{
+	TableActivities:       {"uuid"},
+	TableAnalyses:         {"uuid"},
+	TableAnalysisFiles:    {"analysis_id", "kind"},
+	TableArtworkFiles:     {"track_uuid", "file_index"},
+	TableBeats:            {"analysis_id"},
+	TableCatalogPlaylists: {"uuid"},
+	TableCatalogTracks:    {"uuid"},
+	TableCatalogs:         {"uuid"},
+	TableCues:             {"analysis_id", "cue_index"},
+	TablePhrases:          {"analysis_id", "phrase_index"},
+	TableTracks:           {"uuid"},
+	TableVBRInfo:          {"analysis_id"},
+	TableWaveforms:        {"analysis_id", "waveform_id"},
+}
+
+type playlist struct {
+	catalog   string
+	hasTracks bool
+	kind      string
+	parent    string
+}
+
+func validateInvariants(ctx context.Context, db DBTX) error {
+	var owners int
+	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM catalogs WHERE id=0 AND kind='main' AND uuid='main'").Scan(&owners); err != nil {
+		return err
+	}
+	if owners != 1 {
+		return errors.New("cdb requires exactly one main catalog row")
+	}
+	for _, name := range slices.Sorted(maps.Keys(keys)) {
+		columns := keys[name]
+		conditions := make([]string, len(columns))
+		for i, col := range columns {
+			conditions[i] = sqlIdent(col) + " IS NULL OR trim(" + sqlIdent(col) + ")=''"
+		}
+		var invalid int
+		err := db.QueryRowContext(ctx, "SELECT 1 FROM "+sqlIdent(name)+" WHERE "+strings.Join(conditions, " OR ")+" LIMIT 1").Scan(&invalid)
+		if err == nil {
+			return errors.Errorf("%s requires nonempty keys: %s", name, strings.Join(columns, ", "))
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	}
+	return validatePlaylistTree(ctx, db)
+}
+
+func validatePlaylistTree(ctx context.Context, db DBTX) error {
+	rows, err := db.QueryContext(ctx, "SELECT uuid,kind,coalesce(parent_uuid,''),catalog_uuid,EXISTS(SELECT 1 FROM catalog_playlist_tracks t WHERE t.playlist_uuid=p.uuid) FROM catalog_playlists p")
+	if err != nil {
+		return err
+	}
+	nodes := map[string]playlist{}
+	for rows.Next() {
+		var id string
+		var p playlist
+		if err := rows.Scan(&id, &p.kind, &p.parent, &p.catalog, &p.hasTracks); err != nil {
+			rows.Close()
+			return err
+		}
+		nodes[id] = p
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil {
+		return err
+	}
+	done := map[string]bool{}
+	for _, id := range slices.Sorted(maps.Keys(nodes)) {
+		p := nodes[id]
+		if p.kind == "folder" && p.hasTracks {
+			return errors.Errorf("folder %s cannot contain track entries", id)
+		}
+		if p.parent != "" {
+			parent, ok := nodes[p.parent]
+			// ! Device libraries encode folders as empty playlists.
+			if !ok || parent.catalog != p.catalog || (parent.kind != "folder" && parent.hasTracks) {
+				return errors.Errorf("playlist %s requires a folder parent in its catalog", id)
+			}
+		}
+		chain := map[string]bool{}
+		for cursor := id; cursor != "" && !done[cursor]; cursor = nodes[cursor].parent {
+			if chain[cursor] {
+				return errors.Errorf("playlist cycle at %s", cursor)
+			}
+			chain[cursor] = true
+			if _, ok := nodes[cursor]; !ok {
+				break
+			}
+		}
+		for cursor := range chain {
+			done[cursor] = true
+		}
+	}
+	return nil
+}
