@@ -184,10 +184,13 @@ func TestNative(t *testing.T) {
 	folder, playlist, observation := cdb.NewUUID(), cdb.NewUUID(), cdb.NewUUID()
 	added := cdb.NewTime(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC))
 	lib := cdb.Library{
-		Albums:        []cdb.Album{{ArtistUuid: &artist, Name: ptr("Album"), Uuid: album}},
-		Analyses:      []cdb.Analysis{{Bpm100: ptr[int64](12800), Key: ptr("2A"), Provider: ptr(onelib.Provider), Selected: 1, TrackUuid: track, Uuid: analysis}},
-		AnalysisFiles: []cdb.AnalysisFile{{AnalysisUuid: analysis, Kind: "DAT", Path: ptr("PIONEER/USBANLZ/P001/ANLZ0000.DAT")}},
-		Artists:       []cdb.Artist{{Name: ptr("Artist"), Uuid: artist}},
+		Albums:   []cdb.Album{{ArtistUuid: &artist, Name: ptr("Album"), Uuid: album}},
+		Analyses: []cdb.Analysis{{Bpm100: ptr[int64](12800), Key: ptr("2A"), Provider: ptr(onelib.Provider), Selected: 1, TrackUuid: track, Uuid: analysis}},
+		AnalysisFiles: []cdb.AnalysisFile{
+			{AnalysisUuid: analysis, Kind: "DAT", Path: ptr("PIONEER/USBANLZ/P001/ANLZ0000.DAT")},
+			{AnalysisUuid: analysis, Data: []byte{}, Kind: "EXT", Path: ptr("PIONEER/USBANLZ/P001/ANLZ0000.EXT")},
+		},
+		Artists: []cdb.Artist{{Name: ptr("Artist"), Uuid: artist}},
 		CatalogPlaylistTracks: []cdb.CatalogPlaylistTrack{
 			{CatalogTrackUuid: observation, CatalogUuid: catalog, PlaylistUuid: playlist, Position: 1},
 		},
@@ -216,8 +219,19 @@ func TestNative(t *testing.T) {
 	got := imported(t, dst)
 
 	t.Run("files", func(t *testing.T) {
-		_, err := os.Stat(filepath.Join(out, "PIONEER/USBANLZ/P001/ANLZ0000.DAT"))
-		require.ErrorIs(t, err, os.ErrNotExist)
+		tests := []struct {
+			name string
+			path string
+		}{
+			{name: "null data", path: "PIONEER/USBANLZ/P001/ANLZ0000.DAT"},
+			{name: "empty data", path: "PIONEER/USBANLZ/P001/ANLZ0000.EXT"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := os.Stat(filepath.Join(out, tc.path))
+				require.ErrorIs(t, err, os.ErrNotExist)
+			})
+		}
 	})
 
 	t.Run("tables", func(t *testing.T) {

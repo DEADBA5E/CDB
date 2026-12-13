@@ -230,6 +230,28 @@ func TestTime(t *testing.T) {
 	})
 }
 
+func TestKeys(t *testing.T) {
+	t.Run("from name", func(t *testing.T) {
+		tests := []struct {
+			name string
+			want string
+		}{
+			{name: "Dm", want: "7A"},
+			{name: "F#m", want: "11A"},
+			{name: "Bb", want: "6B"},
+			{name: "8A", want: "8A"},
+			{name: "12b", want: "12B"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				got, ok := cdb.KeyFromName(tc.name)
+				require.True(t, ok)
+				require.Equal(t, tc.want, got)
+			})
+		}
+	})
+}
+
 func TestNewUUID(t *testing.T) {
 	t.Run("v7", func(t *testing.T) {
 		id, err := uuid.Parse(cdb.NewUUID())

@@ -31,6 +31,9 @@ func RekordboxKeyCode(camelot string) (int, bool) {
 
 func KeyFromName(name string) (string, bool) {
 	name = strings.TrimSpace(name)
+	if code, ok := RekordboxKeyCode(name); ok {
+		return rekordboxKeys[code], true
+	}
 	minor := strings.HasSuffix(name, "m")
 	root := strings.TrimSuffix(name, "m")
 	if a, ok := aliases[root]; ok {

@@ -6,6 +6,8 @@ github.com/DEADBA5E/CDB/onelib_test
       tampered
   TestNative
     files
+      empty data
+      null data
     tables
       albums
       analyses
@@ -46,6 +48,13 @@ github.com/DEADBA5E/CDB_test
       empty
       fraction past a millisecond
       two
+  TestKeys
+    from name
+      12b
+      8A
+      Bb
+      Dm
+      F#m
   TestNewUUID
     main catalog
     v7
