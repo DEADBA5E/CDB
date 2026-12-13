@@ -2,8 +2,9 @@ package cdb
 
 import (
 	"encoding/json"
-	"strings"
 	"uuid"
+
+	"github.com/cockroachdb/errors"
 )
 
 const (
@@ -45,12 +46,19 @@ func EncodeBeats(beats []Beat) (string, error) {
 }
 
 func DecodeBeats(value string) ([]Beat, error) {
-	if strings.TrimSpace(value) == "" {
-		return nil, nil
+	var entries [][]int64
+	if err := json.Unmarshal([]byte(value), &entries); err != nil {
+		return nil, errors.Wrap(err, "beats_json")
 	}
-	var beats []Beat
-	if err := json.Unmarshal([]byte(value), &beats); err != nil {
-		return nil, err
+	if entries == nil {
+		return nil, errors.New("beats_json: not an array")
+	}
+	beats := make([]Beat, len(entries))
+	for i, e := range entries {
+		if len(e) != len(beats[i]) {
+			return nil, errors.Errorf("beats_json: beat %d has %d values, want %d", i, len(e), len(beats[i]))
+		}
+		beats[i] = Beat(e)
 	}
 	return beats, nil
 }

@@ -2,6 +2,13 @@
 github.com/DEADBA5E/CDB_test
   TestBeats
     baseline
+    rejects
+      empty
+      float
+      long
+      null
+      object
+      short
     round trip
       empty
       two

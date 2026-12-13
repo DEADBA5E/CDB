@@ -124,6 +124,9 @@ func TestOpen(t *testing.T) {
 				before, err := os.ReadFile(path)
 				require.NoError(t, err)
 				require.Error(t, cdb.Migrate(t.Context(), db))
+				ro, err := cdb.OpenReadOnly(t.Context(), path)
+				require.Error(t, err)
+				require.Nil(t, ro)
 				after, err := os.ReadFile(path)
 				require.NoError(t, err)
 				require.Equal(t, before, after)
@@ -150,6 +153,26 @@ func TestBeats(t *testing.T) {
 				beats, err := cdb.DecodeBeats(got)
 				require.NoError(t, err)
 				require.Equal(t, tc.beats, beats)
+			})
+		}
+	})
+
+	t.Run("rejects", func(t *testing.T) {
+		tests := []struct {
+			json string
+			name string
+		}{
+			{json: "", name: "empty"},
+			{json: "null", name: "null"},
+			{json: "{}", name: "object"},
+			{json: "[[1,12800]]", name: "short"},
+			{json: "[[1,12800,0,4]]", name: "long"},
+			{json: "[[1,128.5,0]]", name: "float"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := cdb.DecodeBeats(tc.json)
+				require.Error(t, err)
 			})
 		}
 	})
