@@ -32,6 +32,7 @@ func Import(ctx context.Context, db *sql.DB, root string) (cdb.Catalog, error) {
 type importer struct {
 	albums         map[int64]cdb.Album
 	analyses       map[string]string
+	artistNames    map[string]*string
 	artists        map[int64]cdb.Artist
 	catalog        string
 	catalogTracks  map[int64]string
@@ -47,6 +48,7 @@ func ToCDB(t Tables, files fs.FS) (cdb.Library, error) {
 	im := &importer{
 		albums:         map[int64]cdb.Album{},
 		analyses:       map[string]string{},
+		artistNames:    map[string]*string{},
 		artists:        map[int64]cdb.Artist{},
 		catalog:        cdb.NewUUID(),
 		catalogTracks:  map[int64]string{},
@@ -70,6 +72,7 @@ func ToCDB(t Tables, files fs.FS) (cdb.Library, error) {
 	for _, r := range rows(t, "artist") {
 		a := cdb.Artist{Name: str(r["name"]), Uuid: cdb.NewUUID()}
 		im.artists[id(r["artist_id"])] = a
+		im.artistNames[a.Uuid] = a.Name
 		im.lib.Artists = append(im.lib.Artists, a)
 	}
 	for _, r := range rows(t, "album") {
@@ -135,10 +138,8 @@ func (im *importer) content(r Row) error {
 	var album, albumArtist, albumUUID *string
 	if a, ok := im.albums[id(r["album_id"])]; ok && id(r["album_id"]) != 0 {
 		album, albumUUID = a.Name, &a.Uuid
-		for _, artist := range im.artists {
-			if a.ArtistUuid != nil && artist.Uuid == *a.ArtistUuid {
-				albumArtist = artist.Name
-			}
+		if a.ArtistUuid != nil {
+			albumArtist = im.artistNames[*a.ArtistUuid]
 		}
 	}
 	key := camelot(im.name("key", r["key_id"]))

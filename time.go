@@ -2,6 +2,7 @@ package cdb
 
 import (
 	"database/sql/driver"
+	"encoding/json"
 	"time"
 
 	"github.com/cockroachdb/errors"
@@ -43,7 +44,14 @@ func (t Time) MarshalJSON() ([]byte, error) {
 }
 
 func (t *Time) UnmarshalJSON(b []byte) error {
-	return t.parse(string(b[1 : len(b)-1]))
+	if string(b) == "null" {
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err != nil {
+		return errors.Wrap(err, "cdb: time")
+	}
+	return t.parse(s)
 }
 
 func (t *Time) parse(s string) error {

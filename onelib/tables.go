@@ -79,7 +79,11 @@ func readTables(ctx context.Context, conn *sql.DB) (Tables, error) {
 			names = append(names, name)
 		}
 	}
+	err = rows.Err()
 	rows.Close()
+	if err != nil {
+		return t, errors.Wrap(err, "onelib: schema")
+	}
 	for _, name := range names {
 		table, err := readTable(ctx, conn, name)
 		if err != nil {

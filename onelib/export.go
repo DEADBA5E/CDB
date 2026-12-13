@@ -305,7 +305,7 @@ func (e *exporter) contents() {
 			if f.Path == nil {
 				continue
 			}
-			if f.Data != nil {
+			if len(f.Data) > 0 {
 				e.files[*f.Path] = f.Data
 			}
 			if f.Kind == "DAT" {
@@ -316,7 +316,7 @@ func (e *exporter) contents() {
 			if f.Path == nil {
 				continue
 			}
-			if f.Data != nil {
+			if len(f.Data) > 0 {
 				e.files[*f.Path] = f.Data
 			}
 			if f.FileIndex == 0 {

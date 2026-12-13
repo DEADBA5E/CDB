@@ -2,6 +2,7 @@ package cdb_test
 
 import (
 	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -200,6 +201,32 @@ func TestBeats(t *testing.T) {
 		beats, err := cdb.DecodeBeats(value)
 		require.NoError(t, err)
 		require.Equal(t, []cdb.Beat{{1, 12345, 0, 0}, {2, 12345, 486, 487026}}, beats)
+	})
+}
+
+func TestTime(t *testing.T) {
+	t.Run("json", func(t *testing.T) {
+		tests := []struct {
+			json string
+			name string
+			ok   bool
+		}{
+			{json: `"2026-11-29T12:00:00.000Z"`, name: "timestamp", ok: true},
+			{json: `null`, name: "null", ok: true},
+			{json: `1`, name: "number"},
+			{json: `"2026-11-29"`, name: "date"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				var v cdb.Time
+				err := json.Unmarshal([]byte(tc.json), &v)
+				if tc.ok {
+					require.NoError(t, err)
+				} else {
+					require.Error(t, err)
+				}
+			})
+		}
 	})
 }
 
