@@ -216,7 +216,9 @@ One analysis run of a track. A track can have several; at most one is `selected`
 | `time_ms` | `PQTZ` `u32` | Time from the start of the audio in milliseconds. |
 | `time_us` | `PQT2` `u16` fraction | Exact time in microseconds: `time_ms * 1000 + fraction`. |
 
-`time_us - time_ms * 1000` is PQT2's per-beat 16-bit fraction, from 0 to 65535. It is usually below 1000, but rekordbox doesn't carry it into the milliseconds, so it can be larger. Readers and writers reject a grid whose fraction is outside that range. An empty grid is `[]`.
+`time_us - time_ms * 1000` is PQT2's per-beat 16-bit fraction, from 0 to 65535. It is usually below 1000, but rekordbox doesn't carry it into the milliseconds, so it can be larger.
+
+Every value must fit its ANLZ field: `beat_number` from 1 to 4, `bpm_100` from 0 to 65535, `time_ms` from 0 to 4294967295, and the fraction from 0 to 65535. Readers and writers reject a grid with any value outside these ranges. An empty grid is `[]`.
 
 The PQT2 header's analysis type, beat adjust offset and beat number offset have no columns; writers that need them keep the original tag in `analysis_files`.
 
