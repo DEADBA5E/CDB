@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -12,7 +13,7 @@ import (
 )
 
 var tables = []string{
-	cdb.TableActivities, cdb.TableActivityChanges, cdb.TableAlbums, cdb.TableAnalyses, cdb.TableAnalysisFiles, cdb.TableArtists, cdb.TableArtworkFiles, cdb.TableBeats,
+	cdb.TableAlbums, cdb.TableAnalyses, cdb.TableAnalysisFiles, cdb.TableArtists, cdb.TableArtworkFiles, cdb.TableBeats,
 	cdb.TableCatalogFiles, cdb.TableCatalogPlaylistTracks, cdb.TableCatalogPlaylists, cdb.TableCatalogTracks, cdb.TableCatalogs,
 	cdb.TableCues, cdb.TablePhrases, cdb.TableTracks, cdb.TableVBRInfo, cdb.TableWaveforms,
 }
@@ -112,9 +113,10 @@ func TestOpen(t *testing.T) {
 			{change: "ALTER TABLE tracks DROP COLUMN title", name: "dropped column"},
 			{change: "UPDATE goose_db_version SET version_id=999 WHERE version_id=1", name: "migration mismatch"},
 			{change: "DROP INDEX analyses_track_selected_unique", name: "dropped index"},
-			{change: "PRAGMA foreign_keys=OFF; UPDATE analyses SET uuid='' WHERE id=2", name: "empty key"},
-			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET parent_uuid='playlist' WHERE uuid='folder'", name: "playlist cycle"},
-			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET kind='folder' WHERE uuid='playlist'", name: "folder entries"},
+			{change: "PRAGMA foreign_keys=OFF; UPDATE analyses SET uuid='' WHERE uuid='00000000-0000-7000-8000-000000001002'", name: "empty key"},
+			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET parent_uuid='00000000-0000-7000-8000-00000000f002' WHERE uuid='00000000-0000-7000-8000-00000000f001'", name: "playlist cycle"},
+			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET kind='folder' WHERE uuid='00000000-0000-7000-8000-00000000f002'", name: "folder entries"},
+			{change: "DELETE FROM catalogs WHERE kind='main'", name: "no main catalog"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -143,7 +145,7 @@ func TestBeats(t *testing.T) {
 			name  string
 		}{
 			{beats: []cdb.Beat{}, json: "[]", name: "empty"},
-			{beats: []cdb.Beat{{1, 12800, 0}, {2, 12800, 469}}, json: "[[1,12800,0],[2,12800,469]]", name: "two"},
+			{beats: []cdb.Beat{{1, 12800, 0, 0}, {2, 12800, 468, 468750}}, json: "[[1,12800,0,0],[2,12800,468,468750]]", name: "two"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -165,9 +167,9 @@ func TestBeats(t *testing.T) {
 			{json: "", name: "empty"},
 			{json: "null", name: "null"},
 			{json: "{}", name: "object"},
-			{json: "[[1,12800]]", name: "short"},
-			{json: "[[1,12800,0,4]]", name: "long"},
-			{json: "[[1,128.5,0]]", name: "float"},
+			{json: "[[1,12800,0]]", name: "short"},
+			{json: "[[1,12800,0,0,4]]", name: "long"},
+			{json: "[[1,128.5,0,0]]", name: "float"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -180,10 +182,10 @@ func TestBeats(t *testing.T) {
 	t.Run("baseline", func(t *testing.T) {
 		db, _ := baseline(t)
 		var value string
-		require.NoError(t, db.QueryRow("SELECT beats_json FROM beats WHERE analysis_id=1").Scan(&value))
+		require.NoError(t, db.QueryRow("SELECT beats_json FROM beats WHERE analysis_uuid='00000000-0000-7000-8000-000000001001'").Scan(&value))
 		beats, err := cdb.DecodeBeats(value)
 		require.NoError(t, err)
-		require.Equal(t, []cdb.Beat{{1, 12345, 0}, {2, 12345, 486}}, beats)
+		require.Equal(t, []cdb.Beat{{1, 12345, 0, 0}, {2, 12345, 486, 486026}}, beats)
 	})
 }
 
@@ -192,5 +194,18 @@ func TestNewUUID(t *testing.T) {
 		id, err := uuid.Parse(cdb.NewUUID())
 		require.NoError(t, err)
 		require.Equal(t, byte(7), id[6]>>4)
+	})
+
+	t.Run("main catalog", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		var s string
+		require.NoError(t, db.QueryRow("SELECT uuid FROM catalogs WHERE kind='main'").Scan(&s))
+		require.Equal(t, strings.ToLower(s), s)
+		id, err := uuid.Parse(s)
+		require.NoError(t, err)
+		require.Equal(t, byte(7), id[6]>>4)
+		require.Equal(t, byte(2), id[8]>>6)
 	})
 }

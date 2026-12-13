@@ -8,8 +8,6 @@ import (
 )
 
 const (
-	TableActivities            = "activities"
-	TableActivityChanges       = "activity_changes"
 	TableAlbums                = "albums"
 	TableAnalyses              = "analyses"
 	TableAnalysisFiles         = "analysis_files"
@@ -28,7 +26,7 @@ const (
 	TableWaveforms             = "waveforms"
 )
 
-type Beat [3]int64
+type Beat [4]int64
 
 func NewUUID() string {
 	return uuid.NewV7().String()
