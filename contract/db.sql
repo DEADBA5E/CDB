@@ -29,6 +29,15 @@ CREATE TABLE albums (
 CREATE TABLE analyses (
   analyzed_at DATETIME,
   audio_path TEXT,
+  bpm_100 INTEGER,
+  gain REAL,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN (
+    '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
+    '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
+  )),
+  lufs REAL,
+  peak REAL,
+  phrase_end_beat INTEGER,
   provider TEXT,
   selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
   track_uuid TEXT NOT NULL REFERENCES tracks(uuid),

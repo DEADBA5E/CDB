@@ -2,6 +2,7 @@ package cdb
 
 import (
 	"encoding/json"
+	"math"
 	"uuid"
 
 	"github.com/cockroachdb/errors"
@@ -70,8 +71,8 @@ func DecodeBeats(value string) ([]Beat, error) {
 }
 
 func (b Beat) check(i int) error {
-	if b[2] != b[3]/1000 {
-		return errors.Errorf("beats_json: beat %d time_ms %d is not time_us %d / 1000", i, b[2], b[3])
+	if frac := b[3] - b[2]*1000; frac < 0 || frac > math.MaxUint16 {
+		return errors.Errorf("beats_json: beat %d time_us %d is not time_ms %d plus a 16-bit fraction", i, b[3], b[2])
 	}
 	return nil
 }

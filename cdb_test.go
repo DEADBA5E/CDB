@@ -147,6 +147,7 @@ func TestBeats(t *testing.T) {
 		}{
 			{beats: []cdb.Beat{}, json: "[]", name: "empty"},
 			{beats: []cdb.Beat{{1, 12800, 0, 0}, {2, 12800, 468, 468750}}, json: "[[1,12800,0,0],[2,12800,468,468750]]", name: "two"},
+			{beats: []cdb.Beat{{3, 12800, 937, 938100}}, json: "[[3,12800,937,938100]]", name: "fraction past a millisecond"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -171,7 +172,8 @@ func TestBeats(t *testing.T) {
 			{json: "[[1,12800,0]]", name: "short"},
 			{json: "[[1,12800,0,0,4]]", name: "long"},
 			{json: "[[1,128.5,0,0]]", name: "float"},
-			{json: "[[1,12800,469,468750]]", name: "times disagree"},
+			{json: "[[1,12800,469,468750]]", name: "negative fraction"},
+			{json: "[[1,12800,469,534536]]", name: "fraction overflow"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
@@ -192,7 +194,7 @@ func TestBeats(t *testing.T) {
 		require.NoError(t, db.QueryRow("SELECT beats_json FROM beats WHERE analysis_uuid='00000000-0000-7000-8000-000000001001'").Scan(&value))
 		beats, err := cdb.DecodeBeats(value)
 		require.NoError(t, err)
-		require.Equal(t, []cdb.Beat{{1, 12345, 0, 0}, {2, 12345, 486, 486026}}, beats)
+		require.Equal(t, []cdb.Beat{{1, 12345, 0, 0}, {2, 12345, 486, 487026}}, beats)
 	})
 }
 

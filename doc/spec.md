@@ -183,9 +183,42 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `playlist_uuid` | Playlist that contains this entry. |
 | `position` | Sort position inside the playlist. |
 
+### Analyses
+
+#### `analyses`
+
+One analysis run of a track. A track can have several; at most one is `selected`.
+
+| Field | Description |
+| --- | --- |
+| `analyzed_at` | When the analysis ran. |
+| `audio_path` | The audio file the analysis read. |
+| `bpm_100` | The analysis's tempo: BPM multiplied by 100. |
+| `gain` | Linear auto gain to reach -10 LUFS, `10^((-10 - lufs) / 20)`, as rekordbox stores it. |
+| `key` | The analysis's Camelot key. |
+| `lufs` | Integrated loudness in LUFS (EBU R128). |
+| `peak` | Sample peak, where full scale is 1. |
+| `phrase_end_beat` | The beat that ends the last phrase in `phrases`. |
+| `provider` | What produced the analysis, such as `rekordbox` or `deadbea7`. |
+| `selected` | 1 for the analysis readers should use, else 0. |
+| `track_uuid` | The analyzed track. |
+| `uuid` | Analysis identifier. |
+| `version` | The provider's version. |
+
 ### Beat grids
 
-`beats.beats_json` holds an analysis's beat grid as a compact JSON array of `[beat_number, bpm_100, time_ms, time_us]` integers per beat, in time order. `beat_number` is the beat's position in its bar (1 is the downbeat), `bpm_100` is BPM multiplied by 100, and `time_ms` and `time_us` are the beat's time from the start of the audio in milliseconds and microseconds. `time_ms` is `time_us / 1000`, truncated, as rekordbox stores it in ANLZ `PQTZ`. An empty grid is `[]`.
+`beats.beats_json` holds an analysis's beat grid as a compact JSON array with one `[beat_number, bpm_100, time_ms, time_us]` integer array per beat, in time order. It carries the same per-beat values as rekordbox's ANLZ beat grid tags:
+
+| Value | ANLZ | Meaning |
+| --- | --- | --- |
+| `beat_number` | `PQTZ` `u16` | The beat's position in its bar, 1 to 4 (1 is the downbeat). |
+| `bpm_100` | `PQTZ` `u16` | Tempo at the beat: BPM multiplied by 100. |
+| `time_ms` | `PQTZ` `u32` | Time from the start of the audio in milliseconds. |
+| `time_us` | `PQT2` `u16` fraction | Exact time in microseconds: `time_ms * 1000 + fraction`. |
+
+`time_us - time_ms * 1000` is PQT2's per-beat 16-bit fraction, from 0 to 65535. It is usually below 1000, but rekordbox doesn't carry it into the milliseconds, so it can be larger. Readers and writers reject a grid whose fraction is outside that range. An empty grid is `[]`.
+
+The PQT2 header's analysis type, beat adjust offset and beat number offset have no columns; writers that need them keep the original tag in `analysis_files`.
 
 ## All Tables
 

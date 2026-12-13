@@ -6,13 +6,15 @@ github.com/DEADBA5E/CDB_test
     rejects
       empty
       float
+      fraction overflow
       long
+      negative fraction
       null
       object
       short
-      times disagree
     round trip
       empty
+      fraction past a millisecond
       two
   TestNewUUID
     main catalog

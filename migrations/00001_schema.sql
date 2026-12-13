@@ -110,6 +110,15 @@ CREATE TABLE artwork_files (
 CREATE TABLE analyses (
   analyzed_at DATETIME,
   audio_path TEXT,
+  bpm_100 INTEGER,
+  gain REAL,
+  "key" TEXT CHECK ("key" IS NULL OR "key" IN (
+    '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
+    '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
+  )),
+  lufs REAL,
+  peak REAL,
+  phrase_end_beat INTEGER,
   provider TEXT,
   selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
   track_uuid TEXT NOT NULL REFERENCES tracks(uuid),
@@ -128,7 +137,7 @@ CREATE TABLE analysis_files (
   PRIMARY KEY (analysis_uuid, kind)
 );
 
--- Each beat is [beat_number, bpm_100, time_ms, time_us].
+-- Each beat is [beat_number, bpm_100, time_ms, time_us], the ANLZ PQTZ entry plus PQT2's microsecond fraction.
 CREATE TABLE beats (
   analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid),
   beats_json TEXT NOT NULL CHECK (json_valid(beats_json) AND json_type(beats_json) = 'array')
