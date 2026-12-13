@@ -1,0 +1,30 @@
+{
+  "base": "2add38d737cd9ba82699e5bad8fc7c6c0b9ab403",
+  "commit": "9d5e5bed9ea2746e2331bce5a2c6f0fef3f1e55e",
+  "cost_usd": 0.9665914,
+  "findings": [
+    {
+      "file": "migrations/00001_schema.sql",
+      "line": 18,
+      "message": "Each file now gets its own random main-catalog UUID instead of the shared 'main' sentinel. Any rows owned by the main catalog (playlists, catalog_tracks, catalog_files) therefore point at a UUID that only exists in that file. Copying them from a sidecar into a library, or back, now fails the foreign key unless the writer remaps catalog_uuid. That cuts against the commit's promise that records keep their identity when copied, so either the spec should say how main-owned rows are remapped, or the shared sentinel should stay.",
+      "severity": "advice"
+    },
+    {
+      "file": "tables.go",
+      "line": 29,
+      "message": "Each beat now stores both time_ms and time_us, and the spec says time_ms is always time_us/1000 truncated. Nothing enforces that: not EncodeBeats/DecodeBeats, not the CHECK, not validateInvariants. A writer can store grids where the two values disagree, and readers won't know which one to trust. Validate this in DecodeBeats and add a test case, or derive time_ms instead of storing it.",
+      "severity": "advice"
+    },
+    {
+      "file": "9d5e5be",
+      "line": 0,
+      "message": "The second paragraph mostly lists column renames the diff already shows. 'matching BEA7's output' names an internal tool that users of the format won't recognise. Say what changes for readers and writers, e.g. that beat grids now carry microsecond precision and that a valid main catalog can be created without this library.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Rewrites the pre-release v1 schema to drop deadcatalog-only tables, key every row by UUIDv7, and make the main catalog a real UUID generated in SQL, with a 4-value beat grid. The change is consistent across migration, contract, spec, invariants and tests, and looks safe; a couple of design gaps are worth addressing.",
+  "tree": "4f06adbcdabfa1b076f255000f44dc0cf4f4ffdd",
+  "version": 1
+}
