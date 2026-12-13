@@ -1,10 +1,6 @@
 # CDB Specification
 
-## Rationale
-
-AlphaTheta (Pioneer), Algoriddim, and Native Instruments lock up DJ music libraries in proprietary formats like [OneLibrary](https://alphatheta.com/en/onelibrary/).
-
-CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and source observations together in an inspectable SQLite file, independently of audio tags and device-specific databases. It is an open format for catalogs of DJ music that any tool can read and write.
+This is the full specification of the CDB format. See the [README](../README.md) for an overview.
 
 ## Version
 
