@@ -36,6 +36,11 @@ func EncodeBeats(beats []Beat) (string, error) {
 	if beats == nil {
 		beats = []Beat{}
 	}
+	for i, b := range beats {
+		if err := b.check(i); err != nil {
+			return "", err
+		}
+	}
 	data, err := json.Marshal(beats)
 	if err != nil {
 		return "", err
@@ -56,10 +61,17 @@ func DecodeBeats(value string) ([]Beat, error) {
 		if len(e) != len(beats[i]) {
 			return nil, errors.Errorf("beats_json: beat %d has %d values, want %d", i, len(e), len(beats[i]))
 		}
-		if e[2] != e[3]/1000 {
-			return nil, errors.Errorf("beats_json: beat %d time_ms %d is not time_us %d / 1000", i, e[2], e[3])
-		}
 		beats[i] = Beat(e)
+		if err := beats[i].check(i); err != nil {
+			return nil, err
+		}
 	}
 	return beats, nil
+}
+
+func (b Beat) check(i int) error {
+	if b[2] != b[3]/1000 {
+		return errors.Errorf("beats_json: beat %d time_ms %d is not time_us %d / 1000", i, b[2], b[3])
+	}
+	return nil
 }

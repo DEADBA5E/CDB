@@ -180,6 +180,11 @@ func TestBeats(t *testing.T) {
 		}
 	})
 
+	t.Run("encode rejects", func(t *testing.T) {
+		_, err := cdb.EncodeBeats([]cdb.Beat{{1, 12800, 469, 468750}})
+		require.Error(t, err)
+	})
+
 	t.Run("baseline", func(t *testing.T) {
 		db, _ := baseline(t)
 		var value string

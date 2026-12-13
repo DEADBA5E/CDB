@@ -2,6 +2,7 @@
 github.com/DEADBA5E/CDB_test
   TestBeats
     baseline
+    encode rejects
     rejects
       empty
       float
