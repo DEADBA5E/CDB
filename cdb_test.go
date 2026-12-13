@@ -174,6 +174,11 @@ func TestBeats(t *testing.T) {
 			{json: "[[1,128.5,0,0]]", name: "float"},
 			{json: "[[1,12800,469,468750]]", name: "negative fraction"},
 			{json: "[[1,12800,469,534536]]", name: "fraction overflow"},
+			{json: "[[0,12800,0,0]]", name: "beat number 0"},
+			{json: "[[5,12800,0,0]]", name: "beat number 5"},
+			{json: "[[1,65536,0,0]]", name: "bpm overflow"},
+			{json: "[[1,12800,-1,-1000]]", name: "negative time"},
+			{json: "[[1,12800,9223372036854775,9223372036854775807]]", name: "time overflow"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

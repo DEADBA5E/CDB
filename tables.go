@@ -71,8 +71,16 @@ func DecodeBeats(value string) ([]Beat, error) {
 }
 
 func (b Beat) check(i int) error {
-	if frac := b[3] - b[2]*1000; frac < 0 || frac > math.MaxUint16 {
-		return errors.Errorf("beats_json: beat %d time_us %d is not time_ms %d plus a 16-bit fraction", i, b[3], b[2])
+	number, bpm, ms, us := b[0], b[1], b[2], b[3]
+	switch {
+	case number < 1 || number > 4:
+		return errors.Errorf("beats_json: beat %d beat_number %d is not 1 to 4", i, number)
+	case bpm < 0 || bpm > math.MaxUint16:
+		return errors.Errorf("beats_json: beat %d bpm_100 %d is not a 16-bit value", i, bpm)
+	case ms < 0 || ms > math.MaxUint32:
+		return errors.Errorf("beats_json: beat %d time_ms %d is not a 32-bit value", i, ms)
+	case us-ms*1000 < 0 || us-ms*1000 > math.MaxUint16:
+		return errors.Errorf("beats_json: beat %d time_us %d is not time_ms %d plus a 16-bit fraction", i, us, ms)
 	}
 	return nil
 }

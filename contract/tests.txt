@@ -4,14 +4,19 @@ github.com/DEADBA5E/CDB_test
     baseline
     encode rejects
     rejects
+      beat number 0
+      beat number 5
+      bpm overflow
       empty
       float
       fraction overflow
       long
       negative fraction
+      negative time
       null
       object
       short
+      time overflow
     round trip
       empty
       fraction past a millisecond
