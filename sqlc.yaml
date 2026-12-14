@@ -1,0 +1,25 @@
+version: "2"
+sql:
+  - engine: sqlite
+    schema: migrations
+    queries: queries.sql
+    gen:
+      go:
+        package: cdb
+        out: .
+        emit_empty_slices: true
+        emit_json_tags: true
+        emit_pointers_for_null_types: true
+        json_tags_case_style: snake
+        rename:
+          beat: BeatGrid
+          vbr_info: VBRInfo
+        overrides:
+          - db_type: DATETIME
+            go_type:
+              type: Time
+          - db_type: DATETIME
+            nullable: true
+            go_type:
+              type: Time
+              pointer: true

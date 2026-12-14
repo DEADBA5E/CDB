@@ -1,0 +1,197 @@
+{
+  "Albums": [
+    {
+      "artist_uuid": null,
+      "name": "The WIRED CD : Rip. Sample. Mash. Share.",
+      "uuid": "uuid-1"
+    }
+  ],
+  "Analyses": [
+    {
+      "analyzed_at": null,
+      "audio_path": null,
+      "bpm_100": 11702,
+      "gain": null,
+      "key": "7A",
+      "lufs": null,
+      "peak": null,
+      "phrase_end_beat": null,
+      "provider": "rekordbox",
+      "selected": 1,
+      "track_uuid": "uuid-2",
+      "uuid": "uuid-3",
+      "version": null
+    }
+  ],
+  "AnalysisFiles": [
+    {
+      "analysis_uuid": "uuid-3",
+      "data": null,
+      "kind": "DAT",
+      "path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.DAT",
+      "sha256": "39064a6185344ae617c6979bf464add4592e128cf81c7bc2a191963b3615c7d3"
+    },
+    {
+      "analysis_uuid": "uuid-3",
+      "data": null,
+      "kind": "EXT",
+      "path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.EXT",
+      "sha256": "07d0863e1b93c3048ce653b7cb79dc1f492668f2016294cb37bb0b4ae5a42c2a"
+    },
+    {
+      "analysis_uuid": "uuid-3",
+      "data": null,
+      "kind": "2EX",
+      "path": "PIONEER/USBANLZ/P03F/000022D7/ANLZ0000.2EX",
+      "sha256": "9bfd50483cf86e1fe6337dc73947ee7e527d630567a6e39454661d83928071a7"
+    }
+  ],
+  "Artists": [
+    {
+      "name": "Various Artists",
+      "uuid": "uuid-4"
+    }
+  ],
+  "ArtworkFiles": [
+    {
+      "data": null,
+      "file_index": 0,
+      "kind": "artwork",
+      "mime": "image/jpeg",
+      "path": "PIONEER/Artwork/00001/b1.jpg",
+      "provider": "rekordbox",
+      "sha256": "64700d07816cad12966ed6019f45d9bcf46621188c8a7a92e604b974e29deac7",
+      "track_uuid": "uuid-2"
+    },
+    {
+      "data": null,
+      "file_index": 1,
+      "kind": "thumbnail",
+      "mime": "image/jpeg",
+      "path": "PIONEER/Artwork/00001/b1_m.jpg",
+      "provider": "rekordbox",
+      "sha256": "7827f006ef5635c5ec456ee4957237b4548e85963b13b9521bfbbf46646e33de",
+      "track_uuid": "uuid-2"
+    }
+  ],
+  "BeatGrids": [],
+  "CatalogFiles": [],
+  "CatalogPlaylistTracks": [
+    {
+      "catalog_track_uuid": "uuid-5",
+      "catalog_uuid": "uuid-6",
+      "playlist_uuid": "uuid-7",
+      "position": 1
+    }
+  ],
+  "CatalogPlaylists": [
+    {
+      "catalog_uuid": "uuid-6",
+      "kind": "playlist",
+      "name": "Indie Dance",
+      "parent_uuid": null,
+      "position": 0,
+      "uuid": "uuid-7"
+    },
+    {
+      "catalog_uuid": "uuid-6",
+      "kind": "playlist",
+      "name": "CUE Analysis Playlist",
+      "parent_uuid": null,
+      "position": 1,
+      "uuid": "uuid-8"
+    }
+  ],
+  "CatalogTracks": [
+    {
+      "added_at": "2026-08-13T00:00:00.000Z",
+      "album": "The WIRED CD : Rip. Sample. Mash. Share.",
+      "album_artist": null,
+      "artist": "Various Artists",
+      "audio_fingerprint": null,
+      "audio_sha256": null,
+      "bitrate": 0,
+      "bpm_100": 11702,
+      "catalog_uuid": "uuid-6",
+      "color": null,
+      "comment": "http://www.jamendo.com/",
+      "composer": null,
+      "disc_number": 0,
+      "duration": 425,
+      "external_ids": "{\"content_id\":1,\"master_content_id\":28498302}",
+      "file_name": "12.mp3",
+      "file_path": "/Contents/Various Artists/The WIRED CD _ Rip. Sample. Mash. Share_/12.mp3",
+      "file_sha256": null,
+      "file_size": 8105633,
+      "file_uri": null,
+      "genre": null,
+      "isrc": null,
+      "key": "7A",
+      "mix_name": null,
+      "observed_at": null,
+      "original_artist": null,
+      "play_count": 0,
+      "provider": "rekordbox",
+      "rating": 4,
+      "record_label": null,
+      "released_at": null,
+      "remixer": null,
+      "sample_depth": 16,
+      "sample_rate": 44100,
+      "title": "The Rapture - Sister Saviour (Blackstrobe Remix)",
+      "track_number": 12,
+      "track_uuid": "uuid-2",
+      "uuid": "uuid-5",
+      "year": 2004
+    }
+  ],
+  "Catalogs": [
+    {
+      "created_at": null,
+      "kind": "onelibrary",
+      "name": "DEADCATALOG",
+      "source_audio_path": null,
+      "source_audio_sha256": null,
+      "source_uri": null,
+      "updated_at": null,
+      "uuid": "uuid-6"
+    }
+  ],
+  "Cues": [],
+  "Phrases": [],
+  "Tracks": [
+    {
+      "added_at": "2026-08-13T00:00:00.000Z",
+      "album_uuid": "uuid-1",
+      "artist_uuid": "uuid-4",
+      "bitrate": 0,
+      "bpm_100": 11702,
+      "color": null,
+      "comment": "http://www.jamendo.com/",
+      "composer_uuid": null,
+      "disc_number": 0,
+      "duration": 425,
+      "file_name": "12.mp3",
+      "file_path": "Contents/Various Artists/The WIRED CD _ Rip. Sample. Mash. Share_/12.mp3",
+      "file_size": 8105633,
+      "genre": null,
+      "isrc": null,
+      "key": "7A",
+      "mix_name": null,
+      "original_artist_uuid": null,
+      "play_count": 0,
+      "rating": 4,
+      "record_label": null,
+      "released_at": null,
+      "remixer_uuid": null,
+      "sample_depth": 16,
+      "sample_rate": 44100,
+      "title": "The Rapture - Sister Saviour (Blackstrobe Remix)",
+      "track_number": 12,
+      "uuid": "uuid-2",
+      "year": 2004
+    }
+  ],
+  "VBRInfos": [],
+  "Waveforms": []
+}

@@ -23,12 +23,6 @@ var migrations embed.FS
 
 var memoryID atomic.Uint64
 
-type DBTX interface {
-	ExecContext(context.Context, string, ...any) (sql.Result, error)
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-	QueryRowContext(context.Context, string, ...any) *sql.Row
-}
-
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	db, err := openFile(path, "rwc")
 	if err != nil {

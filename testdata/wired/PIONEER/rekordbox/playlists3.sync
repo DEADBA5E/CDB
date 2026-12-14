@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Sync DBID="556310639" AutomaticSync="1" AllPlaylists="0" IncludeCue="1" ForcedSync="0" Timestamp="0">
+  <Playlists>
+    <NODE Id="0" ParentId="0" Attribute="1" Lib_Type="0" Dev_ID="0" Timestamp="0" CheckType="1"/>
+    <NODE Id="E033B66D" ParentId="0" Attribute="0" Lib_Type="0" Dev_ID="1" Timestamp="1786646728686" CheckType="1"/>
+    <NODE Id="30D40" ParentId="0" Attribute="0" Lib_Type="0" Dev_ID="2" Timestamp="1786646693397" CheckType="1"/>
+  </Playlists>
+</Sync>
