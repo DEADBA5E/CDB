@@ -1,0 +1,24 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "ce08715a5ef9f0c28bf434c2d3cb8323717ba0b4",
+  "cost_usd": 0.5852276000000001,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 316,
+      "message": "libraries skips a .cdb that is a symlink, because DirEntry.Type() is not regular for one. A folder whose music.cdb links to a library elsewhere silently gets a second, new main.cdb. If the link is main.cdb itself, Resolve returns Exists=false, so Source.Open says there is no library yet while Sync writes through the link. Stat the entry, or report the symlink, and add a test.",
+      "severity": "advice"
+    },
+    {
+      "file": "ce08715",
+      "line": 0,
+      "message": "The message omits a user-visible change to folder.Sync: a folder reached through a symlink or another spelling, or whose old location is unreadable, now continues its existing catalog, and an empty catalog whose folder is gone is taken over by the next folder imported. People who import into existing libraries should be told this.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a shared cli package and source.Resolve, moves cdb import to \"[-o LIBRARY] [SRC]\", and widens which moved, symlinked or unreadable folders keep their catalog. I found no blocking problems from reading the code; I did not run the tests.",
+  "tree": "bfffbd69f9c59c03742ee9937f41144d05efb468",
+  "version": 1
+}
