@@ -1,0 +1,24 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "876414e41a1053192b7b5b104a5c40b202d9fba2",
+  "cost_usd": 0.6268998,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 243,
+      "message": "If the recorded folder is now a symlink (music moved to another disk, link left behind), musicFolder returns the symlink path since Stat succeeds. folder.Sync then resolves it to a different source_uri, and adopt rejects the old catalog because its path still exists. `cdb import` adds a second catalog and duplicates every track; later Resolve calls fail with \"imported from several folders\". The \"recorded through a symlink\" test only checks Resolve, never Sync.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/command/command.go",
+      "line": 81,
+      "message": "The -o path passes the typed path straight to Sync, skipping the on-disk spelling normalization that Resolve uses. On a case-insensitive disk, `cdb import -o lib.cdb ~/music` followed by `~/Music` records two folder catalogs with duplicate tracks, after which `cdb import lib.cdb` is refused as \"imported from several folders\". Normalize the path the same way here and add a test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds shared cli and source packages, and makes cdb import find or create the library for a folder, audio file or .cdb. Mostly sound, but re-importing a library whose recorded folder is now reached through a symlink duplicates its whole catalog.",
+  "tree": "7d8efd5d34903328e0bbe885b7781fb7686ebc20",
+  "version": 1
+}
