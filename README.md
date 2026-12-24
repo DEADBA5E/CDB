@@ -4,6 +4,14 @@ An open DJ library format based on SQLite. A `.cdb` file holds a whole music lib
 
 See [doc/spec.md](doc/spec.md) for the format.
 
+## Import a folder
+
+```sh
+go run ./cmd/cdb import ~/Music/Tidal tidal.cdb
+```
+
+It reads the tags and artwork of every audio file, and turns each `.m3u` or `.m3u8` into a playlist. Files tagged with the same source URL share one track. A folder can be imported into a library once.
+
 ## Go
 
 ```go
