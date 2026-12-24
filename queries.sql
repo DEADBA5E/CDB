@@ -107,8 +107,16 @@ ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album=excluded.albu
 SELECT * FROM catalog_tracks ORDER BY rowid;
 
 -- name: InsertCatalogPlaylist :exec
-INSERT INTO catalog_playlists (catalog_uuid, kind, name, parent_uuid, position, uuid)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO catalog_playlists (catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpsertCatalogPlaylist :exec
+INSERT INTO catalog_playlists (catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET catalog_uuid=excluded.catalog_uuid, file_modified_at=excluded.file_modified_at, file_path=excluded.file_path, kind=excluded.kind, name=excluded.name, parent_uuid=excluded.parent_uuid, position=excluded.position;
+
+-- name: GetCatalogPlaylist :one
+SELECT * FROM catalog_playlists WHERE uuid = ?;
 
 -- name: ListCatalogPlaylists :many
 SELECT * FROM catalog_playlists ORDER BY rowid;
@@ -119,3 +127,61 @@ VALUES (?, ?, ?, ?);
 
 -- name: ListCatalogPlaylistTracks :many
 SELECT * FROM catalog_playlist_tracks ORDER BY rowid;
+
+-- name: ListPlaylistTracks :many
+SELECT * FROM catalog_playlist_tracks WHERE playlist_uuid = ? ORDER BY position;
+
+-- name: SetPlaylistTrack :exec
+UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?;
+
+-- name: ListTrackSummaries :many
+SELECT p.uuid AS playlist_uuid, p.name AS playlist, pt.position, ct.uuid AS catalog_track_uuid, ct.catalog_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key
+FROM catalog_tracks ct
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+LEFT JOIN catalog_playlist_tracks pt ON pt.catalog_track_uuid = ct.uuid
+LEFT JOIN catalog_playlists p ON p.uuid = pt.playlist_uuid
+ORDER BY p.position, p.name, p.uuid, pt.position, ct.file_path;
+
+-- name: ListPlaylistTrackSummaries :many
+SELECT pt.position, ct.uuid AS catalog_track_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key
+FROM catalog_playlist_tracks pt
+JOIN catalog_tracks ct ON ct.uuid = pt.catalog_track_uuid
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+WHERE pt.playlist_uuid = ?
+ORDER BY pt.position;
+
+-- name: GetTrackSummaryByPath :one
+SELECT ct.uuid AS catalog_track_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key, a.phrase_end_beat
+FROM catalog_tracks ct
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+WHERE ct.catalog_uuid = ? AND ct.file_path = ?
+ORDER BY ct.file_uri IS NULL, ct.rowid
+LIMIT 1;
+
+-- name: GetWaveform :one
+SELECT * FROM waveforms WHERE analysis_uuid = ? AND kind = ? ORDER BY waveform_id LIMIT 1;
+
+-- name: ListSelectedWaveforms :many
+SELECT a.track_uuid, w.* FROM analyses a
+JOIN waveforms w ON w.analysis_uuid = a.uuid
+WHERE a.selected = 1 AND w.kind = ?
+  AND w.waveform_id = (SELECT min(o.waveform_id) FROM waveforms o WHERE o.analysis_uuid = w.analysis_uuid AND o.kind = w.kind)
+ORDER BY a.rowid;
+
+-- name: GetBeatGrid :one
+SELECT * FROM beats WHERE analysis_uuid = ?;
+
+-- name: ListAnalysisCues :many
+SELECT * FROM cues WHERE analysis_uuid = ? ORDER BY cue_index;
+
+-- name: ListAnalysisPhrases :many
+SELECT * FROM phrases WHERE analysis_uuid = ? ORDER BY phrase_index;

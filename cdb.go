@@ -47,6 +47,20 @@ func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
 	return db, nil
 }
 
+// ! OpenQuick opens a library read-only and checks its version and schema but not its data, for
+// ! readers that open a file often. OpenReadOnly validates all of it.
+func OpenQuick(ctx context.Context, path string) (*sql.DB, error) {
+	db, err := openFile(path, "ro")
+	if err != nil {
+		return nil, err
+	}
+	if err := errors.CombineErrors(CheckVersion(ctx, db), validateShape(ctx, db)); err != nil {
+		_ = db.Close()
+		return nil, errors.Wrapf(err, "%s", path)
+	}
+	return db, nil
+}
+
 func OpenMemory(ctx context.Context) (*sql.DB, error) {
 	db, err := openMemory()
 	if err != nil {

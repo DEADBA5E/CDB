@@ -1,8 +1,6 @@
 package folder
 
 import (
-	"bufio"
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -58,27 +56,29 @@ func IsAudio(file string) bool {
 }
 
 type importer struct {
-	albums     map[string]string
-	art        map[string]*cdb.ArtworkFile
-	artists    map[string]string
-	catalog    cdb.Catalog
-	changes    Changes
-	covers     map[string]*cdb.ArtworkFile
-	images     map[string][]byte
-	infos      map[string]fs.FileInfo
-	known      known
-	lib        cdb.Library
-	present    map[string]string
-	replaced   []string
-	root       string
-	tracks     map[string]string
-	unlisted   []string
-	unreadable []string
+	added        map[string]bool
+	albums       map[string]string
+	art          map[string]*cdb.ArtworkFile
+	artists      map[string]string
+	catalog      cdb.Catalog
+	changes      Changes
+	covers       map[string]*cdb.ArtworkFile
+	images       map[string][]byte
+	infos        map[string]fs.FileInfo
+	known        known
+	lib          cdb.Library
+	playlistRows []cdb.CatalogPlaylist
+	present      map[string]string
+	refills      map[string]func([]string) []string
+	relocated    map[string]bool
+	root         string
+	tracks       map[string]string
+	unreadable   []string
 }
 
 func newImporter(root string, c cdb.Catalog) *importer {
 	return &importer{
-		albums: map[string]string{}, art: map[string]*cdb.ArtworkFile{}, artists: map[string]string{}, catalog: c, covers: map[string]*cdb.ArtworkFile{}, images: map[string][]byte{}, known: newKnown(), present: map[string]string{}, root: root, tracks: map[string]string{},
+		added: map[string]bool{}, albums: map[string]string{}, art: map[string]*cdb.ArtworkFile{}, artists: map[string]string{}, catalog: c, covers: map[string]*cdb.ArtworkFile{}, images: map[string][]byte{}, known: newKnown(), present: map[string]string{}, refills: map[string]func([]string) []string{}, relocated: map[string]bool{}, root: root, tracks: map[string]string{},
 	}
 }
 
@@ -280,204 +280,6 @@ func (im *importer) cover(pictures []mtag.Picture) *cdb.ArtworkFile {
 		im.images[id] = slices.Clone(p.Data)
 	}
 	return &cdb.ArtworkFile{Data: im.images[id], Kind: new("artwork"), Mime: text(p.MIME), Provider: new(Provider), Sha256: &id}
-}
-
-// ! An entry that doesn't resolve is empty, and names has its file name.
-type list struct {
-	edited  bool
-	entries []string
-	name    string
-	names   []string
-	uuid    string
-}
-
-// ! A playlist is recognized by its path, or by its entries after it moved, which gives it the
-// ! new path's UUID. One whose file is gone stays.
-func (im *importer) playlists(files []string) {
-	var fresh []list
-	for _, file := range files {
-		l, err := im.list(file)
-		if err != nil {
-			im.skip(file, err)
-			continue
-		}
-		fresh = append(fresh, l)
-	}
-	for _, match := range []func(list) (cdb.CatalogPlaylist, bool){im.known.playlistAtPath, im.known.samePlaylist, im.renamedPlaylist, im.known.namedPlaylist} {
-		fresh = slices.DeleteFunc(fresh, func(l list) bool {
-			p, ok := match(l)
-			if !ok {
-				return false
-			}
-			old := im.known.entries[p.Uuid]
-			entries := im.restore(l, old)
-			if p.Uuid != l.uuid {
-				im.replaced = append(im.replaced, p.Uuid)
-				p.Name, p.Uuid = l.name, l.uuid
-				im.lib.CatalogPlaylists = append(im.lib.CatalogPlaylists, p)
-				im.fill(p.Uuid, entries)
-			} else if !slices.Equal(entries, old) {
-				im.unlisted = append(im.unlisted, p.Uuid)
-				im.fill(p.Uuid, entries)
-			}
-			return true
-		})
-	}
-	for _, l := range fresh {
-		im.known.lastPosition++
-		p := cdb.CatalogPlaylist{CatalogUuid: im.catalog.Uuid, Kind: "playlist", Name: l.name, Position: im.known.lastPosition, Uuid: l.uuid}
-		im.lib.CatalogPlaylists = append(im.lib.CatalogPlaylists, p)
-		im.fill(p.Uuid, im.restore(l, nil))
-	}
-}
-
-// ! A line stops resolving when its file moves and the playlist isn't rewritten. Until someone edits the
-// ! playlist it keeps such entries where they were; after that, a line stands for the old entry with its name.
-func (im *importer) restore(l list, old []string) []string {
-	if !l.edited && slices.Contains(l.entries, "") {
-		if len(l.entries) != len(old) {
-			return merged(l.resolved(), old)
-		}
-		out := slices.Clone(l.entries)
-		for i, e := range out {
-			if e == "" {
-				out[i] = old[i]
-			}
-		}
-		return out
-	}
-	return im.named(l, old)
-}
-
-func (im *importer) named(l list, old []string) []string {
-	out, left := slices.Clone(l.entries), slices.Clone(old)
-	for _, e := range l.resolved() {
-		if at := slices.Index(left, e); at >= 0 {
-			left = slices.Delete(left, at, at+1)
-		}
-	}
-	for i, e := range out {
-		if e != "" {
-			continue
-		}
-		if at := slices.IndexFunc(left, func(o string) bool { return stem(l.names[i]) == stem(im.known.fileNames[o]) }); at >= 0 {
-			out[i] = left[at]
-			left = slices.Delete(left, at, at+1)
-		}
-	}
-	return list{entries: out}.resolved()
-}
-
-func (l list) resolved() []string {
-	return slices.DeleteFunc(slices.Clone(l.entries), func(e string) bool { return e == "" })
-}
-
-func merged(entries, old []string) []string {
-	var at int
-	for _, o := range old {
-		if i := slices.Index(entries[at:], o); i >= 0 {
-			at += i + 1
-			continue
-		}
-		entries = slices.Insert(entries, at, o)
-		at++
-	}
-	return entries
-}
-
-// ! The hash of a path takes the place of a UUIDv7's random bits, after the catalog's timestamp.
-func playlistUUID(catalog, rel string) string {
-	const timestamp = len("00000000-0000")
-	sum := sha256.Sum256([]byte(catalog + "/" + rel))
-	h := hex.EncodeToString(sum[:])
-	return catalog[:timestamp] + "-7" + h[:3] + "-8" + h[3:6] + "-" + h[6:18]
-}
-
-// ! A file's name without its extension and leading track number.
-func stem(name string) string {
-	name = strings.ToLower(strings.TrimSuffix(name, path.Ext(name)))
-	if s := strings.TrimLeft(name, "0123456789.-_ "); s != "" {
-		return s
-	}
-	return name
-}
-
-func (im *importer) fill(playlist string, entries []string) {
-	im.changes.Playlists++
-	for i, uuid := range entries {
-		im.lib.CatalogPlaylistTracks = append(im.lib.CatalogPlaylistTracks, cdb.CatalogPlaylistTrack{CatalogTrackUuid: uuid, CatalogUuid: im.catalog.Uuid, PlaylistUuid: playlist, Position: int64(i + 1)})
-	}
-}
-
-func (im *importer) list(file string) (list, error) {
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return list{}, err
-	}
-	st, err := os.Stat(file)
-	if err != nil {
-		return list{}, err
-	}
-	rel, err := im.rel(file)
-	if err != nil {
-		return list{}, err
-	}
-	l := list{edited: im.known.synced == nil || st.ModTime().After(im.known.synced.Time), name: strings.TrimSuffix(filepath.Base(file), filepath.Ext(file)), uuid: playlistUUID(im.catalog.Uuid, rel)}
-	if dir := filepath.Base(filepath.Dir(file)); l.name == "_"+dir {
-		l.name = dir
-	}
-	lines := bufio.NewScanner(bytes.NewReader(bytes.TrimPrefix(data, []byte("\ufeff"))))
-	for lines.Scan() {
-		line := strings.TrimSpace(lines.Text())
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		entry := filepath.FromSlash(line)
-		if !filepath.IsAbs(entry) {
-			entry = filepath.Join(filepath.Dir(file), entry)
-		}
-		uuid, err := im.entry(filepath.Clean(entry))
-		if err != nil {
-			im.skip(file, errors.Wrapf(err, "entry %q", line))
-			l.entries, l.names = append(l.entries, ""), append(l.names, filepath.Base(entry))
-			continue
-		}
-		l.entries, l.names = append(l.entries, uuid), append(l.names, "")
-	}
-	return l, lines.Err()
-}
-
-// ! A playlist can spell a name in another case or Unicode normalization than the file system lists it.
-func (im *importer) entry(file string) (string, error) {
-	if uuid, ok := im.present[file]; ok {
-		return uuid, nil
-	}
-	want, err := os.Stat(file)
-	if err != nil {
-		if rel, relErr := im.rel(file); relErr == nil {
-			if i, ok := im.known.paths[rel]; ok {
-				return im.known.rows[i].Uuid, nil
-			}
-		}
-		return "", err
-	}
-	if real, err := filepath.EvalSymlinks(file); err == nil && im.present[real] != "" {
-		return im.present[real], nil
-	}
-	if im.infos == nil {
-		im.infos = map[string]fs.FileInfo{}
-		for name, uuid := range im.present {
-			if st, err := os.Stat(name); err == nil {
-				im.infos[uuid] = st
-			}
-		}
-	}
-	for uuid, st := range im.infos {
-		if os.SameFile(want, st) {
-			return uuid, nil
-		}
-	}
-	return "", errors.New("not an imported audio file")
 }
 
 func (im *importer) rel(file string) (string, error) {

@@ -9,6 +9,114 @@ import (
 	"context"
 )
 
+const getBeatGrid = `-- name: GetBeatGrid :one
+SELECT analysis_uuid, beats_json FROM beats WHERE analysis_uuid = ?
+`
+
+func (q *Queries) GetBeatGrid(ctx context.Context, analysisUuid string) (BeatGrid, error) {
+	row := q.db.QueryRowContext(ctx, getBeatGrid, analysisUuid)
+	var i BeatGrid
+	err := row.Scan(&i.AnalysisUuid, &i.BeatsJson)
+	return i, err
+}
+
+const getCatalogPlaylist = `-- name: GetCatalogPlaylist :one
+SELECT catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid FROM catalog_playlists WHERE uuid = ?
+`
+
+func (q *Queries) GetCatalogPlaylist(ctx context.Context, uuid string) (CatalogPlaylist, error) {
+	row := q.db.QueryRowContext(ctx, getCatalogPlaylist, uuid)
+	var i CatalogPlaylist
+	err := row.Scan(
+		&i.CatalogUuid,
+		&i.FileModifiedAt,
+		&i.FilePath,
+		&i.Kind,
+		&i.Name,
+		&i.ParentUuid,
+		&i.Position,
+		&i.Uuid,
+	)
+	return i, err
+}
+
+const getTrackSummaryByPath = `-- name: GetTrackSummaryByPath :one
+SELECT ct.uuid AS catalog_track_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key, a.phrase_end_beat
+FROM catalog_tracks ct
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+WHERE ct.catalog_uuid = ? AND ct.file_path = ?
+ORDER BY ct.file_uri IS NULL, ct.rowid
+LIMIT 1
+`
+
+type GetTrackSummaryByPathParams struct {
+	CatalogUuid string  `json:"catalog_uuid"`
+	FilePath    *string `json:"file_path"`
+}
+
+type GetTrackSummaryByPathRow struct {
+	CatalogTrackUuid string  `json:"catalog_track_uuid"`
+	TrackUuid        string  `json:"track_uuid"`
+	FilePath         *string `json:"file_path"`
+	Title            *string `json:"title"`
+	Artist           *string `json:"artist"`
+	Bpm100           *int64  `json:"bpm_100"`
+	Key              *string `json:"key"`
+	Duration         *int64  `json:"duration"`
+	AnalysisUuid     *string `json:"analysis_uuid"`
+	AnalysisBpm100   *int64  `json:"analysis_bpm_100"`
+	AnalysisKey      *string `json:"analysis_key"`
+	PhraseEndBeat    *int64  `json:"phrase_end_beat"`
+}
+
+func (q *Queries) GetTrackSummaryByPath(ctx context.Context, arg GetTrackSummaryByPathParams) (GetTrackSummaryByPathRow, error) {
+	row := q.db.QueryRowContext(ctx, getTrackSummaryByPath, arg.CatalogUuid, arg.FilePath)
+	var i GetTrackSummaryByPathRow
+	err := row.Scan(
+		&i.CatalogTrackUuid,
+		&i.TrackUuid,
+		&i.FilePath,
+		&i.Title,
+		&i.Artist,
+		&i.Bpm100,
+		&i.Key,
+		&i.Duration,
+		&i.AnalysisUuid,
+		&i.AnalysisBpm100,
+		&i.AnalysisKey,
+		&i.PhraseEndBeat,
+	)
+	return i, err
+}
+
+const getWaveform = `-- name: GetWaveform :one
+SELECT analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id FROM waveforms WHERE analysis_uuid = ? AND kind = ? ORDER BY waveform_id LIMIT 1
+`
+
+type GetWaveformParams struct {
+	AnalysisUuid string  `json:"analysis_uuid"`
+	Kind         *string `json:"kind"`
+}
+
+func (q *Queries) GetWaveform(ctx context.Context, arg GetWaveformParams) (Waveform, error) {
+	row := q.db.QueryRowContext(ctx, getWaveform, arg.AnalysisUuid, arg.Kind)
+	var i Waveform
+	err := row.Scan(
+		&i.AnalysisUuid,
+		&i.Data,
+		&i.EntryBytes,
+		&i.EntryCount,
+		&i.Kind,
+		&i.Rate,
+		&i.Source,
+		&i.WaveformID,
+	)
+	return i, err
+}
+
 const insertAlbum = `-- name: InsertAlbum :exec
 INSERT INTO albums (artist_uuid, name, uuid)
 VALUES (?, ?, ?)
@@ -210,22 +318,26 @@ func (q *Queries) InsertCatalogFile(ctx context.Context, arg InsertCatalogFilePa
 }
 
 const insertCatalogPlaylist = `-- name: InsertCatalogPlaylist :exec
-INSERT INTO catalog_playlists (catalog_uuid, kind, name, parent_uuid, position, uuid)
-VALUES (?, ?, ?, ?, ?, ?)
+INSERT INTO catalog_playlists (catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertCatalogPlaylistParams struct {
-	CatalogUuid string  `json:"catalog_uuid"`
-	Kind        string  `json:"kind"`
-	Name        string  `json:"name"`
-	ParentUuid  *string `json:"parent_uuid"`
-	Position    int64   `json:"position"`
-	Uuid        string  `json:"uuid"`
+	CatalogUuid    string  `json:"catalog_uuid"`
+	FileModifiedAt *Time   `json:"file_modified_at"`
+	FilePath       *string `json:"file_path"`
+	Kind           string  `json:"kind"`
+	Name           string  `json:"name"`
+	ParentUuid     *string `json:"parent_uuid"`
+	Position       int64   `json:"position"`
+	Uuid           string  `json:"uuid"`
 }
 
 func (q *Queries) InsertCatalogPlaylist(ctx context.Context, arg InsertCatalogPlaylistParams) error {
 	_, err := q.db.ExecContext(ctx, insertCatalogPlaylist,
 		arg.CatalogUuid,
+		arg.FileModifiedAt,
+		arg.FilePath,
 		arg.Kind,
 		arg.Name,
 		arg.ParentUuid,
@@ -617,6 +729,50 @@ func (q *Queries) ListAnalyses(ctx context.Context) ([]Analysis, error) {
 	return items, nil
 }
 
+const listAnalysisCues = `-- name: ListAnalysisCues :many
+SELECT analysis_uuid, color_blue, color_code, color_green, color_id, color_red, comment, cue_index, hot_cue, kind, list_type, loop_denominator, loop_numerator, loop_time_ms, source, time_ms FROM cues WHERE analysis_uuid = ? ORDER BY cue_index
+`
+
+func (q *Queries) ListAnalysisCues(ctx context.Context, analysisUuid string) ([]Cue, error) {
+	rows, err := q.db.QueryContext(ctx, listAnalysisCues, analysisUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Cue{}
+	for rows.Next() {
+		var i Cue
+		if err := rows.Scan(
+			&i.AnalysisUuid,
+			&i.ColorBlue,
+			&i.ColorCode,
+			&i.ColorGreen,
+			&i.ColorID,
+			&i.ColorRed,
+			&i.Comment,
+			&i.CueIndex,
+			&i.HotCue,
+			&i.Kind,
+			&i.ListType,
+			&i.LoopDenominator,
+			&i.LoopNumerator,
+			&i.LoopTimeMs,
+			&i.Source,
+			&i.TimeMs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAnalysisFiles = `-- name: ListAnalysisFiles :many
 SELECT analysis_uuid, data, kind, path, sha256 FROM analysis_files ORDER BY rowid
 `
@@ -636,6 +792,45 @@ func (q *Queries) ListAnalysisFiles(ctx context.Context) ([]AnalysisFile, error)
 			&i.Kind,
 			&i.Path,
 			&i.Sha256,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAnalysisPhrases = `-- name: ListAnalysisPhrases :many
+SELECT analysis_uuid, beat, "index", kind, kind_code, mood, mood_code, phrase_index, variant_1, variant_2, variant_3 FROM phrases WHERE analysis_uuid = ? ORDER BY phrase_index
+`
+
+func (q *Queries) ListAnalysisPhrases(ctx context.Context, analysisUuid string) ([]Phrase, error) {
+	rows, err := q.db.QueryContext(ctx, listAnalysisPhrases, analysisUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Phrase{}
+	for rows.Next() {
+		var i Phrase
+		if err := rows.Scan(
+			&i.AnalysisUuid,
+			&i.BeatGrid,
+			&i.Index,
+			&i.Kind,
+			&i.KindCode,
+			&i.Mood,
+			&i.MoodCode,
+			&i.PhraseIndex,
+			&i.Variant1,
+			&i.Variant2,
+			&i.Variant3,
 		); err != nil {
 			return nil, err
 		}
@@ -809,7 +1004,7 @@ func (q *Queries) ListCatalogPlaylistTracks(ctx context.Context) ([]CatalogPlayl
 }
 
 const listCatalogPlaylists = `-- name: ListCatalogPlaylists :many
-SELECT catalog_uuid, kind, name, parent_uuid, position, uuid FROM catalog_playlists ORDER BY rowid
+SELECT catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid FROM catalog_playlists ORDER BY rowid
 `
 
 func (q *Queries) ListCatalogPlaylists(ctx context.Context) ([]CatalogPlaylist, error) {
@@ -823,6 +1018,8 @@ func (q *Queries) ListCatalogPlaylists(ctx context.Context) ([]CatalogPlaylist, 
 		var i CatalogPlaylist
 		if err := rows.Scan(
 			&i.CatalogUuid,
+			&i.FileModifiedAt,
+			&i.FilePath,
 			&i.Kind,
 			&i.Name,
 			&i.ParentUuid,
@@ -1028,6 +1225,223 @@ func (q *Queries) ListPhrases(ctx context.Context) ([]Phrase, error) {
 	return items, nil
 }
 
+const listPlaylistTrackSummaries = `-- name: ListPlaylistTrackSummaries :many
+SELECT pt.position, ct.uuid AS catalog_track_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key
+FROM catalog_playlist_tracks pt
+JOIN catalog_tracks ct ON ct.uuid = pt.catalog_track_uuid
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+WHERE pt.playlist_uuid = ?
+ORDER BY pt.position
+`
+
+type ListPlaylistTrackSummariesRow struct {
+	Position         int64   `json:"position"`
+	CatalogTrackUuid string  `json:"catalog_track_uuid"`
+	TrackUuid        string  `json:"track_uuid"`
+	FilePath         *string `json:"file_path"`
+	Title            *string `json:"title"`
+	Artist           *string `json:"artist"`
+	Bpm100           *int64  `json:"bpm_100"`
+	Key              *string `json:"key"`
+	Duration         *int64  `json:"duration"`
+	AnalysisUuid     *string `json:"analysis_uuid"`
+	AnalysisBpm100   *int64  `json:"analysis_bpm_100"`
+	AnalysisKey      *string `json:"analysis_key"`
+}
+
+func (q *Queries) ListPlaylistTrackSummaries(ctx context.Context, playlistUuid string) ([]ListPlaylistTrackSummariesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPlaylistTrackSummaries, playlistUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPlaylistTrackSummariesRow{}
+	for rows.Next() {
+		var i ListPlaylistTrackSummariesRow
+		if err := rows.Scan(
+			&i.Position,
+			&i.CatalogTrackUuid,
+			&i.TrackUuid,
+			&i.FilePath,
+			&i.Title,
+			&i.Artist,
+			&i.Bpm100,
+			&i.Key,
+			&i.Duration,
+			&i.AnalysisUuid,
+			&i.AnalysisBpm100,
+			&i.AnalysisKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPlaylistTracks = `-- name: ListPlaylistTracks :many
+SELECT catalog_track_uuid, catalog_uuid, playlist_uuid, position FROM catalog_playlist_tracks WHERE playlist_uuid = ? ORDER BY position
+`
+
+func (q *Queries) ListPlaylistTracks(ctx context.Context, playlistUuid string) ([]CatalogPlaylistTrack, error) {
+	rows, err := q.db.QueryContext(ctx, listPlaylistTracks, playlistUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CatalogPlaylistTrack{}
+	for rows.Next() {
+		var i CatalogPlaylistTrack
+		if err := rows.Scan(
+			&i.CatalogTrackUuid,
+			&i.CatalogUuid,
+			&i.PlaylistUuid,
+			&i.Position,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSelectedWaveforms = `-- name: ListSelectedWaveforms :many
+SELECT a.track_uuid, w.analysis_uuid, w.data, w.entry_bytes, w.entry_count, w.kind, w.rate, w.source, w.waveform_id FROM analyses a
+JOIN waveforms w ON w.analysis_uuid = a.uuid
+WHERE a.selected = 1 AND w.kind = ?
+  AND w.waveform_id = (SELECT min(o.waveform_id) FROM waveforms o WHERE o.analysis_uuid = w.analysis_uuid AND o.kind = w.kind)
+ORDER BY a.rowid
+`
+
+type ListSelectedWaveformsRow struct {
+	TrackUuid    string  `json:"track_uuid"`
+	AnalysisUuid string  `json:"analysis_uuid"`
+	Data         []byte  `json:"data"`
+	EntryBytes   *int64  `json:"entry_bytes"`
+	EntryCount   *int64  `json:"entry_count"`
+	Kind         *string `json:"kind"`
+	Rate         *int64  `json:"rate"`
+	Source       *string `json:"source"`
+	WaveformID   int64   `json:"waveform_id"`
+}
+
+func (q *Queries) ListSelectedWaveforms(ctx context.Context, kind *string) ([]ListSelectedWaveformsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSelectedWaveforms, kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSelectedWaveformsRow{}
+	for rows.Next() {
+		var i ListSelectedWaveformsRow
+		if err := rows.Scan(
+			&i.TrackUuid,
+			&i.AnalysisUuid,
+			&i.Data,
+			&i.EntryBytes,
+			&i.EntryCount,
+			&i.Kind,
+			&i.Rate,
+			&i.Source,
+			&i.WaveformID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTrackSummaries = `-- name: ListTrackSummaries :many
+SELECT p.uuid AS playlist_uuid, p.name AS playlist, pt.position, ct.uuid AS catalog_track_uuid, ct.catalog_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key
+FROM catalog_tracks ct
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+LEFT JOIN catalog_playlist_tracks pt ON pt.catalog_track_uuid = ct.uuid
+LEFT JOIN catalog_playlists p ON p.uuid = pt.playlist_uuid
+ORDER BY p.position, p.name, p.uuid, pt.position, ct.file_path
+`
+
+type ListTrackSummariesRow struct {
+	PlaylistUuid     *string `json:"playlist_uuid"`
+	Playlist         *string `json:"playlist"`
+	Position         *int64  `json:"position"`
+	CatalogTrackUuid string  `json:"catalog_track_uuid"`
+	CatalogUuid      string  `json:"catalog_uuid"`
+	TrackUuid        string  `json:"track_uuid"`
+	FilePath         *string `json:"file_path"`
+	Title            *string `json:"title"`
+	Artist           *string `json:"artist"`
+	Bpm100           *int64  `json:"bpm_100"`
+	Key              *string `json:"key"`
+	Duration         *int64  `json:"duration"`
+	AnalysisUuid     *string `json:"analysis_uuid"`
+	AnalysisBpm100   *int64  `json:"analysis_bpm_100"`
+	AnalysisKey      *string `json:"analysis_key"`
+}
+
+func (q *Queries) ListTrackSummaries(ctx context.Context) ([]ListTrackSummariesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listTrackSummaries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTrackSummariesRow{}
+	for rows.Next() {
+		var i ListTrackSummariesRow
+		if err := rows.Scan(
+			&i.PlaylistUuid,
+			&i.Playlist,
+			&i.Position,
+			&i.CatalogTrackUuid,
+			&i.CatalogUuid,
+			&i.TrackUuid,
+			&i.FilePath,
+			&i.Title,
+			&i.Artist,
+			&i.Bpm100,
+			&i.Key,
+			&i.Duration,
+			&i.AnalysisUuid,
+			&i.AnalysisBpm100,
+			&i.AnalysisKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTracks = `-- name: ListTracks :many
 SELECT added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year FROM tracks ORDER BY rowid
 `
@@ -1146,6 +1560,52 @@ func (q *Queries) ListWaveforms(ctx context.Context) ([]Waveform, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setPlaylistTrack = `-- name: SetPlaylistTrack :exec
+UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?
+`
+
+type SetPlaylistTrackParams struct {
+	CatalogTrackUuid string `json:"catalog_track_uuid"`
+	PlaylistUuid     string `json:"playlist_uuid"`
+	Position         int64  `json:"position"`
+}
+
+func (q *Queries) SetPlaylistTrack(ctx context.Context, arg SetPlaylistTrackParams) error {
+	_, err := q.db.ExecContext(ctx, setPlaylistTrack, arg.CatalogTrackUuid, arg.PlaylistUuid, arg.Position)
+	return err
+}
+
+const upsertCatalogPlaylist = `-- name: UpsertCatalogPlaylist :exec
+INSERT INTO catalog_playlists (catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET catalog_uuid=excluded.catalog_uuid, file_modified_at=excluded.file_modified_at, file_path=excluded.file_path, kind=excluded.kind, name=excluded.name, parent_uuid=excluded.parent_uuid, position=excluded.position
+`
+
+type UpsertCatalogPlaylistParams struct {
+	CatalogUuid    string  `json:"catalog_uuid"`
+	FileModifiedAt *Time   `json:"file_modified_at"`
+	FilePath       *string `json:"file_path"`
+	Kind           string  `json:"kind"`
+	Name           string  `json:"name"`
+	ParentUuid     *string `json:"parent_uuid"`
+	Position       int64   `json:"position"`
+	Uuid           string  `json:"uuid"`
+}
+
+func (q *Queries) UpsertCatalogPlaylist(ctx context.Context, arg UpsertCatalogPlaylistParams) error {
+	_, err := q.db.ExecContext(ctx, upsertCatalogPlaylist,
+		arg.CatalogUuid,
+		arg.FileModifiedAt,
+		arg.FilePath,
+		arg.Kind,
+		arg.Name,
+		arg.ParentUuid,
+		arg.Position,
+		arg.Uuid,
+	)
+	return err
 }
 
 const upsertCatalogTrack = `-- name: UpsertCatalogTrack :exec

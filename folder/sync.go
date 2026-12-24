@@ -79,12 +79,11 @@ type known struct {
 	edits        map[string][]func(cdb.Track) cdb.Track
 	entries      map[string][]string
 	exists       bool
-	fileNames    map[string]string
+	index        map[string]int
 	lastPosition int64
 	paths        map[string]int
 	playlists    []cdb.CatalogPlaylist
 	rows         []cdb.CatalogTrack
-	synced       *cdb.Time
 	trackPaths   map[string]cdb.Track
 	tracks       map[string]cdb.Track
 	was          map[string]cdb.CatalogTrack
@@ -93,46 +92,13 @@ type known struct {
 func newKnown() known {
 	return known{
 		albums: map[string]cdb.Album{}, artists: map[string]string{}, before: map[string]cdb.CatalogTrack{}, claimed: map[int]bool{}, dirtyRows: map[int]bool{}, edits: map[string][]func(cdb.Track) cdb.Track{},
-		entries: map[string][]string{}, fileNames: map[string]string{}, paths: map[string]int{}, trackPaths: map[string]cdb.Track{}, tracks: map[string]cdb.Track{}, was: map[string]cdb.CatalogTrack{},
+		entries: map[string][]string{}, index: map[string]int{}, paths: map[string]int{}, trackPaths: map[string]cdb.Track{}, tracks: map[string]cdb.Track{}, was: map[string]cdb.CatalogTrack{},
 	}
 }
 
 func (k *known) edit(track string, f func(cdb.Track) cdb.Track) {
 	k.tracks[track] = f(k.tracks[track])
 	k.edits[track] = append(k.edits[track], f)
-}
-
-func (k *known) samePlaylist(l list) (cdb.CatalogPlaylist, bool) {
-	return k.takePlaylist(func(p cdb.CatalogPlaylist) bool {
-		return p.Name == l.name && slices.Equal(k.entries[p.Uuid], l.entries)
-	})
-}
-
-func (k *known) namedPlaylist(l list) (cdb.CatalogPlaylist, bool) {
-	return k.takePlaylist(func(p cdb.CatalogPlaylist) bool {
-		return p.Name == l.name && slices.ContainsFunc(l.entries, func(e string) bool { return slices.Contains(k.entries[p.Uuid], e) })
-	})
-}
-
-func (k *known) playlistAtPath(l list) (cdb.CatalogPlaylist, bool) {
-	return k.takePlaylist(func(p cdb.CatalogPlaylist) bool { return p.Uuid == l.uuid })
-}
-
-func (im *importer) renamedPlaylist(l list) (cdb.CatalogPlaylist, bool) {
-	return im.known.takePlaylist(func(p cdb.CatalogPlaylist) bool {
-		old := im.known.entries[p.Uuid]
-		return len(l.resolved()) > 0 && slices.Equal(im.named(l, old), old)
-	})
-}
-
-func (k *known) takePlaylist(match func(cdb.CatalogPlaylist) bool) (cdb.CatalogPlaylist, bool) {
-	i := slices.IndexFunc(k.playlists, match)
-	if i < 0 {
-		return cdb.CatalogPlaylist{}, false
-	}
-	p := k.playlists[i]
-	k.playlists = slices.Delete(k.playlists, i, i+1)
-	return p, true
 }
 
 func (im *importer) load(ctx context.Context, db *sql.DB) error {
@@ -146,7 +112,6 @@ func (im *importer) load(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	if c, ok := im.adopt(catalogs, rows); ok {
-		im.known.synced = c.UpdatedAt
 		c.Name, c.SourceUri, c.UpdatedAt = im.catalog.Name, im.catalog.SourceUri, im.catalog.UpdatedAt
 		im.catalog, im.known.exists = c, true
 	} else {
@@ -161,12 +126,12 @@ func (im *importer) load(ctx context.Context, db *sql.DB) error {
 			continue
 		}
 		i := len(im.known.rows)
+		im.known.index[r.Uuid] = i
 		im.known.rows = append(im.known.rows, r)
 		if r.FilePath != nil {
 			im.known.was[r.TrackUuid+*r.FilePath] = r
 			im.known.before[r.Uuid] = r
-			im.known.fileNames[r.Uuid] = orEmpty(r.FileName)
-			im.known.claimed[i] = slices.ContainsFunc(im.unreadable, func(dir string) bool { return strings.HasPrefix(*r.FilePath, dir+"/") })
+			im.known.claimed[i] = im.closed(*r.FilePath)
 			if at, ok := im.known.paths[*r.FilePath]; !ok || im.known.rows[at].FileUri == nil {
 				im.known.paths[*r.FilePath] = i
 			}
@@ -217,9 +182,12 @@ func (im *importer) load(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 	for _, p := range playlists {
-		if p.CatalogUuid == im.catalog.Uuid {
+		if p.CatalogUuid != im.catalog.Uuid {
+			continue
+		}
+		im.known.lastPosition = max(im.known.lastPosition, p.Position)
+		if p.FilePath != nil && !im.closed(*p.FilePath) {
 			im.known.playlists = append(im.known.playlists, p)
-			im.known.lastPosition = max(im.known.lastPosition, p.Position)
 		}
 	}
 	entries, err := q.ListCatalogPlaylistTracks(ctx)
@@ -233,6 +201,10 @@ func (im *importer) load(ctx context.Context, db *sql.DB) error {
 		}
 	}
 	return nil
+}
+
+func (im *importer) closed(rel string) bool {
+	return slices.ContainsFunc(im.unreadable, func(dir string) bool { return strings.HasPrefix(rel, dir+"/") })
 }
 
 // ! A catalog whose source is gone is taken over when most of its files are in the new one, as when the
@@ -487,6 +459,7 @@ func (im *importer) add(f found) {
 		im.tracks[id] = uuid
 	}
 	f.row.TrackUuid = uuid
+	im.added[f.row.Uuid] = true
 	im.present[f.file] = f.row.Uuid
 	im.lib.CatalogTracks = append(im.lib.CatalogTracks, f.row)
 }
@@ -502,6 +475,7 @@ func (im *importer) update(i int, f found) {
 		im.changes.Changed++
 	}
 	im.known.claimed[i], im.known.dirtyRows[i], im.known.rows[i] = true, true, row
+	im.relocated[row.Uuid] = !equal(old.FilePath, row.FilePath)
 	im.present[f.file] = row.Uuid
 	if source(row) != "" {
 		im.tracks[identity(row)] = row.TrackUuid
@@ -642,16 +616,6 @@ func (im *importer) save(ctx context.Context, db *sql.DB) error {
 			return err
 		}
 	}
-	for _, p := range im.replaced {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM catalog_playlists WHERE uuid=?", p); err != nil {
-			return err
-		}
-	}
-	for _, p := range im.unlisted {
-		if _, err := tx.ExecContext(ctx, "DELETE FROM catalog_playlist_tracks WHERE playlist_uuid=?", p); err != nil {
-			return err
-		}
-	}
 	if err := cdb.SaveTx(ctx, tx, im.lib); err != nil {
 		return err
 	}
@@ -669,6 +633,16 @@ func (im *importer) save(ctx context.Context, db *sql.DB) error {
 			t = edit(t)
 		}
 		if err := q.UpsertTrack(ctx, cdb.UpsertTrackParams(t)); err != nil {
+			return err
+		}
+	}
+	for playlist, entries := range im.refills {
+		if err := im.refill(ctx, tx, playlist, entries); err != nil {
+			return err
+		}
+	}
+	for _, p := range im.playlistRows {
+		if err := q.UpsertCatalogPlaylist(ctx, cdb.UpsertCatalogPlaylistParams(p)); err != nil {
 			return err
 		}
 	}

@@ -236,7 +236,7 @@ func TestSync(t *testing.T) {
 		require.Equal(t, []int{1, 3, 1}, []int{c.Added, c.Unchanged, c.Playlists})
 		after := s.load()
 		require.Equal(t, before.CatalogTracks, after.CatalogTracks[:3])
-		require.Equal(t, before.CatalogPlaylists, after.CatalogPlaylists)
+		require.Equal(t, before.CatalogPlaylists[1].Uuid, after.CatalogPlaylists[1].Uuid)
 		require.Len(t, after.CatalogPlaylistTracks, 3)
 		require.Len(t, after.Albums, 1)
 	})
@@ -334,8 +334,9 @@ func TestSync(t *testing.T) {
 		require.Equal(t, 1, s.sync().Playlists)
 		after := s.load()
 		require.Len(t, after.CatalogPlaylists, 2)
-		require.Equal(t, before.CatalogPlaylists[1].Position, after.CatalogPlaylists[1].Position)
-		require.Len(t, after.CatalogPlaylistTracks, len(before.CatalogPlaylistTracks))
+		require.Equal(t, before.CatalogPlaylists[1].Uuid, after.CatalogPlaylists[1].Uuid)
+		require.Equal(t, before.CatalogPlaylistTracks, after.CatalogPlaylistTracks)
+		require.Equal(t, "Y/Night.m3u8", *after.CatalogPlaylists[1].FilePath)
 		require.Equal(t, "Night", after.CatalogPlaylists[1].Name)
 		require.NoError(t, os.Remove(s.path("Y/Night.m3u8")))
 		require.False(t, s.sync().Any())
@@ -740,5 +741,157 @@ func TestSync(t *testing.T) {
 		require.Len(t, lib.Tracks, 1)
 		require.Len(t, lib.CatalogTracks, 1)
 		require.Equal(t, "b.flac", *lib.Tracks[0].FilePath)
+	})
+}
+
+func TestWritePlaylist(t *testing.T) {
+	edit := func(t *testing.T, text string) (synced, string) {
+		s := newSynced(t)
+		writeFLAC(t, s.path("Y/3. Three.flac"), map[string][]string{"TITLE": {"Three"}})
+		require.NoError(t, os.WriteFile(s.path("Y/Set.m3u8"), []byte(text), 0o600))
+		require.NoError(t, os.Chmod(s.path("Y/Set.m3u8"), 0o600))
+		s.sync()
+		for _, p := range s.load().CatalogPlaylists {
+			if p.Name == "Set" {
+				return s, p.Uuid
+			}
+		}
+		t.Fatal("no playlist")
+		return s, ""
+	}
+	read := func(s synced) string {
+		b, err := os.ReadFile(s.path("Y/Set.m3u8"))
+		require.NoError(t, err)
+		return string(b)
+	}
+
+	t.Run("reordered in the library", func(t *testing.T) {
+		s, uuid := edit(t, "\ufeff#EXTM3U\r\n#EXTINF:2,One\r\n2. One.flac\r\ngone.flac\r\n1. Two.flac\r\n3. Three.flac\r\n")
+		require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, 3, 1))
+		moved := s.load().CatalogPlaylistTracks
+		require.False(t, s.sync().Any())
+		require.Equal(t, moved, s.load().CatalogPlaylistTracks)
+		require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+		require.Equal(t, "\ufeff#EXTM3U\r\n3. Three.flac\r\n#EXTINF:2,One\r\n2. One.flac\r\ngone.flac\r\n1. Two.flac\r\n", read(s))
+		require.False(t, s.sync().Any())
+		require.Equal(t, moved, s.load().CatalogPlaylistTracks)
+		st, err := os.Stat(s.path("Y/Set.m3u8"))
+		require.NoError(t, err)
+		require.Equal(t, os.FileMode(0o600), st.Mode().Perm())
+	})
+
+	t.Run("reordered then a file arrives", func(t *testing.T) {
+		s, uuid := edit(t, "1. Two.flac\n2. One.flac\nlate.flac\n")
+		require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, 1, 2))
+		writeFLAC(t, s.path("Y/late.flac"), map[string][]string{"TITLE": {"Late"}})
+		s.sync()
+		require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+		require.Equal(t, "2. One.flac\n1. Two.flac\nlate.flac\n", read(s))
+	})
+
+	t.Run("removed and moved tracks", func(t *testing.T) {
+		s, uuid := edit(t, "#EXTINF:2,Two\n1. Two.flac\n2. One.flac\n3. Three.flac\n")
+		_, err := s.db.ExecContext(t.Context(), "DELETE FROM catalog_playlist_tracks WHERE playlist_uuid=? AND position=2", uuid)
+		require.NoError(t, err)
+		require.NoError(t, os.Rename(s.path("Y/1. Two.flac"), s.path("X/Two.flac")))
+		s.sync()
+		require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+		require.Equal(t, "#EXTINF:2,Two\n../X/Two.flac\n3. Three.flac\n", read(s))
+		require.False(t, s.sync().Any())
+	})
+
+	t.Run("kept lines", func(t *testing.T) {
+		for _, tc := range []struct {
+			from, to         int64
+			name, text, want string
+		}{
+			{from: 1, name: "same", text: "1. Two.flac\n2. One.flac\n1. Two.flac\ngone.flac\n", to: 1, want: "1. Two.flac\n2. One.flac\n1. Two.flac\ngone.flac\n"},
+			{from: 2, name: "missing namesake", text: "1. Two.flac\nB/1. Two.flac\n2. One.flac\n", to: 1, want: "2. One.flac\n1. Two.flac\nB/1. Two.flac\n"},
+			{from: 2, name: "track comments", text: "#EXTM3U\n# mine\n#EXTINF:2,Two\n#EXTVLCOPT:x\n1. Two.flac\n\n2. One.flac\n", to: 1, want: "#EXTM3U\n# mine\n\n2. One.flac\n#EXTINF:2,Two\n#EXTVLCOPT:x\n1. Two.flac\n"},
+			{from: 1, name: "spaces", text: "#EXTINF:2,Two\n 1. Two.flac \n2. One.flac\t\n", to: 2, want: "2. One.flac\t\n#EXTINF:2,Two\n 1. Two.flac \n"},
+			{from: 1, name: "no last newline", text: "1. Two.flac\n2. One.flac", to: 2, want: "2. One.flac\n1. Two.flac"},
+			{from: 1, name: "unknown first", text: "#EXTINF:1,Gone\ngone.flac\n1. Two.flac\n2. One.flac\n", to: 2, want: "#EXTINF:1,Gone\ngone.flac\n2. One.flac\n1. Two.flac\n"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				s, uuid := edit(t, tc.text)
+				require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, tc.from, tc.to))
+				require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+				require.Equal(t, tc.want, read(s))
+				require.False(t, s.sync().Any())
+			})
+		}
+	})
+
+	t.Run("removed then renamed", func(t *testing.T) {
+		s, uuid := edit(t, "1. Two.flac\n2. One.flac\n3. Three.flac\n")
+		_, err := s.db.ExecContext(t.Context(), "DELETE FROM catalog_playlist_tracks WHERE playlist_uuid=? AND position=1", uuid)
+		require.NoError(t, err)
+		require.NoError(t, os.Rename(s.path("Y/1. Two.flac"), s.path("Y/Renamed.flac")))
+		require.Zero(t, s.sync().Playlists)
+		entries, err := cdb.New(s.db).ListPlaylistTracks(t.Context(), uuid)
+		require.NoError(t, err)
+		require.Len(t, entries, 2)
+	})
+
+	t.Run("name like a comment", func(t *testing.T) {
+		s, uuid := edit(t, "1. Two.flac\nold/#1 hit.flac\n")
+		writeFLAC(t, s.path("Y/old/#1 hit.flac"), map[string][]string{"TITLE": {"Hit"}})
+		s.sync()
+		require.NoError(t, os.Rename(s.path("Y/old/#1 hit.flac"), s.path("Y/#1 hit.flac")))
+		s.sync()
+		for range 2 {
+			require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+			require.Equal(t, "1. Two.flac\n./#1 hit.flac\n", read(s))
+			require.False(t, s.sync().Any())
+			require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, 1, 1))
+		}
+	})
+
+	t.Run("read-only library", func(t *testing.T) {
+		s := synced{root: fixture(t), t: t}
+		path := filepath.Join(t.TempDir(), "main.cdb")
+		db, err := cdb.Open(t.Context(), path)
+		require.NoError(t, err)
+		defer db.Close()
+		s.db = db
+		s.sync()
+		uuid := s.load().CatalogPlaylists[1].Uuid
+		require.NoError(t, cdb.MovePlaylistTrack(t.Context(), db, uuid, 1, 2))
+		before := read(s)
+		quick, err := cdb.OpenQuick(t.Context(), path)
+		require.NoError(t, err)
+		defer quick.Close()
+		require.Error(t, folder.WritePlaylist(t.Context(), quick, uuid))
+		require.Equal(t, before, read(s))
+	})
+
+	t.Run("file moved to its line", func(t *testing.T) {
+		s, uuid := edit(t, "1. Two.flac\nThree.flac\n2. One.flac\n")
+		require.NoError(t, os.Rename(s.path("Y/3. Three.flac"), s.path("Y/Three.flac")))
+		s.sync()
+		require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+		require.Equal(t, "1. Two.flac\nThree.flac\n2. One.flac\n", read(s))
+		entries, err := cdb.New(s.db).ListPlaylistTracks(t.Context(), uuid)
+		require.NoError(t, err)
+		require.Len(t, entries, 3)
+	})
+
+	t.Run("edited file", func(t *testing.T) {
+		s, uuid := edit(t, "1. Two.flac\n2. One.flac\n")
+		require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, 1, 2))
+		time.Sleep(2 * time.Millisecond)
+		require.NoError(t, os.WriteFile(s.path("Y/Set.m3u8"), []byte("3. Three.flac\n1. Two.flac\n"), 0o600))
+		require.ErrorIs(t, folder.WritePlaylist(t.Context(), s.db, uuid), folder.ErrPlaylistChanged)
+		s.sync()
+		require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
+		require.Equal(t, "3. Three.flac\n1. Two.flac\n", read(s))
+	})
+
+	t.Run("made in the library", func(t *testing.T) {
+		s := newSynced(t)
+		uuid := cdb.NewUUID()
+		require.NoError(t, cdb.New(s.db).InsertCatalogPlaylist(t.Context(), cdb.InsertCatalogPlaylistParams{CatalogUuid: s.load().CatalogPlaylists[0].CatalogUuid, Kind: "playlist", Name: "Mine", Uuid: uuid}))
+		require.ErrorContains(t, folder.WritePlaylist(t.Context(), s.db, uuid), "didn't come from a file")
+		require.False(t, s.sync().Any())
 	})
 }
