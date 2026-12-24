@@ -13,6 +13,42 @@ github.com/DEADBA5E/CDB/folder_test
     mp3
     not a directory
     symlinked root
+  TestSync
+    added
+    album added
+    album with one url renumbered
+    another song without a url
+    artwork removed
+    closed subfolder
+    copy deleted and the other retagged
+    edited path
+    equal untagged files
+    kept playlist and an unrelated one
+    missing and back
+    moved but still listed
+    moved root
+    new url
+    one entry moved and another replaced
+    one file
+    one file renamed
+    other artwork
+    other source
+    path taken and back retagged
+    playlist completed file by file
+    playlist renamed then rewritten
+    playlists without files
+    removed next to a broken entry
+    renamed file in an unedited playlist
+    renamed playlist
+    renumbered
+    repeated entry moved
+    replaced at the same path
+    retagged
+    same-named playlists
+    stale playlist edited
+    unreadable
+    unrelated folder
+    unsearchable subfolder
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt

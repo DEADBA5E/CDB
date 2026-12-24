@@ -10,7 +10,7 @@ See [doc/spec.md](doc/spec.md) for the format.
 go run ./cmd/cdb import ~/Music/Tidal tidal.cdb
 ```
 
-It reads the tags and artwork of every audio file, and turns each `.m3u` or `.m3u8` into a playlist. Files tagged with the same source URL share one track. A folder can be imported into a library once.
+It reads the tags and artwork of every audio file, and turns each `.m3u` or `.m3u8` into a playlist. Files tagged with the same source URL share one track. Import the folder again to pick up new, changed and moved files and playlists. Analyses, edited metadata and other playlists stay, and a track or playlist whose file is gone is kept. One audio file can be imported the same way, into its sidecar.
 
 ## Go
 

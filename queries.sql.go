@@ -1147,3 +1147,169 @@ func (q *Queries) ListWaveforms(ctx context.Context) ([]Waveform, error) {
 	}
 	return items, nil
 }
+
+const upsertCatalogTrack = `-- name: UpsertCatalogTrack :exec
+INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album=excluded.album, album_artist=excluded.album_artist, artist=excluded.artist, audio_fingerprint=excluded.audio_fingerprint, audio_sha256=excluded.audio_sha256, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, catalog_uuid=excluded.catalog_uuid, color=excluded.color, comment=excluded.comment, composer=excluded.composer, disc_number=excluded.disc_number, duration=excluded.duration, external_ids=excluded.external_ids, file_name=excluded.file_name, file_path=excluded.file_path, file_sha256=excluded.file_sha256, file_size=excluded.file_size, file_uri=excluded.file_uri, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, observed_at=excluded.observed_at, original_artist=excluded.original_artist, play_count=excluded.play_count, provider=excluded.provider, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer=excluded.remixer, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, track_uuid=excluded.track_uuid, year=excluded.year
+`
+
+type UpsertCatalogTrackParams struct {
+	AddedAt          *Time   `json:"added_at"`
+	Album            *string `json:"album"`
+	AlbumArtist      *string `json:"album_artist"`
+	Artist           *string `json:"artist"`
+	AudioFingerprint *string `json:"audio_fingerprint"`
+	AudioSha256      *string `json:"audio_sha256"`
+	Bitrate          *int64  `json:"bitrate"`
+	Bpm100           *int64  `json:"bpm_100"`
+	CatalogUuid      string  `json:"catalog_uuid"`
+	Color            *string `json:"color"`
+	Comment          *string `json:"comment"`
+	Composer         *string `json:"composer"`
+	DiscNumber       *int64  `json:"disc_number"`
+	Duration         *int64  `json:"duration"`
+	ExternalIds      *string `json:"external_ids"`
+	FileName         *string `json:"file_name"`
+	FilePath         *string `json:"file_path"`
+	FileSha256       *string `json:"file_sha256"`
+	FileSize         *int64  `json:"file_size"`
+	FileUri          *string `json:"file_uri"`
+	Genre            *string `json:"genre"`
+	Isrc             *string `json:"isrc"`
+	Key              *string `json:"key"`
+	MixName          *string `json:"mix_name"`
+	ObservedAt       *Time   `json:"observed_at"`
+	OriginalArtist   *string `json:"original_artist"`
+	PlayCount        *int64  `json:"play_count"`
+	Provider         string  `json:"provider"`
+	Rating           *int64  `json:"rating"`
+	RecordLabel      *string `json:"record_label"`
+	ReleasedAt       *Time   `json:"released_at"`
+	Remixer          *string `json:"remixer"`
+	SampleDepth      *int64  `json:"sample_depth"`
+	SampleRate       *int64  `json:"sample_rate"`
+	Title            *string `json:"title"`
+	TrackNumber      *int64  `json:"track_number"`
+	TrackUuid        string  `json:"track_uuid"`
+	Uuid             string  `json:"uuid"`
+	Year             *int64  `json:"year"`
+}
+
+func (q *Queries) UpsertCatalogTrack(ctx context.Context, arg UpsertCatalogTrackParams) error {
+	_, err := q.db.ExecContext(ctx, upsertCatalogTrack,
+		arg.AddedAt,
+		arg.Album,
+		arg.AlbumArtist,
+		arg.Artist,
+		arg.AudioFingerprint,
+		arg.AudioSha256,
+		arg.Bitrate,
+		arg.Bpm100,
+		arg.CatalogUuid,
+		arg.Color,
+		arg.Comment,
+		arg.Composer,
+		arg.DiscNumber,
+		arg.Duration,
+		arg.ExternalIds,
+		arg.FileName,
+		arg.FilePath,
+		arg.FileSha256,
+		arg.FileSize,
+		arg.FileUri,
+		arg.Genre,
+		arg.Isrc,
+		arg.Key,
+		arg.MixName,
+		arg.ObservedAt,
+		arg.OriginalArtist,
+		arg.PlayCount,
+		arg.Provider,
+		arg.Rating,
+		arg.RecordLabel,
+		arg.ReleasedAt,
+		arg.Remixer,
+		arg.SampleDepth,
+		arg.SampleRate,
+		arg.Title,
+		arg.TrackNumber,
+		arg.TrackUuid,
+		arg.Uuid,
+		arg.Year,
+	)
+	return err
+}
+
+const upsertTrack = `-- name: UpsertTrack :exec
+INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album_uuid=excluded.album_uuid, artist_uuid=excluded.artist_uuid, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, color=excluded.color, comment=excluded.comment, composer_uuid=excluded.composer_uuid, disc_number=excluded.disc_number, duration=excluded.duration, file_name=excluded.file_name, file_path=excluded.file_path, file_size=excluded.file_size, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, original_artist_uuid=excluded.original_artist_uuid, play_count=excluded.play_count, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer_uuid=excluded.remixer_uuid, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, year=excluded.year
+`
+
+type UpsertTrackParams struct {
+	AddedAt            *Time   `json:"added_at"`
+	AlbumUuid          *string `json:"album_uuid"`
+	ArtistUuid         *string `json:"artist_uuid"`
+	Bitrate            *int64  `json:"bitrate"`
+	Bpm100             *int64  `json:"bpm_100"`
+	Color              *string `json:"color"`
+	Comment            *string `json:"comment"`
+	ComposerUuid       *string `json:"composer_uuid"`
+	DiscNumber         *int64  `json:"disc_number"`
+	Duration           *int64  `json:"duration"`
+	FileName           *string `json:"file_name"`
+	FilePath           *string `json:"file_path"`
+	FileSize           *int64  `json:"file_size"`
+	Genre              *string `json:"genre"`
+	Isrc               *string `json:"isrc"`
+	Key                *string `json:"key"`
+	MixName            *string `json:"mix_name"`
+	OriginalArtistUuid *string `json:"original_artist_uuid"`
+	PlayCount          *int64  `json:"play_count"`
+	Rating             *int64  `json:"rating"`
+	RecordLabel        *string `json:"record_label"`
+	ReleasedAt         *Time   `json:"released_at"`
+	RemixerUuid        *string `json:"remixer_uuid"`
+	SampleDepth        *int64  `json:"sample_depth"`
+	SampleRate         *int64  `json:"sample_rate"`
+	Title              *string `json:"title"`
+	TrackNumber        *int64  `json:"track_number"`
+	Uuid               string  `json:"uuid"`
+	Year               *int64  `json:"year"`
+}
+
+func (q *Queries) UpsertTrack(ctx context.Context, arg UpsertTrackParams) error {
+	_, err := q.db.ExecContext(ctx, upsertTrack,
+		arg.AddedAt,
+		arg.AlbumUuid,
+		arg.ArtistUuid,
+		arg.Bitrate,
+		arg.Bpm100,
+		arg.Color,
+		arg.Comment,
+		arg.ComposerUuid,
+		arg.DiscNumber,
+		arg.Duration,
+		arg.FileName,
+		arg.FilePath,
+		arg.FileSize,
+		arg.Genre,
+		arg.Isrc,
+		arg.Key,
+		arg.MixName,
+		arg.OriginalArtistUuid,
+		arg.PlayCount,
+		arg.Rating,
+		arg.RecordLabel,
+		arg.ReleasedAt,
+		arg.RemixerUuid,
+		arg.SampleDepth,
+		arg.SampleRate,
+		arg.Title,
+		arg.TrackNumber,
+		arg.Uuid,
+		arg.Year,
+	)
+	return err
+}

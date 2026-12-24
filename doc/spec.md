@@ -142,12 +142,12 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `file_path` | Source-observed audio file path. |
 | `file_sha256` | Optional container file hash captured from the source observation. |
 | `file_size` | Source-observed audio file size in bytes. |
-| `file_uri` | Source file URI as observed in the catalog. |
+| `file_uri` | Source file URI as observed in the catalog; NULL when the file was gone at the last import. |
 | `genre` | Source-observed genre. |
 | `isrc` | Source-observed ISRC, when available. |
 | `key` | Source-observed Camelot key. |
 | `mix_name` | Source-observed mix or version name. |
-| `observed_at` | Timestamp for when this catalog observation was captured. |
+| `observed_at` | When this catalog observation was captured. An analysis older than its file's observation is out of date. |
 | `original_artist` | Source-observed original artist name. |
 | `play_count` | Source-observed play count. |
 | `provider` | Import provider that produced this observation. |

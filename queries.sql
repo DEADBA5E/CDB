@@ -30,6 +30,11 @@ SELECT * FROM albums ORDER BY rowid;
 INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- name: UpsertTrack :exec
+INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album_uuid=excluded.album_uuid, artist_uuid=excluded.artist_uuid, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, color=excluded.color, comment=excluded.comment, composer_uuid=excluded.composer_uuid, disc_number=excluded.disc_number, duration=excluded.duration, file_name=excluded.file_name, file_path=excluded.file_path, file_size=excluded.file_size, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, original_artist_uuid=excluded.original_artist_uuid, play_count=excluded.play_count, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer_uuid=excluded.remixer_uuid, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, year=excluded.year;
+
 -- name: ListTracks :many
 SELECT * FROM tracks ORDER BY rowid;
 
@@ -92,6 +97,11 @@ SELECT * FROM waveforms ORDER BY rowid;
 -- name: InsertCatalogTrack :exec
 INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpsertCatalogTrack :exec
+INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album=excluded.album, album_artist=excluded.album_artist, artist=excluded.artist, audio_fingerprint=excluded.audio_fingerprint, audio_sha256=excluded.audio_sha256, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, catalog_uuid=excluded.catalog_uuid, color=excluded.color, comment=excluded.comment, composer=excluded.composer, disc_number=excluded.disc_number, duration=excluded.duration, external_ids=excluded.external_ids, file_name=excluded.file_name, file_path=excluded.file_path, file_sha256=excluded.file_sha256, file_size=excluded.file_size, file_uri=excluded.file_uri, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, observed_at=excluded.observed_at, original_artist=excluded.original_artist, play_count=excluded.play_count, provider=excluded.provider, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer=excluded.remixer, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, track_uuid=excluded.track_uuid, year=excluded.year;
 
 -- name: ListCatalogTracks :many
 SELECT * FROM catalog_tracks ORDER BY rowid;

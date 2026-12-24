@@ -12,7 +12,7 @@ import (
 )
 
 const usage = `usage:
-  cdb import DIR LIBRARY.cdb`
+  cdb import FOLDER|FILE LIBRARY.cdb`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
@@ -28,22 +28,25 @@ func run(ctx context.Context, args []string) error {
 	if len(args) != 3 || args[0] != "import" {
 		return errors.New(usage)
 	}
-	if _, err := folder.Root(args[1]); err != nil {
+	st, err := os.Stat(args[1])
+	if err != nil {
 		return err
+	}
+	if !st.IsDir() && !folder.IsAudio(args[1]) {
+		return errors.Newf("%s is neither a folder nor an audio file", args[1])
 	}
 	db, err := cdb.Open(ctx, args[2])
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	c, err := folder.Import(ctx, db, args[1])
+	c, err := folder.Sync(ctx, db, args[1])
 	if err != nil {
 		return err
 	}
-	var tracks, playlists int
-	if err := db.QueryRowContext(ctx, "SELECT (SELECT count(*) FROM catalog_tracks WHERE catalog_uuid=?1), (SELECT count(*) FROM catalog_playlists WHERE catalog_uuid=?1)", c.Uuid).Scan(&tracks, &playlists); err != nil {
-		return err
+	for _, err := range c.Skipped {
+		fmt.Fprintln(os.Stderr, "cdb: skipped:", err)
 	}
-	fmt.Printf("imported %d files and %d playlists from %s\n", tracks, playlists, args[1])
+	fmt.Printf("%d files added, %d changed, %d moved, %d missing, %d unchanged; %d playlists updated\n", c.Added, c.Changed, c.Moved, c.Missing, c.Unchanged, c.Playlists)
 	return nil
 }
