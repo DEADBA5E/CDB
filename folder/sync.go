@@ -207,28 +207,47 @@ func (im *importer) closed(rel string) bool {
 	return slices.ContainsFunc(im.unreadable, func(dir string) bool { return strings.HasPrefix(rel, dir+"/") })
 }
 
-// ! A catalog whose source is gone is taken over when most of its files are in the new one, as when the
-// ! music moved to another mount point.
+// ! A catalog is the same one when its source is this folder, even through a symlink or in another
+// ! spelling. One whose source is gone or can't be read is taken over when most of its files are in the new one, as when the
+// ! music moved to another mount point, or when it is empty and no other one fits.
 func (im *importer) adopt(catalogs []cdb.Catalog, rows []cdb.CatalogTrack) (cdb.Catalog, bool) {
 	want := im.catalog
-	var gone []cdb.Catalog
+	catalogs = slices.DeleteFunc(slices.Clone(catalogs), func(c cdb.Catalog) bool { return c.Kind != want.Kind || c.SourceUri == nil })
+	if i := slices.IndexFunc(catalogs, func(c cdb.Catalog) bool { return *c.SourceUri == *want.SourceUri }); i >= 0 {
+		return catalogs[i], true
+	}
+	here, err := statURI(*want.SourceUri)
+	if err != nil {
+		return cdb.Catalog{}, false
+	}
+	var empty, gone []cdb.Catalog
 	for _, c := range catalogs {
-		if c.Kind != want.Kind || c.SourceUri == nil {
-			continue
-		}
-		if *c.SourceUri == *want.SourceUri {
+		there, err := statURI(*c.SourceUri)
+		switch {
+		case err == nil && os.SameFile(here, there):
 			return c, true
+		case err == nil || !im.holds(c.Uuid, rows):
+		case slices.ContainsFunc(rows, func(r cdb.CatalogTrack) bool { return r.CatalogUuid == c.Uuid }):
+			gone = append(gone, c)
+		default:
+			empty = append(empty, c)
 		}
-		if u, err := url.Parse(*c.SourceUri); err == nil {
-			if _, err := os.Stat(uriPath(u)); errors.Is(err, os.ErrNotExist) && im.holds(c.Uuid, rows) {
-				gone = append(gone, c)
-			}
-		}
+	}
+	if len(gone) == 0 {
+		gone = empty
 	}
 	if len(gone) != 1 {
 		return cdb.Catalog{}, false
 	}
 	return gone[0], true
+}
+
+func statURI(uri string) (os.FileInfo, error) {
+	p, err := URIPath(uri)
+	if err != nil {
+		return nil, err
+	}
+	return os.Stat(p)
 }
 
 func (im *importer) holds(catalog string, rows []cdb.CatalogTrack) bool {
@@ -242,17 +261,26 @@ func (im *importer) holds(catalog string, rows []cdb.CatalogTrack) bool {
 			return r.CatalogUuid == catalog && (sameFile(r, ct) || sameSong(r, ct))
 		})
 	}
-	var here, all int
+	return Holds(im.root, catalog, rows)
+}
+
+// ! Holds reports whether a folder has most of the files a catalog last saw, as when its music was moved
+// ! there. A catalog without tracks fits any folder.
+func Holds(dir, catalog string, rows []cdb.CatalogTrack) bool {
+	var all, here, listed int
 	for _, r := range rows {
+		if r.CatalogUuid == catalog {
+			listed++
+		}
 		if r.CatalogUuid != catalog || r.FileUri == nil || r.FilePath == nil || r.FileSize == nil {
 			continue
 		}
 		all++
-		if st, err := os.Stat(filepath.Join(im.root, filepath.FromSlash(*r.FilePath))); err == nil && st.Size() == *r.FileSize {
+		if st, err := os.Stat(filepath.Join(dir, filepath.FromSlash(*r.FilePath))); err == nil && st.Size() == *r.FileSize {
 			here++
 		}
 	}
-	return here*2 > all
+	return here*2 > all || listed == 0
 }
 
 type found struct {

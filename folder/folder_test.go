@@ -310,6 +310,65 @@ func TestSync(t *testing.T) {
 		require.Len(t, lib.CatalogPlaylists, 2)
 	})
 
+	t.Run("root behind a symlink", func(t *testing.T) {
+		s := newSynced(t)
+		moved := s.root + " 2"
+		require.NoError(t, os.Rename(s.root, moved))
+		require.NoError(t, os.Symlink(moved, s.root))
+		require.Zero(t, s.sync().Added)
+		require.Len(t, s.load().Catalogs, 2)
+		s.root = moved
+		require.Zero(t, s.sync().Added)
+		require.Len(t, s.load().Catalogs, 2)
+	})
+
+	t.Run("moved from an unreadable place", func(t *testing.T) {
+		s := newSynced(t)
+		private := t.TempDir()
+		_, err := s.db.ExecContext(t.Context(), "UPDATE catalogs SET source_uri=? WHERE kind='folder'", "file://"+filepath.ToSlash(filepath.Join(private, "Music")))
+		require.NoError(t, err)
+		require.NoError(t, os.Chmod(private, 0))
+		t.Cleanup(func() { _ = os.Chmod(private, 0o700) })
+		require.Zero(t, s.sync().Added)
+		require.Len(t, s.load().Catalogs, 2)
+	})
+
+	t.Run("root in another spelling", func(t *testing.T) {
+		s := newSynced(t)
+		upper := filepath.Join(filepath.Dir(s.root), strings.ToUpper(filepath.Base(s.root)))
+		if _, err := os.Stat(upper); upper == s.root || err != nil {
+			t.Skip("needs a folder whose name can be spelled another way")
+		}
+		s.root = upper
+		require.Zero(t, s.sync().Added)
+		require.Len(t, s.load().Catalogs, 2)
+	})
+
+	t.Run("moved root beside an empty one", func(t *testing.T) {
+		s := newSynced(t)
+		empty := t.TempDir()
+		_, err := folder.Sync(t.Context(), s.db, empty)
+		require.NoError(t, err)
+		require.NoError(t, os.Remove(empty))
+		moved := s.root + " 2"
+		require.NoError(t, os.Rename(s.root, moved))
+		s.root = moved
+		c := s.sync()
+		require.Equal(t, []int{0, 3}, []int{c.Added, c.Moved})
+		require.Len(t, s.load().Catalogs, 3)
+	})
+
+	t.Run("moved empty root", func(t *testing.T) {
+		s := newSynced(t)
+		empty, moved := t.TempDir(), t.TempDir()
+		_, err := folder.Sync(t.Context(), s.db, empty)
+		require.NoError(t, err)
+		require.NoError(t, os.Remove(empty))
+		_, err = folder.Sync(t.Context(), s.db, moved)
+		require.NoError(t, err)
+		require.Len(t, s.load().Catalogs, 3)
+	})
+
 	t.Run("unrelated folder", func(t *testing.T) {
 		s := newSynced(t)
 		before := s.load()

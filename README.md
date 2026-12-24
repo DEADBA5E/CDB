@@ -7,7 +7,9 @@ See [doc/spec.md](doc/spec.md) for the format.
 ## Import a folder
 
 ```sh
-go run ./cmd/cdb import ~/Music/Tidal tidal.cdb
+go install github.com/DEADBA5E/CDB/cmd/cdb@latest
+cdb import ~/Music/Tidal                  # into the folder's library, or a new main.cdb in it
+cdb import -o tidal.cdb ~/Music/Tidal     # into a library elsewhere
 ```
 
 It reads the tags and artwork of every audio file, and turns each `.m3u` or `.m3u8` into a playlist. Files tagged with the same source URL share one track. Import the folder again to pick up new, changed and moved files and playlists. Analyses, edited metadata, reordered playlists and other playlists stay, and a track or playlist whose file is gone is kept. A playlist follows its file again once the file is edited. One audio file can be imported the same way, into its sidecar.
@@ -31,5 +33,7 @@ overviews, err := q.ListSelectedWaveforms(ctx, &kind) // one per track
 err = cdb.MovePlaylistTrack(ctx, db, playlist, 12, 3)
 err = folder.WritePlaylist(ctx, db, playlist)        // the library's order, back to the .m3u
 ```
+
+`source.Resolve` finds the library that a folder, audio file or `.cdb` belongs to, and `cli` runs commands with the same flags, help and exit codes as `cdb`, for other tools to share.
 
 The module is pure Go (no cgo).

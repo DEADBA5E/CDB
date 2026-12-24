@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/internal/command"
 	"golang.org/x/tools/txtar"
 )
 
@@ -16,7 +18,10 @@ func main() {
 		fmt.Fprintln(os.Stderr, "contract:", err)
 		os.Exit(1)
 	}
-	os.Stdout.Write(txtar.Format(&txtar.Archive{Files: []txtar.File{{Data: schema, Name: "db.sql"}}}))
+	os.Stdout.Write(txtar.Format(&txtar.Archive{Files: []txtar.File{
+		{Data: []byte(command.New(io.Discard, io.Discard).Help()), Name: "cli.txt"},
+		{Data: schema, Name: "db.sql"},
+	}}))
 }
 
 func dump(ctx context.Context) ([]byte, error) {

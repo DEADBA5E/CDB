@@ -1,0 +1,24 @@
+$ cdb -h
+cdb keeps a library of DJ tracks and playlists in a .cdb file.
+
+Usage: cdb COMMAND [flags] [SRC]
+
+  import  Bring a library up to date with its music folder
+
+SRC is a music folder, an audio file or a .cdb library or sidecar (default: the current
+folder).
+
+Run "cdb COMMAND -h" for a command's flags.
+Exit codes: 0 success, 1 failed, 2 wrong usage.
+
+$ cdb import -h
+Usage: cdb import [flags] [SRC]
+
+Bring a library up to date with its music folder and the .m3u playlists in it.
+
+A .cdb is updated in place. A folder uses the library in it or in a folder above it that
+covers it, or else gets a new main.cdb. An audio file outside a library gets a sidecar
+next to it, such as track.flac.cdb. Tracks whose file is gone are kept, and so are
+playlists made in the library.
+
+  -o LIBRARY.cdb  library to import into, instead of the one SRC belongs to
