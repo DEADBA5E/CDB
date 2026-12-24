@@ -44,11 +44,13 @@ github.com/DEADBA5E/CDB/folder_test
     moved empty root
     moved from an unreadable place
     moved root
+    moved root before a fingerprint
     moved root beside an empty one
     new url
     one entry moved and another replaced
     one file
     one file renamed
+    only the cover changed
     other artwork
     other source
     path taken and back retagged
@@ -86,6 +88,21 @@ github.com/DEADBA5E/CDB/folder_test
     removed then renamed
     reordered in the library
     reordered then a file arrives
+github.com/DEADBA5E/CDB/internal/artwork_test
+  TestFit
+    formats
+      bmp
+      gif
+      webp
+    not a picture
+    size
+      large
+      sliver
+      small png
+      wide
+    small jpeg
+    too many pixels
+    transparent
 github.com/DEADBA5E/CDB/internal/command
   TestImport
     imports
@@ -104,6 +121,12 @@ github.com/DEADBA5E/CDB/onelib_test
     encrypt
       round trip
       tampered
+  TestCovers
+    files
+    sizes
+      b2.jpg
+      b2_m.jpg
+    tracks
   TestNative
     files
       empty data

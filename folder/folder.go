@@ -1,10 +1,13 @@
 package folder
 
 import (
+	"bytes"
 	"context"
+	"crypto/md5"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"net/url"
 	"os"
@@ -18,6 +21,8 @@ import (
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/cockroachdb/errors"
 	"github.com/tommyo123/mtag"
+
+	"github.com/DEADBA5E/CDB/internal/artwork"
 )
 
 const (
@@ -63,7 +68,7 @@ type importer struct {
 	catalog      cdb.Catalog
 	changes      Changes
 	covers       map[string]*cdb.ArtworkFile
-	images       map[string][]byte
+	images       map[string]*cdb.ArtworkFile
 	infos        map[string]fs.FileInfo
 	known        known
 	lib          cdb.Library
@@ -78,7 +83,7 @@ type importer struct {
 
 func newImporter(root string, c cdb.Catalog) *importer {
 	return &importer{
-		added: map[string]bool{}, albums: map[string]string{}, art: map[string]*cdb.ArtworkFile{}, artists: map[string]string{}, catalog: c, covers: map[string]*cdb.ArtworkFile{}, images: map[string][]byte{}, known: newKnown(), present: map[string]string{}, refills: map[string]func([]string) []string{}, relocated: map[string]bool{}, root: root, tracks: map[string]string{},
+		added: map[string]bool{}, albums: map[string]string{}, art: map[string]*cdb.ArtworkFile{}, artists: map[string]string{}, catalog: c, covers: map[string]*cdb.ArtworkFile{}, images: map[string]*cdb.ArtworkFile{}, known: newKnown(), present: map[string]string{}, refills: map[string]func([]string) []string{}, relocated: map[string]bool{}, root: root, tracks: map[string]string{},
 	}
 }
 
@@ -155,6 +160,10 @@ func (im *importer) read(file string) (cdb.CatalogTrack, []mtag.Picture, error) 
 	if err != nil {
 		return cdb.CatalogTrack{}, nil, err
 	}
+	print, err := fingerprint(file)
+	if err != nil {
+		return cdb.CatalogTrack{}, nil, err
+	}
 	source := custom(f, "url", "\xa9url")
 	artist := text(strings.Join(values(f, f.Artist(), "artist"), ", "))
 	albumArtist := text(strings.Join(values(f, f.AlbumArtist(), "albumartist"), ", "))
@@ -163,30 +172,31 @@ func (im *importer) read(file string) (cdb.CatalogTrack, []mtag.Picture, error) 
 		title = new(strings.TrimSuffix(path.Base(rel), path.Ext(rel)))
 	}
 	ct := cdb.CatalogTrack{
-		AddedAt:     new(cdb.NewTime(st.ModTime())),
-		Album:       text(f.Album()),
-		AlbumArtist: albumArtist,
-		Artist:      artist,
-		Bpm100:      tempo(custom(f, "bpm", "tbpm", "tmpo")),
-		CatalogUuid: im.catalog.Uuid,
-		Comment:     text(f.Comment()),
-		Composer:    text(f.Composer()),
-		DiscNumber:  positive(f.Disc()),
-		FileName:    new(path.Base(rel)),
-		FilePath:    &rel,
-		FileSize:    new(st.Size()),
-		FileUri:     new(fileURI(file)),
-		Genre:       text(f.Genre()),
-		Isrc:        text(custom(f, "isrc", "tsrc")),
-		Key:         key(custom(f, "initialkey", "tkey")),
-		ObservedAt:  im.catalog.UpdatedAt,
-		Provider:    Provider,
-		RecordLabel: text(f.Publisher()),
-		ReleasedAt:  day(custom(f, "date", "tdrc", "\xa9day")),
-		Title:       title,
-		TrackNumber: positive(f.Track()),
-		Uuid:        cdb.NewUUID(),
-		Year:        positive(f.Year()),
+		AddedAt:          new(cdb.NewTime(st.ModTime())),
+		Album:            text(f.Album()),
+		AlbumArtist:      albumArtist,
+		Artist:           artist,
+		AudioFingerprint: print,
+		Bpm100:           tempo(custom(f, "bpm", "tbpm", "tmpo")),
+		CatalogUuid:      im.catalog.Uuid,
+		Comment:          text(f.Comment()),
+		Composer:         text(f.Composer()),
+		DiscNumber:       positive(f.Disc()),
+		FileName:         new(path.Base(rel)),
+		FilePath:         &rel,
+		FileSize:         new(st.Size()),
+		FileUri:          new(fileURI(file)),
+		Genre:            text(f.Genre()),
+		Isrc:             text(custom(f, "isrc", "tsrc")),
+		Key:              key(custom(f, "initialkey", "tkey")),
+		ObservedAt:       im.catalog.UpdatedAt,
+		Provider:         Provider,
+		RecordLabel:      text(f.Publisher()),
+		ReleasedAt:       day(custom(f, "date", "tdrc", "\xa9day")),
+		Title:            title,
+		TrackNumber:      positive(f.Track()),
+		Uuid:             cdb.NewUUID(),
+		Year:             positive(f.Year()),
 	}
 	// ! mtag reports a core sample rate but no duration for streams it can't fully parse, such as HE-AAC.
 	if a := f.AudioProperties(); a.Duration > 0 {
@@ -274,12 +284,47 @@ func (im *importer) cover(pictures []mtag.Picture) *cdb.ArtworkFile {
 	if len(p.Data) == 0 {
 		return nil
 	}
-	sum := sha256.Sum256(p.Data)
-	id := hex.EncodeToString(sum[:])
-	if _, ok := im.images[id]; !ok {
-		im.images[id] = slices.Clone(p.Data)
+	id := digest(p.Data)
+	art, ok := im.images[id]
+	if !ok {
+		data, mime := slices.Clone(p.Data), text(p.MIME)
+		if small, err := artwork.Fit(data, artwork.Medium); err == nil {
+			data, mime = small, new(artwork.MIME)
+		}
+		art = &cdb.ArtworkFile{Data: data, Kind: new("artwork"), Mime: mime, Provider: new(Provider), Sha256: new(digest(data))}
+		im.images[id] = art
 	}
-	return &cdb.ArtworkFile{Data: im.images[id], Kind: new("artwork"), Mime: text(p.MIME), Provider: new(Provider), Sha256: &id}
+	return new(*art)
+}
+
+func digest(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// ! fingerprint is the MD5 of the decoded audio that a FLAC file keeps in its header, so it stays the same
+// ! when only the file's tags or cover change. Other files have none.
+func fingerprint(file string) (*string, error) {
+	const infoAt, sumAt = 4, 26
+	if !strings.EqualFold(filepath.Ext(file), ".flac") {
+		return nil, nil
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b := make([]byte, sumAt+md5.Size)
+	if _, err := io.ReadFull(f, b); errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	sum := b[sumAt:]
+	if string(b[:infoAt]) != "fLaC" || b[infoAt]&0x7f != 0 || bytes.Equal(sum, make([]byte, md5.Size)) {
+		return nil, nil
+	}
+	return new("flac-md5:" + hex.EncodeToString(sum)), nil
 }
 
 func (im *importer) rel(file string) (string, error) {
