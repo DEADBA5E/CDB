@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -176,6 +178,53 @@ func TestWired(t *testing.T) {
 		_, err := onelib.Import(t.Context(), again, out)
 		require.NoError(t, err)
 		require.True(t, normalized(t, first) == normalized(t, imported(t, again)), "a second import differs from the first")
+	})
+}
+
+func TestCovers(t *testing.T) {
+	picture := func(side int) []byte {
+		var b bytes.Buffer
+		require.NoError(t, jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, side, side)), nil))
+		return b.Bytes()
+	}
+	lib := cdb.Library{}
+	add := func(data []byte, path *string) {
+		track := cdb.NewUUID()
+		lib.Tracks = append(lib.Tracks, cdb.Track{Title: ptr("T"), Uuid: track})
+		lib.ArtworkFiles = append(lib.ArtworkFiles, cdb.ArtworkFile{Data: data, Path: path, TrackUuid: track})
+	}
+	add(picture(240), nil)
+	add(picture(240), nil)
+	add([]byte("not a picture"), nil)
+	add([]byte("device"), ptr("PIONEER/Artwork/00001/b1.jpg"))
+	src := open(t)
+	require.NoError(t, cdb.Save(t.Context(), src, lib))
+	out, _ := export(t, src, "")
+	t.Run("sizes", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			side int
+		}{{name: "b2.jpg", side: 80}, {name: "b2_m.jpg", side: 240}} {
+			t.Run(tc.name, func(t *testing.T) {
+				f, err := os.Open(filepath.Join(out, "PIONEER/Artwork/00001", tc.name))
+				require.NoError(t, err)
+				defer f.Close()
+				cfg, err := jpeg.DecodeConfig(f)
+				require.NoError(t, err)
+				require.Equal(t, []int{tc.side, tc.side}, []int{cfg.Width, cfg.Height})
+			})
+		}
+	})
+	t.Run("files", func(t *testing.T) {
+		files, err := os.ReadDir(filepath.Join(out, "PIONEER/Artwork/00001"))
+		require.NoError(t, err)
+		require.Len(t, files, 3)
+	})
+	t.Run("tracks", func(t *testing.T) {
+		dst := open(t)
+		_, err := onelib.Import(t.Context(), dst, out)
+		require.NoError(t, err)
+		require.Len(t, imported(t, dst).ArtworkFiles, 5)
 	})
 }
 

@@ -9,7 +9,7 @@ Package `onelib` imports and exports rekordbox's device database, OneLibrary (`P
 | `content` | A `tracks` row and a `catalog_tracks` row. `content_id` and `masterContentId` go in `external_ids`. Key names become Camelot. |
 | `artist`, `album` | `artists`, `albums` |
 | `genre`, `label`, `color`, `key` | Names on the track |
-| `image` and the artwork files | `artwork_files`: the image at index 0 and its `_m` thumbnail at index 1 |
+| `image` and the artwork files | `artwork_files`: the image at index 0 and its `_m` thumbnail at index 1. A cover from an audio file is exported in both sizes, 80 and 240 pixels. |
 | `analysisDataFilePath` and the ANLZ files | A selected `rekordbox` analysis with the track's tempo and key, and its `.DAT`, `.EXT` and `.2EX` files in `analysis_files` |
 | `cue` | `cues` on that analysis: kind 0 is a `memory_cue`, any other kind a `hot_cue` with that kind in `hot_cue`. Times are stored in milliseconds. |
 | `playlist`, `playlist_content` | `catalog_playlists`, `catalog_playlist_tracks` |

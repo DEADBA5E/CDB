@@ -110,7 +110,7 @@ Repeated playlist membership is intentional: position, not track identity, ident
 
 | Field | Description |
 | --- | --- |
-| `data` | Embedded artwork bytes, when copied into the catalog. |
+| `data` | Artwork bytes. A cover embedded in an audio file is saved as a JPEG of at most 240 by 240 pixels, or as it is when it can't be decoded; the full one stays in the file. |
 | `file_index` | Source artwork slot or stable ordering index for the track. |
 | `kind` | Artwork role, such as small, large, or thumbnail. |
 | `mime` | Artwork MIME type. |
@@ -127,7 +127,7 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `album` | Source-observed album name. |
 | `album_artist` | Source-observed album artist name. |
 | `artist` | Source-observed track artist name. |
-| `audio_fingerprint` | Optional decoded-audio fingerprint captured from the source observation. |
+| `audio_fingerprint` | Optional decoded-audio fingerprint captured from the source observation, such as `flac-md5:` and the MD5 in a FLAC file's header. |
 | `audio_sha256` | Optional decoded-audio hash captured from the source observation. |
 | `bitrate` | Source-observed audio bitrate. |
 | `bpm_100` | Source-observed tempo: BPM multiplied by 100. |
@@ -147,7 +147,7 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `isrc` | Source-observed ISRC, when available. |
 | `key` | Source-observed Camelot key. |
 | `mix_name` | Source-observed mix or version name. |
-| `observed_at` | When this catalog observation was captured. An analysis older than its file's observation is out of date. |
+| `observed_at` | When this catalog observation was captured. It stays the same when a file changed but its audio didn't. An analysis older than its file's observation is out of date. |
 | `original_artist` | Source-observed original artist name. |
 | `play_count` | Source-observed play count. |
 | `provider` | Import provider that produced this observation. |

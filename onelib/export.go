@@ -3,6 +3,7 @@ package onelib
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -10,7 +11,11 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/CDB/internal/artwork"
 )
+
+const coversPerFolder = 100
 
 func Export(ctx context.Context, db cdb.DBTX, catalogUUID, root string) error {
 	lib, err := cdb.Load(ctx, db)
@@ -77,16 +82,19 @@ type exporter struct {
 	catalog        *cdb.Catalog
 	color          *interner
 	content        map[string]int64
+	covers         map[string]*string
 	cuesByAnalysis map[string][]cdb.Cue
 	files          map[string][]byte
 	genre          *interner
 	image          *interner
 	key            *interner
 	label          *interner
+	lastCover      int
 	lib            cdb.Library
 	master         map[string]any
 	selected       map[string]string
 	tables         Tables
+	taken          map[string]bool
 	trackIDs       map[string]int64
 	tracks         []cdb.Track
 }
@@ -111,12 +119,14 @@ func FromCDB(lib cdb.Library, catalogUUID string) (Tables, map[string][]byte, er
 		artists:        map[string]int64{},
 		artworkFiles:   map[string][]cdb.ArtworkFile{},
 		content:        map[string]int64{},
+		covers:         map[string]*string{},
 		cuesByAnalysis: map[string][]cdb.Cue{},
 		files:          map[string][]byte{},
 		lib:            lib,
 		master:         map[string]any{},
 		selected:       map[string]string{},
 		tables:         Tables{Schema: d.Schema, Tables: map[string]*Table{}},
+		taken:          map[string]bool{},
 		trackIDs:       map[string]int64{},
 	}
 	for name, s := range d.Tables {
@@ -242,6 +252,9 @@ func (e *exporter) index() {
 	}
 	for _, f := range e.lib.ArtworkFiles {
 		e.artworkFiles[f.TrackUuid] = append(e.artworkFiles[f.TrackUuid], f)
+		if f.Path != nil {
+			e.taken[*f.Path] = true
+		}
 	}
 	for _, c := range e.lib.Cues {
 		e.cuesByAnalysis[c.AnalysisUuid] = append(e.cuesByAnalysis[c.AnalysisUuid], c)
@@ -312,18 +325,59 @@ func (e *exporter) contents() {
 				r["analysisDataFilePath"] = devicePath(*f.Path)
 			}
 		}
-		for _, f := range e.artworkFiles[t.Uuid] {
-			if f.Path == nil {
-				continue
-			}
-			if len(f.Data) > 0 {
-				e.files[*f.Path] = f.Data
-			}
-			if f.FileIndex == 0 {
-				r["image_id"] = e.image.id(ptr(devicePath(*f.Path)))
-			}
-		}
+		r["image_id"] = e.image.id(e.artwork(e.artworkFiles[t.Uuid]))
 		e.table("content").Rows = append(e.table("content").Rows, r)
+	}
+}
+
+func (e *exporter) artwork(files []cdb.ArtworkFile) *string {
+	var main *string
+	for _, f := range files {
+		if f.Path == nil {
+			continue
+		}
+		if len(f.Data) > 0 {
+			e.files[*f.Path] = f.Data
+		}
+		if f.FileIndex == 0 {
+			main = ptr(devicePath(*f.Path))
+		}
+	}
+	for _, f := range files {
+		if main == nil && f.Path == nil && len(f.Data) > 0 {
+			main = e.cover(f.Data)
+		}
+	}
+	return main
+}
+
+// ! cover writes a picture that didn't come from a device in the two sizes players read. One that can't be
+// ! read as a picture is left out.
+func (e *exporter) cover(data []byte) *string {
+	if p, ok := e.covers[string(data)]; ok {
+		return p
+	}
+	var out *string
+	small, err := artwork.Fit(data, artwork.Small)
+	medium, mediumErr := artwork.Fit(data, artwork.Medium)
+	if err == nil && mediumErr == nil {
+		p := e.freeCover()
+		e.files[p], e.files[thumbnailPath(p)] = small, medium
+		out = ptr(devicePath(p))
+	}
+	e.covers[string(data)] = out
+	return out
+}
+
+// ! freeCover uses the names of OneLibrary's covers. Those that start with a belong to export.pdb, which may be on
+// ! the same device.
+func (e *exporter) freeCover() string {
+	for {
+		e.lastCover++
+		p := fmt.Sprintf("PIONEER/Artwork/%05d/b%d.jpg", (e.lastCover-1)/coversPerFolder+1, e.lastCover)
+		if !e.taken[p] && !e.taken[thumbnailPath(p)] {
+			return p
+		}
 	}
 }
 
