@@ -22,221 +22,221 @@ CREATE INDEX tracks_artist_uuid ON tracks(artist_uuid);
 CREATE INDEX tracks_composer_uuid ON tracks(composer_uuid);
 CREATE INDEX tracks_original_artist_uuid ON tracks(original_artist_uuid);
 CREATE INDEX tracks_remixer_uuid ON tracks(remixer_uuid);
-CREATE TABLE albums (
-  artist_uuid TEXT REFERENCES artists(uuid),
-  name TEXT,
-  uuid TEXT NOT NULL PRIMARY KEY
+CREATE TABLE albums ( -- Albums and their artists.
+  artist_uuid TEXT REFERENCES artists(uuid), -- Album artist, when known.
+  name TEXT, -- Album name.
+  uuid TEXT NOT NULL PRIMARY KEY -- Album identifier.
 );
-CREATE TABLE analyses (
-  analyzed_at DATETIME,
-  audio_path TEXT,
-  bpm_100 INTEGER,
-  gain REAL,
+CREATE TABLE analyses ( -- Analysis runs of a track. A track can have several; at most one is selected.
+  analyzed_at DATETIME, -- When the analysis ran.
+  audio_path TEXT, -- The audio file the analysis read.
+  bpm_100 INTEGER, -- The analysis's tempo: BPM multiplied by 100.
+  gain REAL, -- Linear auto gain to reach -10 LUFS, `10^((-10 - lufs) / 20)`, as rekordbox stores it.
   "key" TEXT CHECK ("key" IS NULL OR "key" IN (
     '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
     '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
-  )),
-  lufs REAL,
-  peak REAL,
-  phrase_end_beat INTEGER,
-  provider TEXT,
-  selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
-  track_uuid TEXT NOT NULL REFERENCES tracks(uuid),
-  uuid TEXT NOT NULL PRIMARY KEY,
-  version TEXT
+  )), -- The analysis's Camelot key.
+  lufs REAL, -- Integrated loudness in LUFS (EBU R128).
+  peak REAL, -- Sample peak, where full scale is 1.
+  phrase_end_beat INTEGER, -- The beat that ends the last phrase in `phrases`.
+  provider TEXT, -- What produced the analysis, such as `rekordbox` or `deadbea7`.
+  selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)), -- 1 for the analysis readers should use, else 0.
+  track_uuid TEXT NOT NULL REFERENCES tracks(uuid), -- The analyzed track.
+  uuid TEXT NOT NULL PRIMARY KEY, -- Analysis identifier.
+  version TEXT -- The provider's version.
 );
-CREATE TABLE analysis_files (
-  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
-  data BLOB,
-  kind TEXT NOT NULL,
-  path TEXT,
-  sha256 TEXT,
+CREATE TABLE analysis_files ( -- Original files of an analysis.
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid), -- Analysis the file belongs to.
+  data BLOB, -- File contents.
+  kind TEXT NOT NULL, -- File type, such as DAT, EXT or 2EX for rekordbox ANLZ files.
+  path TEXT, -- Path of the file in the source.
+  sha256 TEXT, -- SHA-256 hash of data.
   PRIMARY KEY (analysis_uuid, kind)
 );
-CREATE TABLE artists (
-  name TEXT,
-  uuid TEXT NOT NULL PRIMARY KEY
+CREATE TABLE artists ( -- Artist names used by tracks and albums.
+  name TEXT, -- Artist name.
+  uuid TEXT NOT NULL PRIMARY KEY -- Artist identifier.
 );
-CREATE TABLE artwork_files (
-  data BLOB,
-  file_index INTEGER NOT NULL,
-  kind TEXT,
-  mime TEXT,
-  path TEXT,
-  provider TEXT,
-  sha256 TEXT,
-  track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE,
+CREATE TABLE artwork_files ( -- Artwork for a track, embedded or as a path.
+  data BLOB, -- Embedded artwork bytes, when copied into the catalog.
+  file_index INTEGER NOT NULL, -- Source artwork slot or stable ordering index for the track.
+  kind TEXT, -- Artwork role, such as artwork or thumbnail.
+  mime TEXT, -- Artwork MIME type.
+  path TEXT, -- Source artwork file path.
+  provider TEXT, -- Import provider that produced this artwork row.
+  sha256 TEXT, -- SHA-256 hash of the artwork bytes, when available.
+  track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE, -- Canonical track that owns this artwork file.
   PRIMARY KEY (track_uuid, file_index)
 );
-CREATE TABLE beats (
-  analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid),
-  beats_json TEXT NOT NULL CHECK (json_valid(beats_json) AND json_type(beats_json) = 'array')
+CREATE TABLE beats ( -- The beat grid of an analysis.
+  analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid), -- Analysis the beat grid belongs to.
+  beats_json TEXT NOT NULL CHECK (json_valid(beats_json) AND json_type(beats_json) = 'array') -- JSON array of [beat_number, bpm_100, time_ms, time_us] beats; see Beat grids.
 );
-CREATE TABLE catalog_files (
-  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
-  data BLOB NOT NULL,
-  imported_at DATETIME,
-  kind TEXT NOT NULL,
-  path TEXT NOT NULL,
-  sha256 TEXT NOT NULL,
-  size_bytes INTEGER NOT NULL,
-  uuid TEXT NOT NULL PRIMARY KEY
+CREATE TABLE catalog_files ( -- Snapshots of the original database files of a source.
+  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE, -- Catalog the file came from.
+  data BLOB NOT NULL, -- File contents.
+  imported_at DATETIME, -- When the file was captured.
+  kind TEXT NOT NULL, -- Source file type, such as pdb.
+  path TEXT NOT NULL, -- Path of the file in the source.
+  sha256 TEXT NOT NULL, -- SHA-256 hash of data.
+  size_bytes INTEGER NOT NULL, -- Size of data in bytes.
+  uuid TEXT NOT NULL PRIMARY KEY -- File snapshot identifier.
 );
-CREATE TABLE catalog_playlist_tracks (
-  catalog_track_uuid TEXT NOT NULL,
-  catalog_uuid TEXT NOT NULL,
-  playlist_uuid TEXT NOT NULL,
-  position INTEGER NOT NULL,
+CREATE TABLE catalog_playlist_tracks ( -- Ordered entries of a playlist. A track can appear more than once.
+  catalog_track_uuid TEXT NOT NULL, -- Observed catalog track included in the playlist.
+  catalog_uuid TEXT NOT NULL, -- Catalog that owns both the playlist and observed track.
+  playlist_uuid TEXT NOT NULL, -- Playlist that contains this entry.
+  position INTEGER NOT NULL, -- Sort position inside the playlist.
   PRIMARY KEY (playlist_uuid, position),
   FOREIGN KEY (catalog_uuid, playlist_uuid) REFERENCES catalog_playlists(catalog_uuid, uuid) ON DELETE CASCADE,
   FOREIGN KEY (catalog_uuid, catalog_track_uuid) REFERENCES catalog_tracks(catalog_uuid, uuid) ON DELETE RESTRICT
 );
-CREATE TABLE catalog_playlists (
-  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
-  file_modified_at DATETIME,
-  file_path TEXT,
-  kind TEXT NOT NULL CHECK (kind IN ('folder', 'playlist')),
-  name TEXT NOT NULL,
-  parent_uuid TEXT,
-  position INTEGER NOT NULL DEFAULT 0,
-  uuid TEXT NOT NULL PRIMARY KEY,
+CREATE TABLE catalog_playlists ( -- Playlists and folders of a source.
+  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE, -- Catalog that owns this playlist node.
+  file_modified_at DATETIME, -- Modification time of the playlist's file when its entries were last read or written.
+  file_path TEXT, -- The .m3u or .m3u8 file the playlist came from, relative to the catalog's source; NULL when it didn't come from a file.
+  kind TEXT NOT NULL CHECK (kind IN ('folder', 'playlist')), -- Node type, either folder or playlist.
+  name TEXT NOT NULL, -- Playlist or folder name.
+  parent_uuid TEXT, -- Parent folder in the same catalog, when nested.
+  position INTEGER NOT NULL DEFAULT 0, -- Sort position within the parent folder.
+  uuid TEXT NOT NULL PRIMARY KEY, -- Stable playlist or folder identifier.
   FOREIGN KEY (catalog_uuid, parent_uuid) REFERENCES catalog_playlists(catalog_uuid, uuid) ON DELETE CASCADE
 );
-CREATE TABLE catalog_tracks (
-  added_at DATETIME,
-  album TEXT,
-  album_artist TEXT,
-  artist TEXT,
-  audio_fingerprint TEXT,
-  audio_sha256 TEXT,
-  bitrate INTEGER,
-  bpm_100 INTEGER,
-  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
-  color TEXT,
-  comment TEXT,
-  composer TEXT,
-  disc_number INTEGER,
-  duration INTEGER,
-  external_ids TEXT CHECK (external_ids IS NULL OR (json_valid(external_ids) AND json_type(external_ids) = 'object')),
-  file_name TEXT,
-  file_path TEXT,
-  file_sha256 TEXT,
-  file_size INTEGER,
-  file_uri TEXT,
-  genre TEXT,
-  isrc TEXT,
+CREATE TABLE catalog_tracks ( -- A source's own view of a track. Several can resolve to one canonical track.
+  added_at DATETIME, -- Source catalog timestamp for when the track was added.
+  album TEXT, -- Source-observed album name.
+  album_artist TEXT, -- Source-observed album artist name.
+  artist TEXT, -- Source-observed track artist name.
+  audio_fingerprint TEXT, -- Optional decoded-audio fingerprint captured from the source observation.
+  audio_sha256 TEXT, -- Optional decoded-audio hash captured from the source observation.
+  bitrate INTEGER, -- Source-observed audio bitrate in kbps.
+  bpm_100 INTEGER, -- Source-observed tempo: BPM multiplied by 100.
+  catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE, -- Catalog that observed this track.
+  color TEXT, -- Source-observed color label.
+  comment TEXT, -- Source-observed track comment.
+  composer TEXT, -- Source-observed composer name.
+  disc_number INTEGER, -- Source-observed disc number.
+  duration INTEGER, -- Source-observed duration in seconds.
+  external_ids TEXT CHECK (external_ids IS NULL OR (json_valid(external_ids) AND json_type(external_ids) = 'object')), -- Provider-specific source identifiers as a JSON object.
+  file_name TEXT, -- Source-observed audio file name.
+  file_path TEXT, -- Source-observed audio file path.
+  file_sha256 TEXT, -- Optional container file hash captured from the source observation.
+  file_size INTEGER, -- Source-observed audio file size in bytes.
+  file_uri TEXT, -- Source file URI as observed in the catalog; NULL when none was observed or, in a folder or file catalog, when the file was gone at the last import.
+  genre TEXT, -- Source-observed genre.
+  isrc TEXT, -- Source-observed ISRC, when available.
   "key" TEXT CHECK ("key" IS NULL OR "key" IN (
     '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
     '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
-  )),
-  mix_name TEXT,
-  observed_at DATETIME,
-  original_artist TEXT,
-  play_count INTEGER,
-  provider TEXT NOT NULL,
-  rating INTEGER,
-  record_label TEXT,
-  released_at DATETIME,
-  remixer TEXT,
-  sample_depth INTEGER,
-  sample_rate INTEGER,
-  title TEXT,
-  track_number INTEGER,
-  track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE,
-  uuid TEXT NOT NULL PRIMARY KEY,
-  year INTEGER
+  )), -- Source-observed Camelot key.
+  mix_name TEXT, -- Source-observed mix or version name.
+  observed_at DATETIME, -- When this catalog observation was captured. An analysis older than its file's observation is out of date.
+  original_artist TEXT, -- Source-observed original artist name.
+  play_count INTEGER, -- Source-observed play count.
+  provider TEXT NOT NULL, -- Import provider that produced this observation.
+  rating INTEGER, -- Source-observed rating.
+  record_label TEXT, -- Source-observed record label.
+  released_at DATETIME, -- Source-observed release date.
+  remixer TEXT, -- Source-observed remixer name.
+  sample_depth INTEGER, -- Source-observed audio sample depth.
+  sample_rate INTEGER, -- Source-observed audio sample rate.
+  title TEXT, -- Source-observed track title.
+  track_number INTEGER, -- Source-observed track number.
+  track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE, -- Canonical track this source observation resolves to.
+  uuid TEXT NOT NULL PRIMARY KEY, -- Stable catalog-track observation identifier.
+  year INTEGER -- Source-observed release year.
 );
-CREATE TABLE catalogs (
-  created_at DATETIME,
-  kind TEXT NOT NULL,
-  name TEXT,
-  source_audio_path TEXT,
-  source_audio_sha256 TEXT,
-  source_uri TEXT,
-  updated_at DATETIME,
-  uuid TEXT NOT NULL PRIMARY KEY,
+CREATE TABLE catalogs ( -- The file itself, as the main catalog, and each source it was built from.
+  created_at DATETIME, -- When the catalog was created.
+  kind TEXT NOT NULL, -- main for the file itself, else the source type, such as folder, file or onelibrary.
+  name TEXT, -- Catalog name.
+  source_audio_path TEXT, -- Audio file a track-local source describes.
+  source_audio_sha256 TEXT, -- SHA-256 hash of that audio file.
+  source_uri TEXT, -- Where the source came from; unique within the file.
+  updated_at DATETIME, -- When the catalog was last updated.
+  uuid TEXT NOT NULL PRIMARY KEY, -- Catalog identifier.
   CHECK (kind IS NOT 'main' OR (source_uri IS NULL AND source_audio_path IS NULL AND source_audio_sha256 IS NULL))
 );
-CREATE TABLE cues (
-  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
-  color_blue INTEGER,
-  color_code INTEGER,
-  color_green INTEGER,
-  color_id INTEGER,
-  color_red INTEGER,
-  comment TEXT,
-  cue_index INTEGER NOT NULL,
-  hot_cue INTEGER,
-  kind TEXT,
-  list_type INTEGER,
-  loop_denominator INTEGER,
-  loop_numerator INTEGER,
-  loop_time_ms INTEGER,
-  source TEXT,
-  time_ms INTEGER,
+CREATE TABLE cues ( -- Cues and loops of an analysis.
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid), -- Analysis the cue belongs to.
+  color_blue INTEGER, -- Blue component of the cue color, 0 to 255.
+  color_code INTEGER, -- Provider color code for a hot cue, as in ANLZ PCO2.
+  color_green INTEGER, -- Green component of the cue color, 0 to 255.
+  color_id INTEGER, -- Provider color table index.
+  color_red INTEGER, -- Red component of the cue color, 0 to 255.
+  comment TEXT, -- Cue name or comment.
+  cue_index INTEGER NOT NULL, -- Order of the cue within the analysis, from 0.
+  hot_cue INTEGER, -- Hot cue slot, where 1 is A; null or 0 for a memory cue.
+  kind TEXT, -- Cue type, such as hot_cue or memory_cue.
+  list_type INTEGER, -- ANLZ cue list: 0 for memory cues, 1 for hot cues.
+  loop_denominator INTEGER, -- Denominator of the loop length in beats.
+  loop_numerator INTEGER, -- Numerator of the loop length in beats.
+  loop_time_ms INTEGER, -- Loop end in milliseconds from the start of the audio; null when not a loop.
+  source TEXT, -- Where the cue was read from, such as rekordbox.
+  time_ms INTEGER, -- Cue position in milliseconds from the start of the audio.
   PRIMARY KEY (analysis_uuid, cue_index)
 );
-CREATE TABLE phrases (
-  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
-  beat INTEGER,
-  "index" INTEGER,
-  kind TEXT,
-  kind_code INTEGER,
-  mood TEXT,
-  mood_code INTEGER,
-  phrase_index INTEGER NOT NULL,
-  variant_1 INTEGER,
-  variant_2 INTEGER,
-  variant_3 INTEGER,
+CREATE TABLE phrases ( -- Song structure of an analysis.
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid), -- Analysis the phrase belongs to.
+  beat INTEGER, -- Beat the phrase starts on, counted from 1.
+  "index" INTEGER, -- Phrase number from the source, as in ANLZ PSSI.
+  kind TEXT, -- Phrase label, such as intro, up or chorus.
+  kind_code INTEGER, -- ANLZ phrase kind; its meaning depends on mood_code.
+  mood TEXT, -- Label for mood_code.
+  mood_code INTEGER, -- ANLZ track mood: 1 high, 2 mid, 3 low.
+  phrase_index INTEGER NOT NULL, -- Order of the phrase within the analysis, from 0.
+  variant_1 INTEGER, -- ANLZ k1 flag, which picks a variant such as Intro 1 or Intro 2.
+  variant_2 INTEGER, -- ANLZ k2 flag.
+  variant_3 INTEGER, -- ANLZ k3 flag.
   PRIMARY KEY (analysis_uuid, phrase_index)
 );
-CREATE TABLE tracks (
-  added_at DATETIME,
-  album_uuid TEXT REFERENCES albums(uuid),
-  artist_uuid TEXT REFERENCES artists(uuid),
-  bitrate INTEGER,
-  bpm_100 INTEGER,
-  color TEXT,
-  comment TEXT,
-  composer_uuid TEXT REFERENCES artists(uuid),
-  disc_number INTEGER,
-  duration INTEGER,
-  file_name TEXT,
-  file_path TEXT,
-  file_size INTEGER,
-  genre TEXT,
-  isrc TEXT,
+CREATE TABLE tracks ( -- Canonical tracks, shared by every source that has them.
+  added_at DATETIME, -- When the source added the track.
+  album_uuid TEXT REFERENCES albums(uuid), -- Album for the track, when known.
+  artist_uuid TEXT REFERENCES artists(uuid), -- Primary artist for the track, when known.
+  bitrate INTEGER, -- Audio bitrate in kbps.
+  bpm_100 INTEGER, -- Tempo: BPM multiplied by 100.
+  color TEXT, -- Track color tag.
+  comment TEXT, -- Freeform track comment tag.
+  composer_uuid TEXT REFERENCES artists(uuid), -- Composer artist, when known.
+  disc_number INTEGER, -- Disc number within a multi-disc release.
+  duration INTEGER, -- Track duration in seconds.
+  file_name TEXT, -- Basename of file_path.
+  file_path TEXT, -- Path relative to the content root; does not imply the file exists.
+  file_size INTEGER, -- Source file size in bytes.
+  genre TEXT, -- Track genre tag.
+  isrc TEXT, -- Canonical ISRC, when promoted from source metadata.
   "key" TEXT CHECK ("key" IS NULL OR "key" IN (
     '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
     '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
-  )),
-  mix_name TEXT,
-  original_artist_uuid TEXT REFERENCES artists(uuid),
-  play_count INTEGER,
-  rating INTEGER,
-  record_label TEXT,
-  released_at DATETIME,
-  remixer_uuid TEXT REFERENCES artists(uuid),
-  sample_depth INTEGER,
-  sample_rate INTEGER,
-  title TEXT,
-  track_number INTEGER,
-  uuid TEXT NOT NULL PRIMARY KEY,
-  year INTEGER
+  )), -- Musical key stored as a Camelot value.
+  mix_name TEXT, -- Mix, subtitle, or version tag.
+  original_artist_uuid TEXT REFERENCES artists(uuid), -- Original artist, when known.
+  play_count INTEGER, -- Source play count.
+  rating INTEGER, -- Source rating value.
+  record_label TEXT, -- Track record label tag.
+  released_at DATETIME, -- Release date tag.
+  remixer_uuid TEXT REFERENCES artists(uuid), -- Remixer artist, when known.
+  sample_depth INTEGER, -- Audio sample depth in bits.
+  sample_rate INTEGER, -- Audio sample rate in hertz.
+  title TEXT, -- Track title.
+  track_number INTEGER, -- Track number within the release.
+  uuid TEXT NOT NULL PRIMARY KEY, -- Stable canonical track identifier.
+  year INTEGER -- Release year.
 );
-CREATE TABLE vbr_info (
-  analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid),
-  entries BLOB,
-  entry_count INTEGER
+CREATE TABLE vbr_info ( -- Seek table for variable bitrate audio.
+  analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid), -- Analysis the seek table belongs to.
+  entries BLOB, -- Seek table as big-endian 32-bit integers, as in ANLZ PVBR.
+  entry_count INTEGER -- Number of integers in entries.
 );
-CREATE TABLE waveforms (
-  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid),
-  data BLOB,
-  entry_bytes INTEGER,
-  entry_count INTEGER,
-  kind TEXT,
-  rate INTEGER,
-  source TEXT,
-  waveform_id INTEGER NOT NULL,
+CREATE TABLE waveforms ( -- Waveforms of an analysis.
+  analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid), -- Analysis the waveform belongs to.
+  data BLOB, -- Entries of the ANLZ tag, without its header; see Waveforms.
+  entry_bytes INTEGER, -- Bytes per entry.
+  entry_count INTEGER, -- Number of entries.
+  kind TEXT, -- ANLZ tag name, such as PWAV or PWV5; see Waveforms.
+  rate INTEGER, -- Entries per second for a detail waveform; null or 0 for an overview.
+  source TEXT, -- File the waveform was read from, such as dat, ext or twoex.
+  waveform_id INTEGER NOT NULL, -- Identifies the waveform within the analysis.
   PRIMARY KEY (analysis_uuid, waveform_id)
 );

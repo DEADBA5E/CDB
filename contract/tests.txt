@@ -205,6 +205,8 @@ github.com/DEADBA5E/CDB_test
     one analysis
     quick open
     summaries
+  TestSpec
+    schema
   TestTime
     json
       date

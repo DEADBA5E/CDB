@@ -55,161 +55,316 @@ Repeated playlist membership is intentional: position, not track identity, ident
 
 ## Schema
 
-### Tracks and Playlists
+<!-- schema: generated from migrations by `go test . -run TestSpec -update` -->
 
-#### `tracks`
+```mermaid
+flowchart TB
+  catalog_files -->|"catalog_uuid"| catalogs
+  albums -->|"artist_uuid"| artists
+  tracks -->|"album_uuid"| albums
+  tracks -->|"artist_uuid, composer_uuid, original_artist_uuid, remixer_uuid"| artists
+  artwork_files -->|"track_uuid"| tracks
+  analyses -->|"track_uuid"| tracks
+  analysis_files -->|"analysis_uuid"| analyses
+  beats -->|"analysis_uuid"| analyses
+  cues -->|"analysis_uuid"| analyses
+  phrases -->|"analysis_uuid"| analyses
+  vbr_info -->|"analysis_uuid"| analyses
+  waveforms -->|"analysis_uuid"| analyses
+  catalog_tracks -->|"catalog_uuid"| catalogs
+  catalog_tracks -->|"track_uuid"| tracks
+  catalog_playlists -->|"catalog_uuid, parent_uuid"| catalog_playlists
+  catalog_playlists -->|"catalog_uuid"| catalogs
+  catalog_playlist_tracks -->|"catalog_uuid, playlist_uuid"| catalog_playlists
+  catalog_playlist_tracks -->|"catalog_track_uuid, catalog_uuid"| catalog_tracks
+```
 
-| Field | Description |
-| --- | --- |
-| `added_at` | When the source added the track. |
-| `album_uuid` | Album for the track, when known. |
-| `artist_uuid` | Primary artist for the track, when known. |
-| `bitrate` | Encoded audio bitrate reported by the source. |
-| `bpm_100` | Tempo: BPM multiplied by 100. |
-| `color` | Track color tag. |
-| `comment` | Freeform track comment tag. |
-| `composer_uuid` | Composer artist, when known. |
-| `disc_number` | Disc number within a multi-disc release. |
-| `duration` | Track duration in seconds. |
-| `file_name` | Canonical content basename. |
-| `file_path` | Canonical Artist/Album/filename path relative to the content root; does not imply the file exists. |
-| `file_size` | Source file size in bytes. |
-| `genre` | Track genre tag. |
-| `isrc` | Canonical ISRC, when promoted from source metadata. |
-| `key` | Musical key stored as a Camelot value. |
-| `mix_name` | Mix, subtitle, or version tag. |
-| `original_artist_uuid` | Original artist, when known. |
-| `play_count` | Source play count. |
-| `rating` | Source rating value. |
-| `record_label` | Track record label tag. |
-| `released_at` | Release date tag. |
-| `remixer_uuid` | Remixer artist, when known. |
-| `sample_depth` | Audio sample depth in bits. |
-| `sample_rate` | Audio sample rate in hertz. |
-| `title` | Track title. |
-| `track_number` | Track number within the release. |
-| `uuid` | Stable canonical track identifier. |
-| `year` | Release year. |
+### `catalogs`
 
-#### `artists`
+The file itself, as the main catalog, and each source it was built from.
 
-| Field | Description |
-| --- | --- |
-| `name` | Artist name. |
-| `uuid` | Artist identifier. |
+| Field | Type | Description |
+| --- | --- | --- |
+| `created_at` | DATETIME | When the catalog was created. |
+| `kind` | TEXT, required | main for the file itself, else the source type, such as folder, file or onelibrary. |
+| `name` | TEXT | Catalog name. |
+| `source_audio_path` | TEXT | Audio file a track-local source describes. |
+| `source_audio_sha256` | TEXT | SHA-256 hash of that audio file. |
+| `source_uri` | TEXT | Where the source came from; unique within the file. |
+| `updated_at` | DATETIME | When the catalog was last updated. |
+| `uuid` | TEXT, primary key | Catalog identifier. |
 
-#### `albums`
+### `catalog_files`
 
-| Field | Description |
-| --- | --- |
-| `artist_uuid` | Album artist, when known. |
-| `name` | Album name. |
-| `uuid` | Album identifier. |
+Snapshots of the original database files of a source.
 
-#### `artwork_files`
+| Field | Type | Description |
+| --- | --- | --- |
+| `catalog_uuid` | TEXT, required | Catalog the file came from. |
+| `data` | BLOB, required | File contents. |
+| `imported_at` | DATETIME | When the file was captured. |
+| `kind` | TEXT, required | Source file type, such as pdb. |
+| `path` | TEXT, required | Path of the file in the source. |
+| `sha256` | TEXT, required | SHA-256 hash of data. |
+| `size_bytes` | INTEGER, required | Size of data in bytes. |
+| `uuid` | TEXT, primary key | File snapshot identifier. |
 
-| Field | Description |
-| --- | --- |
-| `data` | Embedded artwork bytes, when copied into the catalog. |
-| `file_index` | Source artwork slot or stable ordering index for the track. |
-| `kind` | Artwork role, such as small, large, or thumbnail. |
-| `mime` | Artwork MIME type. |
-| `path` | Source artwork file path. |
-| `provider` | Import provider that produced this artwork row. |
-| `sha256` | SHA-256 hash of the artwork bytes, when available. |
-| `track_uuid` | Canonical track that owns this artwork file. |
+### `artists`
 
-#### `catalog_tracks`
+Artist names used by tracks and albums.
 
-| Field | Description |
-| --- | --- |
-| `added_at` | Source catalog timestamp for when the track was added. |
-| `album` | Source-observed album name. |
-| `album_artist` | Source-observed album artist name. |
-| `artist` | Source-observed track artist name. |
-| `audio_fingerprint` | Optional decoded-audio fingerprint captured from the source observation. |
-| `audio_sha256` | Optional decoded-audio hash captured from the source observation. |
-| `bitrate` | Source-observed audio bitrate. |
-| `bpm_100` | Source-observed tempo: BPM multiplied by 100. |
-| `catalog_uuid` | Catalog that observed this track. |
-| `color` | Source-observed color label. |
-| `comment` | Source-observed track comment. |
-| `composer` | Source-observed composer name. |
-| `disc_number` | Source-observed disc number. |
-| `duration` | Source-observed duration in seconds. |
-| `external_ids` | Provider-specific source identifiers as a JSON object. |
-| `file_name` | Source-observed audio file name. |
-| `file_path` | Source-observed audio file path. |
-| `file_sha256` | Optional container file hash captured from the source observation. |
-| `file_size` | Source-observed audio file size in bytes. |
-| `file_uri` | Source file URI as observed in the catalog; NULL when none was observed or, in a `folder` or `file` catalog, when the file was gone at the last import. |
-| `genre` | Source-observed genre. |
-| `isrc` | Source-observed ISRC, when available. |
-| `key` | Source-observed Camelot key. |
-| `mix_name` | Source-observed mix or version name. |
-| `observed_at` | When this catalog observation was captured. An analysis older than its file's observation is out of date. |
-| `original_artist` | Source-observed original artist name. |
-| `play_count` | Source-observed play count. |
-| `provider` | Import provider that produced this observation. |
-| `rating` | Source-observed rating. |
-| `record_label` | Source-observed record label. |
-| `released_at` | Source-observed release date. |
-| `remixer` | Source-observed remixer name. |
-| `sample_depth` | Source-observed audio sample depth. |
-| `sample_rate` | Source-observed audio sample rate. |
-| `title` | Source-observed track title. |
-| `track_number` | Source-observed track number. |
-| `track_uuid` | Canonical track this source observation resolves to. |
-| `uuid` | Stable catalog-track observation identifier. |
-| `year` | Source-observed release year. |
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | TEXT | Artist name. |
+| `uuid` | TEXT, primary key | Artist identifier. |
 
-#### `catalog_playlists`
+### `albums`
 
-| Field | Description |
-| --- | --- |
-| `catalog_uuid` | Catalog that owns this playlist node. |
-| `file_modified_at` | Modification time of the playlist's file when its entries were last read or written. |
-| `file_path` | The `.m3u` or `.m3u8` file the playlist came from, relative to the catalog's source; NULL when it didn't come from a file. |
-| `kind` | Node type, either folder or playlist. |
-| `name` | Playlist or folder name. |
-| `parent_uuid` | Parent folder in the same catalog, when nested. |
-| `position` | Sort position within the parent folder. |
-| `uuid` | Stable playlist or folder identifier. |
+Albums and their artists.
 
-#### `catalog_playlist_tracks`
+| Field | Type | Description |
+| --- | --- | --- |
+| `artist_uuid` | TEXT | Album artist, when known. |
+| `name` | TEXT | Album name. |
+| `uuid` | TEXT, primary key | Album identifier. |
 
-| Field | Description |
-| --- | --- |
-| `catalog_track_uuid` | Observed catalog track included in the playlist. |
-| `catalog_uuid` | Catalog that owns both the playlist and observed track. |
-| `playlist_uuid` | Playlist that contains this entry. |
-| `position` | Sort position inside the playlist. |
+### `tracks`
+
+Canonical tracks, shared by every source that has them.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `added_at` | DATETIME | When the source added the track. |
+| `album_uuid` | TEXT | Album for the track, when known. |
+| `artist_uuid` | TEXT | Primary artist for the track, when known. |
+| `bitrate` | INTEGER | Audio bitrate in kbps. |
+| `bpm_100` | INTEGER | Tempo: BPM multiplied by 100. |
+| `color` | TEXT | Track color tag. |
+| `comment` | TEXT | Freeform track comment tag. |
+| `composer_uuid` | TEXT | Composer artist, when known. |
+| `disc_number` | INTEGER | Disc number within a multi-disc release. |
+| `duration` | INTEGER | Track duration in seconds. |
+| `file_name` | TEXT | Basename of file_path. |
+| `file_path` | TEXT | Path relative to the content root; does not imply the file exists. |
+| `file_size` | INTEGER | Source file size in bytes. |
+| `genre` | TEXT | Track genre tag. |
+| `isrc` | TEXT | Canonical ISRC, when promoted from source metadata. |
+| `key` | TEXT | Musical key stored as a Camelot value. |
+| `mix_name` | TEXT | Mix, subtitle, or version tag. |
+| `original_artist_uuid` | TEXT | Original artist, when known. |
+| `play_count` | INTEGER | Source play count. |
+| `rating` | INTEGER | Source rating value. |
+| `record_label` | TEXT | Track record label tag. |
+| `released_at` | DATETIME | Release date tag. |
+| `remixer_uuid` | TEXT | Remixer artist, when known. |
+| `sample_depth` | INTEGER | Audio sample depth in bits. |
+| `sample_rate` | INTEGER | Audio sample rate in hertz. |
+| `title` | TEXT | Track title. |
+| `track_number` | INTEGER | Track number within the release. |
+| `uuid` | TEXT, primary key | Stable canonical track identifier. |
+| `year` | INTEGER | Release year. |
+
+### `artwork_files`
+
+Artwork for a track, embedded or as a path.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `data` | BLOB | Embedded artwork bytes, when copied into the catalog. |
+| `file_index` | INTEGER, primary key | Source artwork slot or stable ordering index for the track. |
+| `kind` | TEXT | Artwork role, such as artwork or thumbnail. |
+| `mime` | TEXT | Artwork MIME type. |
+| `path` | TEXT | Source artwork file path. |
+| `provider` | TEXT | Import provider that produced this artwork row. |
+| `sha256` | TEXT | SHA-256 hash of the artwork bytes, when available. |
+| `track_uuid` | TEXT, primary key | Canonical track that owns this artwork file. |
+
+### `analyses`
+
+Analysis runs of a track. A track can have several; at most one is selected.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analyzed_at` | DATETIME | When the analysis ran. |
+| `audio_path` | TEXT | The audio file the analysis read. |
+| `bpm_100` | INTEGER | The analysis's tempo: BPM multiplied by 100. |
+| `gain` | REAL | Linear auto gain to reach -10 LUFS, `10^((-10 - lufs) / 20)`, as rekordbox stores it. |
+| `key` | TEXT | The analysis's Camelot key. |
+| `lufs` | REAL | Integrated loudness in LUFS (EBU R128). |
+| `peak` | REAL | Sample peak, where full scale is 1. |
+| `phrase_end_beat` | INTEGER | The beat that ends the last phrase in `phrases`. |
+| `provider` | TEXT | What produced the analysis, such as `rekordbox` or `deadbea7`. |
+| `selected` | INTEGER, required | 1 for the analysis readers should use, else 0. |
+| `track_uuid` | TEXT, required | The analyzed track. |
+| `uuid` | TEXT, primary key | Analysis identifier. |
+| `version` | TEXT | The provider's version. |
+
+### `analysis_files`
+
+Original files of an analysis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analysis_uuid` | TEXT, primary key | Analysis the file belongs to. |
+| `data` | BLOB | File contents. |
+| `kind` | TEXT, primary key | File type, such as DAT, EXT or 2EX for rekordbox ANLZ files. |
+| `path` | TEXT | Path of the file in the source. |
+| `sha256` | TEXT | SHA-256 hash of data. |
+
+### `beats`
+
+The beat grid of an analysis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analysis_uuid` | TEXT, primary key | Analysis the beat grid belongs to. |
+| `beats_json` | TEXT, required | JSON array of [beat_number, bpm_100, time_ms, time_us] beats; see Beat grids. |
+
+### `cues`
+
+Cues and loops of an analysis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analysis_uuid` | TEXT, primary key | Analysis the cue belongs to. |
+| `color_blue` | INTEGER | Blue component of the cue color, 0 to 255. |
+| `color_code` | INTEGER | Provider color code for a hot cue, as in ANLZ PCO2. |
+| `color_green` | INTEGER | Green component of the cue color, 0 to 255. |
+| `color_id` | INTEGER | Provider color table index. |
+| `color_red` | INTEGER | Red component of the cue color, 0 to 255. |
+| `comment` | TEXT | Cue name or comment. |
+| `cue_index` | INTEGER, primary key | Order of the cue within the analysis, from 0. |
+| `hot_cue` | INTEGER | Hot cue slot, where 1 is A; null or 0 for a memory cue. |
+| `kind` | TEXT | Cue type, such as hot_cue or memory_cue. |
+| `list_type` | INTEGER | ANLZ cue list: 0 for memory cues, 1 for hot cues. |
+| `loop_denominator` | INTEGER | Denominator of the loop length in beats. |
+| `loop_numerator` | INTEGER | Numerator of the loop length in beats. |
+| `loop_time_ms` | INTEGER | Loop end in milliseconds from the start of the audio; null when not a loop. |
+| `source` | TEXT | Where the cue was read from, such as rekordbox. |
+| `time_ms` | INTEGER | Cue position in milliseconds from the start of the audio. |
+
+### `phrases`
+
+Song structure of an analysis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analysis_uuid` | TEXT, primary key | Analysis the phrase belongs to. |
+| `beat` | INTEGER | Beat the phrase starts on, counted from 1. |
+| `index` | INTEGER | Phrase number from the source, as in ANLZ PSSI. |
+| `kind` | TEXT | Phrase label, such as intro, up or chorus. |
+| `kind_code` | INTEGER | ANLZ phrase kind; its meaning depends on mood_code. |
+| `mood` | TEXT | Label for mood_code. |
+| `mood_code` | INTEGER | ANLZ track mood: 1 high, 2 mid, 3 low. |
+| `phrase_index` | INTEGER, primary key | Order of the phrase within the analysis, from 0. |
+| `variant_1` | INTEGER | ANLZ k1 flag, which picks a variant such as Intro 1 or Intro 2. |
+| `variant_2` | INTEGER | ANLZ k2 flag. |
+| `variant_3` | INTEGER | ANLZ k3 flag. |
+
+### `vbr_info`
+
+Seek table for variable bitrate audio.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analysis_uuid` | TEXT, primary key | Analysis the seek table belongs to. |
+| `entries` | BLOB | Seek table as big-endian 32-bit integers, as in ANLZ PVBR. |
+| `entry_count` | INTEGER | Number of integers in entries. |
+
+### `waveforms`
+
+Waveforms of an analysis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `analysis_uuid` | TEXT, primary key | Analysis the waveform belongs to. |
+| `data` | BLOB | Entries of the ANLZ tag, without its header; see Waveforms. |
+| `entry_bytes` | INTEGER | Bytes per entry. |
+| `entry_count` | INTEGER | Number of entries. |
+| `kind` | TEXT | ANLZ tag name, such as PWAV or PWV5; see Waveforms. |
+| `rate` | INTEGER | Entries per second for a detail waveform; null or 0 for an overview. |
+| `source` | TEXT | File the waveform was read from, such as dat, ext or twoex. |
+| `waveform_id` | INTEGER, primary key | Identifies the waveform within the analysis. |
+
+### `catalog_tracks`
+
+A source's own view of a track. Several can resolve to one canonical track.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `added_at` | DATETIME | Source catalog timestamp for when the track was added. |
+| `album` | TEXT | Source-observed album name. |
+| `album_artist` | TEXT | Source-observed album artist name. |
+| `artist` | TEXT | Source-observed track artist name. |
+| `audio_fingerprint` | TEXT | Optional decoded-audio fingerprint captured from the source observation. |
+| `audio_sha256` | TEXT | Optional decoded-audio hash captured from the source observation. |
+| `bitrate` | INTEGER | Source-observed audio bitrate in kbps. |
+| `bpm_100` | INTEGER | Source-observed tempo: BPM multiplied by 100. |
+| `catalog_uuid` | TEXT, required | Catalog that observed this track. |
+| `color` | TEXT | Source-observed color label. |
+| `comment` | TEXT | Source-observed track comment. |
+| `composer` | TEXT | Source-observed composer name. |
+| `disc_number` | INTEGER | Source-observed disc number. |
+| `duration` | INTEGER | Source-observed duration in seconds. |
+| `external_ids` | TEXT | Provider-specific source identifiers as a JSON object. |
+| `file_name` | TEXT | Source-observed audio file name. |
+| `file_path` | TEXT | Source-observed audio file path. |
+| `file_sha256` | TEXT | Optional container file hash captured from the source observation. |
+| `file_size` | INTEGER | Source-observed audio file size in bytes. |
+| `file_uri` | TEXT | Source file URI as observed in the catalog; NULL when none was observed or, in a folder or file catalog, when the file was gone at the last import. |
+| `genre` | TEXT | Source-observed genre. |
+| `isrc` | TEXT | Source-observed ISRC, when available. |
+| `key` | TEXT | Source-observed Camelot key. |
+| `mix_name` | TEXT | Source-observed mix or version name. |
+| `observed_at` | DATETIME | When this catalog observation was captured. An analysis older than its file's observation is out of date. |
+| `original_artist` | TEXT | Source-observed original artist name. |
+| `play_count` | INTEGER | Source-observed play count. |
+| `provider` | TEXT, required | Import provider that produced this observation. |
+| `rating` | INTEGER | Source-observed rating. |
+| `record_label` | TEXT | Source-observed record label. |
+| `released_at` | DATETIME | Source-observed release date. |
+| `remixer` | TEXT | Source-observed remixer name. |
+| `sample_depth` | INTEGER | Source-observed audio sample depth. |
+| `sample_rate` | INTEGER | Source-observed audio sample rate. |
+| `title` | TEXT | Source-observed track title. |
+| `track_number` | INTEGER | Source-observed track number. |
+| `track_uuid` | TEXT, required | Canonical track this source observation resolves to. |
+| `uuid` | TEXT, primary key | Stable catalog-track observation identifier. |
+| `year` | INTEGER | Source-observed release year. |
+
+### `catalog_playlists`
+
+Playlists and folders of a source.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `catalog_uuid` | TEXT, required | Catalog that owns this playlist node. |
+| `file_modified_at` | DATETIME | Modification time of the playlist's file when its entries were last read or written. |
+| `file_path` | TEXT | The .m3u or .m3u8 file the playlist came from, relative to the catalog's source; NULL when it didn't come from a file. |
+| `kind` | TEXT, required | Node type, either folder or playlist. |
+| `name` | TEXT, required | Playlist or folder name. |
+| `parent_uuid` | TEXT | Parent folder in the same catalog, when nested. |
+| `position` | INTEGER, required | Sort position within the parent folder. |
+| `uuid` | TEXT, primary key | Stable playlist or folder identifier. |
+
+### `catalog_playlist_tracks`
+
+Ordered entries of a playlist. A track can appear more than once.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `catalog_track_uuid` | TEXT, required | Observed catalog track included in the playlist. |
+| `catalog_uuid` | TEXT, required | Catalog that owns both the playlist and observed track. |
+| `playlist_uuid` | TEXT, primary key | Playlist that contains this entry. |
+| `position` | INTEGER, primary key | Sort position inside the playlist. |
+
+<!-- /schema -->
+
+## Playlist files
 
 The library owns the order of a playlist that came from a file. An import takes the file's entries only when its modification time differs from `file_modified_at`, so a library's own order lasts until someone edits the file. A tool that writes the file records its new modification time.
 
-### Analyses
-
-#### `analyses`
-
-One analysis run of a track. A track can have several; at most one is `selected`.
-
-| Field | Description |
-| --- | --- |
-| `analyzed_at` | When the analysis ran. |
-| `audio_path` | The audio file the analysis read. |
-| `bpm_100` | The analysis's tempo: BPM multiplied by 100. |
-| `gain` | Linear auto gain to reach -10 LUFS, `10^((-10 - lufs) / 20)`, as rekordbox stores it. |
-| `key` | The analysis's Camelot key. |
-| `lufs` | Integrated loudness in LUFS (EBU R128). |
-| `peak` | Sample peak, where full scale is 1. |
-| `phrase_end_beat` | The beat that ends the last phrase in `phrases`. |
-| `provider` | What produced the analysis, such as `rekordbox` or `deadbea7`. |
-| `selected` | 1 for the analysis readers should use, else 0. |
-| `track_uuid` | The analyzed track. |
-| `uuid` | Analysis identifier. |
-| `version` | The provider's version. |
-
-### Beat grids
+## Beat grids
 
 `beats.beats_json` holds an analysis's beat grid as a compact JSON array with one `[beat_number, bpm_100, time_ms, time_us]` integer array per beat, in time order. It carries the same per-beat values as rekordbox's ANLZ beat grid tags:
 
@@ -226,7 +381,7 @@ Every value must fit its ANLZ field: `beat_number` from 1 to 4, `bpm_100` from 0
 
 The PQT2 header's analysis type, beat adjust offset and beat number offset have no columns; writers that need them keep the original tag in `analysis_files`.
 
-### Waveforms
+## Waveforms
 
 `waveforms.data` holds the entries of one rekordbox ANLZ waveform tag, without the tag's header. `kind` is the tag's name. An overview spreads its entries evenly over the whole track; a detail waveform has `rate` entries per second.
 
@@ -239,88 +394,6 @@ The PQT2 header's analysis type, beat adjust offset and beat number offset have 
 | `PWV5` | 150 per second | 2 | Big-endian: red, green and blue (low, mid and high band) in 3 bits each from the top, then height in 5 bits; the low 2 bits are 0. |
 | `PWV6` | 1200 | 3 | Low, mid and high band levels. |
 | `PWV7` | 150 per second | 3 | Low, mid and high band levels. |
-
-## All Tables
-
-- `catalogs`: The owning main catalog plus source catalogs such as Rekordbox.app, USB exports, and track-local catalogs.
-- `catalog_files`: Source catalog file snapshots captured for backup and disaster recovery.
-- `artists`: Normalized artist names referenced by canonical track metadata.
-- `albums`: Normalized album names and optional album artists referenced by canonical track metadata.
-- `tracks`: Canonical track metadata shared across source catalogs and duplicate source rows.
-- `artwork_files`: Track-owned artwork payloads or file references.
-- `analyses`: Analysis runs for canonical tracks. The selected row is preferred for exports.
-- `analysis_files`: Source or output files associated with an analysis.
-- `beats`: Beat grid entries for an analysis.
-- `cues`: Cue and loop entries for an analysis.
-- `phrases`: Phrase and structure segments for an analysis.
-- `vbr_info`: Variable bitrate metadata for an analysis.
-- `waveforms`: Waveform payloads for an analysis.
-- `catalog_tracks`: Observed source-catalog tracks or files inside a catalog, linked to canonical tracks.
-- `catalog_playlists`: Playlist and folder tree nodes for one catalog.
-- `catalog_playlist_tracks`: Ordered playlist entries pointing at observed catalog tracks.
-
-## Relationships
-
-```mermaid
-flowchart TB
-  table_catalogs["catalogs"]
-  table_catalog_files["catalog_files"]
-  table_artists["artists"]
-  table_albums["albums"]
-  table_tracks["tracks"]
-  table_artwork_files["artwork_files"]
-  table_analyses["analyses"]
-  table_analysis_files["analysis_files"]
-  table_beats["beats"]
-  table_cues["cues"]
-  table_phrases["phrases"]
-  table_vbr_info["vbr_info"]
-  table_waveforms["waveforms"]
-  table_catalog_tracks["catalog_tracks"]
-  table_catalog_playlists["catalog_playlists"]
-  table_catalog_playlist_tracks["catalog_playlist_tracks"]
-
-  table_albums -->|"artist_uuid"| table_artists
-  table_analyses -->|"track_uuid"| table_tracks
-  table_analysis_files -->|"analysis_uuid"| table_analyses
-  table_artwork_files -->|"track_uuid"| table_tracks
-  table_beats -->|"analysis_uuid"| table_analyses
-  table_catalog_files -->|"catalog_uuid"| table_catalogs
-  table_catalog_playlist_tracks -->|"catalog_uuid, playlist_uuid"| table_catalog_playlists
-  table_catalog_playlist_tracks -->|"catalog_uuid, catalog_track_uuid"| table_catalog_tracks
-  table_catalog_playlists -->|"catalog_uuid, parent_uuid"| table_catalog_playlists
-  table_catalog_playlists -->|"catalog_uuid"| table_catalogs
-  table_catalog_tracks -->|"catalog_uuid"| table_catalogs
-  table_catalog_tracks -->|"track_uuid"| table_tracks
-  table_cues -->|"analysis_uuid"| table_analyses
-  table_phrases -->|"analysis_uuid"| table_analyses
-  table_tracks -->|"album_uuid"| table_albums
-  table_tracks -->|"artist_uuid; composer_uuid; original_artist_uuid; remixer_uuid"| table_artists
-  table_vbr_info -->|"analysis_uuid"| table_analyses
-  table_waveforms -->|"analysis_uuid"| table_analyses
-```
-
-- `albums.artist_uuid` -> `artists.uuid`
-- `analyses.track_uuid` -> `tracks.uuid`
-- `analysis_files.analysis_uuid` -> `analyses.uuid`
-- `artwork_files.track_uuid` -> `tracks.uuid`
-- `beats.analysis_uuid` -> `analyses.uuid`
-- `catalog_files.catalog_uuid` -> `catalogs.uuid`
-- `catalog_playlist_tracks.catalog_uuid, catalog_track_uuid` -> `catalog_tracks.catalog_uuid, uuid`
-- `catalog_playlist_tracks.catalog_uuid, playlist_uuid` -> `catalog_playlists.catalog_uuid, uuid`
-- `catalog_playlists.catalog_uuid` -> `catalogs.uuid`
-- `catalog_playlists.catalog_uuid, parent_uuid` -> `catalog_playlists.catalog_uuid, uuid`
-- `catalog_tracks.catalog_uuid` -> `catalogs.uuid`
-- `catalog_tracks.track_uuid` -> `tracks.uuid`
-- `cues.analysis_uuid` -> `analyses.uuid`
-- `phrases.analysis_uuid` -> `analyses.uuid`
-- `tracks.album_uuid` -> `albums.uuid`
-- `tracks.artist_uuid` -> `artists.uuid`
-- `tracks.composer_uuid` -> `artists.uuid`
-- `tracks.original_artist_uuid` -> `artists.uuid`
-- `tracks.remixer_uuid` -> `artists.uuid`
-- `vbr_info.analysis_uuid` -> `analyses.uuid`
-- `waveforms.analysis_uuid` -> `analyses.uuid`
 
 ## Related Reading
 

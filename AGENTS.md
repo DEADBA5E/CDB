@@ -4,7 +4,7 @@ CDB is the canonical open source SQLite DJ library format. Read doc/spec.md befo
 
 Version 1 is pre-release: change `migrations/00001_schema.sql` in place, and keep `testdata/baseline` opening. Once 1.0 ships, a schema change is a new migration and a new version. Keep the module pure Go (no cgo), because other tools import it.
 
-The schema is `migrations/` and the queries are `queries.sql`; run `god fix` to regenerate the sqlc code. Read doc/onelib.md before changing the OneLibrary translation, then rerun `go test ./onelib -run TestWired -update` and review the diff of `testdata/wired.golden.json`.
+The schema is `migrations/` and the queries are `queries.sql`; run `god fix` to regenerate the sqlc code. Describe every table and column in a trailing `-- ` comment in the migration, then run `go test . -run TestSpec -update` to regenerate the schema section of doc/spec.md. Read doc/onelib.md before changing the OneLibrary translation, then rerun `go test ./onelib -run TestWired -update` and review the diff of `testdata/wired.golden.json`.
 
 <!-- god -->
 Write idiomatic Go.
