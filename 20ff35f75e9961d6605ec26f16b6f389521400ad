@@ -1,0 +1,66 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "b9da21cdd8a8134a72ab211e293503d3a0b30608",
+  "cost_usd": 0.9718867,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 486,
+      "message": "Tags are merged only if the track's path equals this row's old path, but the row's new tags are saved either way. If copy X is deleted and copy Y retagged before one import, Y's merge is skipped, then repoint moves the track to Y. The track keeps the old tags, and later imports treat them as user edits because they no longer match the row's last value, so it never follows Y. The same happens when a track whose path repoint set to NULL returns retagged.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 428,
+      "message": "sameFile ignores title, file name and duration, and `moved` runs before the identity match. Untagged WAVs of equal length from one zip often share size and mtime, so deleting a.wav and adding c.wav counts as a move: c inherits a's analyses, edits and playlist entries, and observed_at stays, so nothing looks out of date. Prefer an identity match first, and require more evidence (duration, or a content hash) when artist and URL are both empty.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 497,
+      "message": "added_at is filled from the file's mtime and follows it, so fixing one tag in a file moves the track's added date to today. The spec defines tracks.added_at as when the source added the track, and sorting by date added is reshuffled by any retag. Keep the canonical added_at from the first import and use the mtime only on the catalog row for change detection.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 301,
+      "message": "The comment on `playlists` says entries whose line stopped resolving stay, but that holds only if the remaining lines are a subsequence of the old list. If B moved and was imported, then C is appended to the still-stale playlist file, [A,B] is replaced with [A,C] and B is dropped. Merge unresolved old entries on a partial read, and add a test that edits a partially resolving playlist.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 313,
+      "message": "Every new or changed file's pictures are held in `fresh` until the whole scan ends, then kept in the library or `covers` until save. A first import of 10,000 files with 500 KB covers needs about 5 GB of memory. Reduce each file to its chosen cover and share identical images by hash, or read the artwork while saving.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 376,
+      "message": "Each playlist entry that isn't an exact path match stats every imported file until one matches. Absolute entries written through a symlinked root (the root is resolved with EvalSymlinks) all take this path, so 5,000 entries over 5,000 files means millions of stats on every import, even when nothing changed. Resolve the entry's symlinks and look it up again first, or build a file identity index once.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 246,
+      "message": "fileURI turns `C:\\Music` into `file:///C:/Music`, but the reverse here and in `holds` uses u.Path as is, giving `\\C:\\Music`. On Windows that is not a valid path, so a renamed single file can't be read and a moved root is unlikely to be recognized; both would import as a new catalog with duplicate tracks. Add one URI-to-path helper that strips the slash before a drive letter.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 109,
+      "message": "Any walk error aborts the import, so one subfolder without read permission (such as `lost+found` on a drive) blocks importing everything else. The commit message says unreadable files are reported instead of stopping the import. Report an unreadable subfolder in Skipped, and keep its known rows from being counted as missing.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 419,
+      "message": "strconv.ParseFloat accepts \"NaN\", and NaN passes both `v \u003c= 0` and `v \u003e 655.35`. A BPM tag of `nan` is then converted to int64 with a platform-dependent result and stored as the tempo. Reject it with math.IsNaN or a positive range check such as `!(v \u003e 0 \u0026\u0026 v \u003c= 655.35)`.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds `cdb import` and folder.Sync, which imports a folder or one audio file into a library and updates it on later imports in one validated transaction. The main flows look sound from reading (I ran no tests), but one path leaves track metadata permanently stale, and several matching and playlist edge cases can lose or misattribute data.",
+  "tree": "20ff35f75e9961d6605ec26f16b6f389521400ad",
+  "version": 1
+}
