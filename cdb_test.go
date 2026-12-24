@@ -272,3 +272,99 @@ func TestNewUUID(t *testing.T) {
 		require.Equal(t, byte(2), id[8]>>6)
 	})
 }
+
+func TestQueries(t *testing.T) {
+	const analysis, playlist = "00000000-0000-7000-8000-000000001001", "00000000-0000-7000-8000-00000000f002"
+	db, path := baseline(t)
+	q := cdb.New(db)
+
+	t.Run("summaries", func(t *testing.T) {
+		all, err := q.ListTrackSummaries(t.Context())
+		require.NoError(t, err)
+		require.Len(t, all, 3)
+		list, err := q.ListPlaylistTrackSummaries(t.Context(), playlist)
+		require.NoError(t, err)
+		require.Len(t, list, 3)
+		for i, r := range list {
+			require.Equal(t, []any{*all[i].Position, all[i].CatalogTrackUuid, playlist}, []any{r.Position, r.CatalogTrackUuid, *all[i].PlaylistUuid})
+			require.Equal(t, []any{"Track", "Artist", analysis}, []any{*r.Title, *r.Artist, *r.AnalysisUuid})
+		}
+		one, err := q.GetTrackSummaryByPath(t.Context(), cdb.GetTrackSummaryByPathParams{CatalogUuid: all[0].CatalogUuid, FilePath: new("/Contents/original.mp3")})
+		require.NoError(t, err)
+		require.Equal(t, []any{list[0].CatalogTrackUuid, int64(307)}, []any{one.CatalogTrackUuid, *one.PhraseEndBeat})
+	})
+
+	t.Run("one analysis", func(t *testing.T) {
+		lib, err := cdb.Load(t.Context(), db)
+		require.NoError(t, err)
+		again := lib.Waveforms[0]
+		again.WaveformID = 99
+		require.NoError(t, q.InsertWaveform(t.Context(), cdb.InsertWaveformParams(again)))
+		w, err := q.GetWaveform(t.Context(), cdb.GetWaveformParams{AnalysisUuid: analysis, Kind: lib.Waveforms[0].Kind})
+		require.NoError(t, err)
+		require.Equal(t, lib.Waveforms[0], w)
+		overviews, err := q.ListSelectedWaveforms(t.Context(), lib.Waveforms[0].Kind)
+		require.NoError(t, err)
+		require.Len(t, overviews, 1)
+		require.Equal(t, w.Data, overviews[0].Data)
+		grid, err := q.GetBeatGrid(t.Context(), analysis)
+		require.NoError(t, err)
+		require.Equal(t, lib.BeatGrids[0], grid)
+		cues, err := q.ListAnalysisCues(t.Context(), analysis)
+		require.NoError(t, err)
+		require.Equal(t, lib.Cues, cues)
+		phrases, err := q.ListAnalysisPhrases(t.Context(), analysis)
+		require.NoError(t, err)
+		require.Equal(t, lib.Phrases, phrases)
+	})
+
+	t.Run("quick open", func(t *testing.T) {
+		quick, err := cdb.OpenQuick(t.Context(), path)
+		require.NoError(t, err)
+		defer quick.Close()
+		_, err = quick.Exec("DELETE FROM cues")
+		require.ErrorContains(t, err, "readonly")
+		_, err = db.Exec("ALTER TABLE catalog_playlists DROP COLUMN file_path")
+		require.NoError(t, err)
+		_, err = cdb.OpenQuick(t.Context(), path)
+		require.ErrorContains(t, err, "schema shape for catalog_playlists")
+		_, err = db.Exec("PRAGMA user_version=2")
+		require.NoError(t, err)
+		_, err = cdb.OpenQuick(t.Context(), path)
+		require.ErrorContains(t, err, "unsupported cdb schema 2")
+	})
+}
+
+func TestMovePlaylistTrack(t *testing.T) {
+	const playlist = "00000000-0000-7000-8000-00000000f002"
+	t.Run("order", func(t *testing.T) {
+		for _, tc := range []struct {
+			from, to int64
+			name     string
+			want     []string
+		}{
+			{from: 0, name: "down", to: 1, want: []string{"e002", "e001", "e001"}},
+			{from: 2, name: "up", to: 0, want: []string{"e001", "e001", "e002"}},
+			{from: 1, name: "same", to: 1, want: []string{"e001", "e002", "e001"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db, _ := baseline(t)
+				require.NoError(t, cdb.MovePlaylistTrack(t.Context(), db, playlist, tc.from, tc.to))
+				rows, err := cdb.New(db).ListPlaylistTracks(t.Context(), playlist)
+				require.NoError(t, err)
+				var got []string
+				for i, r := range rows {
+					require.Equal(t, int64(i), r.Position)
+					got = append(got, r.CatalogTrackUuid[len(r.CatalogTrackUuid)-4:])
+				}
+				require.Equal(t, tc.want, got)
+				require.NoError(t, cdb.Validate(t.Context(), db))
+			})
+		}
+	})
+
+	t.Run("no such entry", func(t *testing.T) {
+		db, _ := baseline(t)
+		require.Error(t, cdb.MovePlaylistTrack(t.Context(), db, playlist, 0, 9))
+	})
+}

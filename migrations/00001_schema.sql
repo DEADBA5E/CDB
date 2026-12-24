@@ -244,6 +244,7 @@ CREATE TABLE catalog_tracks (
 CREATE INDEX catalog_tracks_catalog ON catalog_tracks(catalog_uuid);
 CREATE INDEX catalog_tracks_track ON catalog_tracks(track_uuid);
 CREATE UNIQUE INDEX catalog_tracks_catalog_uuid_unique ON catalog_tracks(catalog_uuid, uuid);
+CREATE INDEX catalog_tracks_file_path ON catalog_tracks(catalog_uuid, file_path) WHERE file_path IS NOT NULL;
 CREATE INDEX catalog_tracks_file_uri ON catalog_tracks(catalog_uuid, provider, file_uri) WHERE file_uri IS NOT NULL;
 CREATE INDEX catalog_tracks_audio_fingerprint ON catalog_tracks(audio_fingerprint) WHERE audio_fingerprint IS NOT NULL AND audio_fingerprint <> '';
 CREATE INDEX catalog_tracks_audio_sha256 ON catalog_tracks(audio_sha256) WHERE audio_sha256 IS NOT NULL AND audio_sha256 <> '';
@@ -252,6 +253,8 @@ CREATE INDEX catalog_tracks_isrc ON catalog_tracks(isrc) WHERE isrc IS NOT NULL 
 
 CREATE TABLE catalog_playlists (
   catalog_uuid TEXT NOT NULL REFERENCES catalogs(uuid) ON DELETE CASCADE,
+  file_modified_at DATETIME,
+  file_path TEXT,
   kind TEXT NOT NULL CHECK (kind IN ('folder', 'playlist')),
   name TEXT NOT NULL,
   parent_uuid TEXT,

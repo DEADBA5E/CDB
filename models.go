@@ -78,12 +78,14 @@ type CatalogFile struct {
 }
 
 type CatalogPlaylist struct {
-	CatalogUuid string  `json:"catalog_uuid"`
-	Kind        string  `json:"kind"`
-	Name        string  `json:"name"`
-	ParentUuid  *string `json:"parent_uuid"`
-	Position    int64   `json:"position"`
-	Uuid        string  `json:"uuid"`
+	CatalogUuid    string  `json:"catalog_uuid"`
+	FileModifiedAt *Time   `json:"file_modified_at"`
+	FilePath       *string `json:"file_path"`
+	Kind           string  `json:"kind"`
+	Name           string  `json:"name"`
+	ParentUuid     *string `json:"parent_uuid"`
+	Position       int64   `json:"position"`
+	Uuid           string  `json:"uuid"`
 }
 
 type CatalogPlaylistTrack struct {

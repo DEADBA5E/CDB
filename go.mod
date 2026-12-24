@@ -8,6 +8,7 @@ require (
 	github.com/cockroachdb/errors v1.14.0
 	github.com/pressly/goose/v3 v3.27.3
 	github.com/stretchr/testify v1.12.1
+	github.com/tommyo123/mtag v1.0.2
 	golang.org/x/tools v0.53.0
 	modernc.org/sqlite v1.56.0
 )

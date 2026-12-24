@@ -142,12 +142,12 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `file_path` | Source-observed audio file path. |
 | `file_sha256` | Optional container file hash captured from the source observation. |
 | `file_size` | Source-observed audio file size in bytes. |
-| `file_uri` | Source file URI as observed in the catalog. |
+| `file_uri` | Source file URI as observed in the catalog; NULL when none was observed or, in a `folder` or `file` catalog, when the file was gone at the last import. |
 | `genre` | Source-observed genre. |
 | `isrc` | Source-observed ISRC, when available. |
 | `key` | Source-observed Camelot key. |
 | `mix_name` | Source-observed mix or version name. |
-| `observed_at` | Timestamp for when this catalog observation was captured. |
+| `observed_at` | When this catalog observation was captured. An analysis older than its file's observation is out of date. |
 | `original_artist` | Source-observed original artist name. |
 | `play_count` | Source-observed play count. |
 | `provider` | Import provider that produced this observation. |
@@ -168,6 +168,8 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | Field | Description |
 | --- | --- |
 | `catalog_uuid` | Catalog that owns this playlist node. |
+| `file_modified_at` | Modification time of the playlist's file when its entries were last read or written. |
+| `file_path` | The `.m3u` or `.m3u8` file the playlist came from, relative to the catalog's source; NULL when it didn't come from a file. |
 | `kind` | Node type, either folder or playlist. |
 | `name` | Playlist or folder name. |
 | `parent_uuid` | Parent folder in the same catalog, when nested. |
@@ -182,6 +184,8 @@ Repeated playlist membership is intentional: position, not track identity, ident
 | `catalog_uuid` | Catalog that owns both the playlist and observed track. |
 | `playlist_uuid` | Playlist that contains this entry. |
 | `position` | Sort position inside the playlist. |
+
+The library owns the order of a playlist that came from a file. An import takes the file's entries only when its modification time differs from `file_modified_at`, so a library's own order lasts until someone edits the file. A tool that writes the file records its new modification time.
 
 ### Analyses
 
@@ -221,6 +225,20 @@ One analysis run of a track. A track can have several; at most one is `selected`
 Every value must fit its ANLZ field: `beat_number` from 1 to 4, `bpm_100` from 0 to 65535, `time_ms` from 0 to 4294967295, and the fraction from 0 to 65535. Readers and writers reject a grid with any value outside these ranges. An empty grid is `[]`.
 
 The PQT2 header's analysis type, beat adjust offset and beat number offset have no columns; writers that need them keep the original tag in `analysis_files`.
+
+### Waveforms
+
+`waveforms.data` holds the entries of one rekordbox ANLZ waveform tag, without the tag's header. `kind` is the tag's name. An overview spreads its entries evenly over the whole track; a detail waveform has `rate` entries per second.
+
+| `kind` | Entries | Bytes | Entry |
+| --- | --- | --- | --- |
+| `PWAV` | 400 | 1 | Height in the low 5 bits, color in the high 3. |
+| `PWV2` | 100 | 1 | Height, 1 to 15. |
+| `PWV3` | 150 per second | 1 | Height in the low 5 bits, color in the high 3. |
+| `PWV4` | 1200 | 6 | Highest and lowest sample as signed bytes, bass peak, then low, mid and high band levels, 0 to 127. |
+| `PWV5` | 150 per second | 2 | Big-endian: red, green and blue (low, mid and high band) in 3 bits each from the top, then height in 5 bits; the low 2 bits are 0. |
+| `PWV6` | 1200 | 3 | Low, mid and high band levels. |
+| `PWV7` | 150 per second | 3 | Low, mid and high band levels. |
 
 ## All Tables
 

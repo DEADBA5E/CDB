@@ -30,6 +30,11 @@ SELECT * FROM albums ORDER BY rowid;
 INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- name: UpsertTrack :exec
+INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album_uuid=excluded.album_uuid, artist_uuid=excluded.artist_uuid, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, color=excluded.color, comment=excluded.comment, composer_uuid=excluded.composer_uuid, disc_number=excluded.disc_number, duration=excluded.duration, file_name=excluded.file_name, file_path=excluded.file_path, file_size=excluded.file_size, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, original_artist_uuid=excluded.original_artist_uuid, play_count=excluded.play_count, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer_uuid=excluded.remixer_uuid, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, year=excluded.year;
+
 -- name: ListTracks :many
 SELECT * FROM tracks ORDER BY rowid;
 
@@ -93,12 +98,25 @@ SELECT * FROM waveforms ORDER BY rowid;
 INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+-- name: UpsertCatalogTrack :exec
+INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album=excluded.album, album_artist=excluded.album_artist, artist=excluded.artist, audio_fingerprint=excluded.audio_fingerprint, audio_sha256=excluded.audio_sha256, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, catalog_uuid=excluded.catalog_uuid, color=excluded.color, comment=excluded.comment, composer=excluded.composer, disc_number=excluded.disc_number, duration=excluded.duration, external_ids=excluded.external_ids, file_name=excluded.file_name, file_path=excluded.file_path, file_sha256=excluded.file_sha256, file_size=excluded.file_size, file_uri=excluded.file_uri, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, observed_at=excluded.observed_at, original_artist=excluded.original_artist, play_count=excluded.play_count, provider=excluded.provider, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer=excluded.remixer, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, track_uuid=excluded.track_uuid, year=excluded.year;
+
 -- name: ListCatalogTracks :many
 SELECT * FROM catalog_tracks ORDER BY rowid;
 
 -- name: InsertCatalogPlaylist :exec
-INSERT INTO catalog_playlists (catalog_uuid, kind, name, parent_uuid, position, uuid)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO catalog_playlists (catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpsertCatalogPlaylist :exec
+INSERT INTO catalog_playlists (catalog_uuid, file_modified_at, file_path, kind, name, parent_uuid, position, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET catalog_uuid=excluded.catalog_uuid, file_modified_at=excluded.file_modified_at, file_path=excluded.file_path, kind=excluded.kind, name=excluded.name, parent_uuid=excluded.parent_uuid, position=excluded.position;
+
+-- name: GetCatalogPlaylist :one
+SELECT * FROM catalog_playlists WHERE uuid = ?;
 
 -- name: ListCatalogPlaylists :many
 SELECT * FROM catalog_playlists ORDER BY rowid;
@@ -109,3 +127,61 @@ VALUES (?, ?, ?, ?);
 
 -- name: ListCatalogPlaylistTracks :many
 SELECT * FROM catalog_playlist_tracks ORDER BY rowid;
+
+-- name: ListPlaylistTracks :many
+SELECT * FROM catalog_playlist_tracks WHERE playlist_uuid = ? ORDER BY position;
+
+-- name: SetPlaylistTrack :exec
+UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?;
+
+-- name: ListTrackSummaries :many
+SELECT p.uuid AS playlist_uuid, p.name AS playlist, pt.position, ct.uuid AS catalog_track_uuid, ct.catalog_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key
+FROM catalog_tracks ct
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+LEFT JOIN catalog_playlist_tracks pt ON pt.catalog_track_uuid = ct.uuid
+LEFT JOIN catalog_playlists p ON p.uuid = pt.playlist_uuid
+ORDER BY p.position, p.name, p.uuid, pt.position, ct.file_path;
+
+-- name: ListPlaylistTrackSummaries :many
+SELECT pt.position, ct.uuid AS catalog_track_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key
+FROM catalog_playlist_tracks pt
+JOIN catalog_tracks ct ON ct.uuid = pt.catalog_track_uuid
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+WHERE pt.playlist_uuid = ?
+ORDER BY pt.position;
+
+-- name: GetTrackSummaryByPath :one
+SELECT ct.uuid AS catalog_track_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,
+  a.uuid AS analysis_uuid, a.bpm_100 AS analysis_bpm_100, a."key" AS analysis_key, a.phrase_end_beat
+FROM catalog_tracks ct
+JOIN tracks t ON t.uuid = ct.track_uuid
+LEFT JOIN artists ar ON ar.uuid = t.artist_uuid
+LEFT JOIN analyses a ON a.track_uuid = t.uuid AND a.selected = 1
+WHERE ct.catalog_uuid = ? AND ct.file_path = ?
+ORDER BY ct.file_uri IS NULL, ct.rowid
+LIMIT 1;
+
+-- name: GetWaveform :one
+SELECT * FROM waveforms WHERE analysis_uuid = ? AND kind = ? ORDER BY waveform_id LIMIT 1;
+
+-- name: ListSelectedWaveforms :many
+SELECT a.track_uuid, w.* FROM analyses a
+JOIN waveforms w ON w.analysis_uuid = a.uuid
+WHERE a.selected = 1 AND w.kind = ?
+  AND w.waveform_id = (SELECT min(o.waveform_id) FROM waveforms o WHERE o.analysis_uuid = w.analysis_uuid AND o.kind = w.kind)
+ORDER BY a.rowid;
+
+-- name: GetBeatGrid :one
+SELECT * FROM beats WHERE analysis_uuid = ?;
+
+-- name: ListAnalysisCues :many
+SELECT * FROM cues WHERE analysis_uuid = ? ORDER BY cue_index;
+
+-- name: ListAnalysisPhrases :many
+SELECT * FROM phrases WHERE analysis_uuid = ? ORDER BY phrase_index;

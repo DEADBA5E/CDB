@@ -87,6 +87,8 @@
   "CatalogPlaylists": [
     {
       "catalog_uuid": "uuid-6",
+      "file_modified_at": null,
+      "file_path": null,
       "kind": "playlist",
       "name": "Indie Dance",
       "parent_uuid": null,
@@ -95,6 +97,8 @@
     },
     {
       "catalog_uuid": "uuid-6",
+      "file_modified_at": null,
+      "file_path": null,
       "kind": "playlist",
       "name": "CUE Analysis Playlist",
       "parent_uuid": null,
