@@ -168,6 +168,9 @@ github.com/DEADBA5E/CDB/source
       lone-file
       new-folder
       subfolder
+    symlinked-library
+    symlinked-library-in-a-covered-folder
+    symlinked-sidecar
     unplugged
 github.com/DEADBA5E/CDB_test
   TestBeats

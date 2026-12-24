@@ -275,6 +275,46 @@ func TestResolve(t *testing.T) {
 			t.Errorf("recorded through a symlink: got %+v, %v", got, err)
 		}
 	})
+	t.Run("symlinked-library", func(t *testing.T) {
+		dir := music(t)
+		if err := os.Symlink(filepath.Join(t.TempDir(), "unplugged.cdb"), filepath.Join(dir, "music.cdb")); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Resolve(t.Context(), []string{dir}); err == nil || !strings.Contains(err.Error(), "music.cdb is a symlink") {
+			t.Errorf("got %+v, %v", got, err)
+		}
+		if err := os.Rename(imported(t, music(t)), filepath.Join(dir, "main.cdb")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Resolve(t.Context(), []string{dir}); err == nil || strings.Contains(err.Error(), "is a symlink") {
+			t.Errorf("a real library beside it: %v", err)
+		}
+	})
+	t.Run("symlinked-library-in-a-covered-folder", func(t *testing.T) {
+		dir := music(t)
+		lib := imported(t, dir)
+		sub := filepath.Join(dir, "Linked")
+		if err := os.Mkdir(sub, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(lib, filepath.Join(sub, "main.cdb")); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Resolve(t.Context(), []string{sub})
+		if err != nil || len(got) != 1 || got[0].Library != lib || strings.Join(got[0].Scopes, ",") != "Linked" {
+			t.Errorf("got %+v, %v", got, err)
+		}
+	})
+	t.Run("symlinked-sidecar", func(t *testing.T) {
+		dir := music(t)
+		if err := os.Symlink(filepath.Join(t.TempDir(), "a.mp3.cdb"), filepath.Join(dir, "a.mp3.cdb")); err != nil {
+			t.Fatal(err)
+		}
+		got, err := Resolve(t.Context(), []string{dir})
+		if err != nil || len(got) != 1 || got[0].Exists || got[0].Library != filepath.Join(dir, DefaultLibrary) {
+			t.Errorf("got %+v, %v", got, err)
+		}
+	})
 	t.Run("not-from-a-folder", func(t *testing.T) {
 		dir := music(t)
 		lib := filepath.Join(dir, "music.cdb")
