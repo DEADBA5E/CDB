@@ -368,6 +368,15 @@ func fileURI(p string) string {
 	return (&url.URL{Path: p, Scheme: "file"}).String()
 }
 
+// ! URIPath is the file path of a file: URI as catalogs record it.
+func URIPath(uri string) (string, error) {
+	u, err := url.Parse(uri)
+	if err != nil {
+		return "", errors.Wrap(err, "folder")
+	}
+	return uriPath(u), nil
+}
+
 func uriPath(u *url.URL) string {
 	p := filepath.FromSlash(u.Path)
 	if rest := strings.TrimPrefix(p, string(filepath.Separator)); filepath.VolumeName(rest) != "" {
