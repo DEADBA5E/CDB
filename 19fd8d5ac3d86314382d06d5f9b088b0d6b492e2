@@ -1,0 +1,11 @@
+{
+  "base": "308b3384899d3070e17d1c8f4b6c4795ffcf696d",
+  "commit": "027e4c33cf85c4815a235746bd608819afdbf189",
+  "cost_usd": 0.4870076,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Import now stores covers as JPEGs of at most 240px and records FLAC audio MD5s, so tag or cover edits keep observed_at. Device export now writes 80px and 240px covers for tracks from audio files. From reading the code, without running tests, the change looks safe, and the contract change only adds tests.",
+  "tree": "19fd8d5ac3d86314382d06d5f9b088b0d6b492e2",
+  "version": 1
+}
