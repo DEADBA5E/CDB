@@ -357,6 +357,14 @@ func (im *importer) unchanged(file string) (bool, error) {
 	if r.FileSize == nil || *r.FileSize != st.Size() || r.AddedAt == nil || !r.AddedAt.Equal(cdb.NewTime(st.ModTime()).Time) {
 		return false, nil
 	}
+	if r.AudioFingerprint == nil {
+		if r.AudioFingerprint, err = fingerprint(file); err != nil {
+			return false, err
+		}
+		if r.AudioFingerprint != nil {
+			im.known.dirtyRows[i] = true
+		}
+	}
 	im.known.claimed[i] = true
 	im.present[file] = r.Uuid
 	switch {
@@ -451,6 +459,10 @@ func sameFile(a, b cdb.CatalogTrack) bool {
 	return equal(a.FileSize, b.FileSize) && equal(a.Duration, b.Duration) && a.AddedAt != nil && a.AddedAt.Equal(b.AddedAt.Time) && equal(a.Artist, b.Artist) && source(a) == source(b)
 }
 
+func sameAudio(a, b cdb.CatalogTrack) bool {
+	return a.AudioFingerprint != nil && equal(a.AudioFingerprint, b.AudioFingerprint)
+}
+
 func sameSong(a, b cdb.CatalogTrack) bool {
 	return identity(a) == identity(b) && (source(a) != "" || common(a.Duration, b.Duration))
 }
@@ -496,8 +508,10 @@ func (im *importer) update(i int, f found) {
 	old := im.known.rows[i]
 	row := f.row
 	row.TrackUuid, row.Uuid = old.TrackUuid, old.Uuid
-	if sameFile(old, row) {
+	if sameFile(old, row) || sameAudio(old, row) {
 		row.ObservedAt = old.ObservedAt
+	}
+	if sameFile(old, row) {
 		im.changes.Moved++
 	} else {
 		im.changes.Changed++
@@ -631,7 +645,7 @@ func (im *importer) repoint() {
 }
 
 func (im *importer) save(ctx context.Context, db *sql.DB) error {
-	if im.known.exists && !im.changes.Any() {
+	if im.known.exists && !im.changes.Any() && len(im.known.dirtyRows) == 0 {
 		return nil
 	}
 	tx, err := db.BeginTx(ctx, nil)

@@ -62,7 +62,7 @@ flowchart TB
   catalog_files -->|"catalog_uuid"| catalogs
   albums -->|"artist_uuid"| artists
   tracks -->|"album_uuid"| albums
-  tracks -->|"artist_uuid, composer_uuid, original_artist_uuid, remixer_uuid"| artists
+  tracks -->|"artist_uuid; composer_uuid; original_artist_uuid; remixer_uuid"| artists
   artwork_files -->|"track_uuid"| tracks
   analyses -->|"track_uuid"| tracks
   analysis_files -->|"analysis_uuid"| analyses
@@ -76,7 +76,7 @@ flowchart TB
   catalog_playlists -->|"catalog_uuid, parent_uuid"| catalog_playlists
   catalog_playlists -->|"catalog_uuid"| catalogs
   catalog_playlist_tracks -->|"catalog_uuid, playlist_uuid"| catalog_playlists
-  catalog_playlist_tracks -->|"catalog_track_uuid, catalog_uuid"| catalog_tracks
+  catalog_playlist_tracks -->|"catalog_uuid, catalog_track_uuid"| catalog_tracks
 ```
 
 ### `catalogs`
@@ -170,7 +170,7 @@ Artwork for a track, embedded or as a path.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `data` | BLOB | Embedded artwork bytes, when copied into the catalog. |
+| `data` | BLOB | Artwork bytes. A cover embedded in an audio file is saved as a JPEG of at most 240 by 240 pixels, or as it is when it can't be decoded; the full one stays in the file. |
 | `file_index` | INTEGER, primary key | Source artwork slot or stable ordering index for the track. |
 | `kind` | TEXT | Artwork role, such as artwork or thumbnail. |
 | `mime` | TEXT | Artwork MIME type. |
@@ -296,7 +296,7 @@ A source's own view of a track. Several can resolve to one canonical track.
 | `album` | TEXT | Source-observed album name. |
 | `album_artist` | TEXT | Source-observed album artist name. |
 | `artist` | TEXT | Source-observed track artist name. |
-| `audio_fingerprint` | TEXT | Optional decoded-audio fingerprint captured from the source observation. |
+| `audio_fingerprint` | TEXT | Optional decoded-audio fingerprint captured from the source observation, such as `flac-md5:` and the MD5 in a FLAC file's header. |
 | `audio_sha256` | TEXT | Optional decoded-audio hash captured from the source observation. |
 | `bitrate` | INTEGER | Source-observed audio bitrate in kbps. |
 | `bpm_100` | INTEGER | Source-observed tempo: BPM multiplied by 100. |
@@ -316,7 +316,7 @@ A source's own view of a track. Several can resolve to one canonical track.
 | `isrc` | TEXT | Source-observed ISRC, when available. |
 | `key` | TEXT | Source-observed Camelot key. |
 | `mix_name` | TEXT | Source-observed mix or version name. |
-| `observed_at` | DATETIME | When this catalog observation was captured. An analysis older than its file's observation is out of date. |
+| `observed_at` | DATETIME | When this catalog observation was captured. It stays the same when a file changed but its audio didn't. An analysis older than its file's observation is out of date. |
 | `original_artist` | TEXT | Source-observed original artist name. |
 | `play_count` | INTEGER | Source-observed play count. |
 | `provider` | TEXT, required | Import provider that produced this observation. |

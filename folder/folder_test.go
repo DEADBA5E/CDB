@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/binary"
+	"image"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,6 +39,27 @@ func writeFLAC(t *testing.T, path string, tags map[string][]string) {
 	}
 	f.SetCoverArt("image/png", []byte("cover"))
 	require.NoError(t, f.Save())
+}
+
+func setMD5(t *testing.T, path string, v byte) {
+	t.Helper()
+	st, err := os.Stat(path)
+	require.NoError(t, err)
+	b, err := os.ReadFile(path)
+	require.NoError(t, err)
+	copy(b[26:42], bytes.Repeat([]byte{v}, 16))
+	require.NoError(t, os.WriteFile(path, b, 0o644))
+	require.NoError(t, os.Chtimes(path, st.ModTime(), st.ModTime()))
+}
+
+func setCover(t *testing.T, path string, side int) {
+	t.Helper()
+	var b bytes.Buffer
+	require.NoError(t, jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, side, side)), nil))
+	f, err := mtag.Open(path)
+	require.NoError(t, err)
+	f.SetCoverArt("image/jpeg", b.Bytes())
+	require.NoError(t, errors.Join(f.Save(), f.Close(), os.Chtimes(path, time.Time{}, time.Now())))
 }
 
 func writeMP3(t *testing.T, path string, frames map[string]string) {
@@ -756,6 +779,42 @@ func TestSync(t *testing.T) {
 		c := s.sync()
 		require.NotEmpty(t, c.Skipped)
 		require.False(t, c.Any())
+	})
+
+	t.Run("moved root before a fingerprint", func(t *testing.T) {
+		s := newSynced(t)
+		setMD5(t, s.path("Y/1. Two.flac"), 1)
+		to := filepath.Join(t.TempDir(), "Moved")
+		require.NoError(t, os.Rename(s.root, to))
+		s.root = to
+		require.Equal(t, 3, s.sync().Moved)
+		require.True(t, slices.ContainsFunc(s.load().CatalogTracks, func(c cdb.CatalogTrack) bool { return c.AudioFingerprint != nil }))
+	})
+
+	t.Run("only the cover changed", func(t *testing.T) {
+		s := newSynced(t)
+		file := s.path("Y/1. Two.flac")
+		setMD5(t, file, 1)
+		require.False(t, s.sync().Any())
+		row := func() cdb.CatalogTrack {
+			lib := s.load()
+			return lib.CatalogTracks[slices.IndexFunc(lib.CatalogTracks, func(c cdb.CatalogTrack) bool { return *c.FilePath == "Y/1. Two.flac" })]
+		}
+		before := row()
+		require.Equal(t, "flac-md5:"+strings.Repeat("01", 16), *before.AudioFingerprint)
+		time.Sleep(2 * time.Millisecond)
+		setCover(t, file, 1280)
+		require.Equal(t, 1, s.sync().Changed)
+		require.Equal(t, before.ObservedAt, row().ObservedAt)
+		require.NotEqual(t, before.FileSize, row().FileSize)
+		art := s.load().ArtworkFiles
+		cfg, format, err := image.DecodeConfig(bytes.NewReader(art[len(art)-1].Data))
+		require.NoError(t, err)
+		require.Equal(t, []any{"jpeg", 240, 240, "image/jpeg"}, []any{format, cfg.Width, cfg.Height, *art[len(art)-1].Mime})
+		setCover(t, file, 640)
+		setMD5(t, file, 2)
+		require.Equal(t, 1, s.sync().Changed)
+		require.True(t, row().ObservedAt.After(before.ObservedAt.Time))
 	})
 
 	t.Run("artwork removed", func(t *testing.T) {

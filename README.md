@@ -4,7 +4,7 @@ CDB is an open file format for DJ music libraries. A `.cdb` file is a SQLite dat
 
 DJ software locks this data in proprietary databases that every tool has to reverse-engineer, and audio tags can't hold most of it. CDB keeps it in one file you can open with `sqlite3`. Audio stays in its own files.
 
-This repo has the format's [full specification](doc/spec.md), its [schema](migrations/00001_schema.sql), and a pure Go library and `cdb` command that import music folders and rekordbox USB drives.
+This repo has the format's [full specification](doc/spec.md), its [schema](migrations/00001_schema.sql), a `cdb` command that imports music folders, and a pure Go library that also imports and exports rekordbox USB drives.
 
 > Version 1 is pre-release. The schema can still change, with no migration path for existing files.
 

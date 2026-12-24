@@ -53,8 +53,8 @@ func schemaDoc(t *testing.T, db *sql.DB) string {
 			require.NotEmpty(t, comments[c[0]], "%s.%s has no comment", name, c[0])
 			fmt.Fprintf(&sections, "| `%s` | %s | %s |\n", c[0], c[1], comments[c[0]])
 		}
-		for _, fk := range query(t, db, `SELECT "table", group_concat(DISTINCT "from" ORDER BY "from") FROM pragma_foreign_key_list(?) GROUP BY "table" ORDER BY "table"`, name) {
-			fmt.Fprintf(&edges, "  %s -->|\"%s\"| %s\n", name, strings.ReplaceAll(fk[1], ",", ", "), fk[0])
+		for _, fk := range query(t, db, `SELECT "table", group_concat(columns, '; ' ORDER BY columns) FROM (SELECT "table", group_concat("from", ', ' ORDER BY seq) AS columns FROM pragma_foreign_key_list(?) GROUP BY id, "table") GROUP BY "table" ORDER BY "table"`, name) {
+			fmt.Fprintf(&edges, "  %s -->|\"%s\"| %s\n", name, fk[1], fk[0])
 		}
 	}
 	return "\n```mermaid\nflowchart TB\n" + edges.String() + "```\n" + sections.String() + "\n"
