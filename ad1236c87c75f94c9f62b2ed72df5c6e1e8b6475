@@ -1,0 +1,42 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "31a016a3d22cfe036af450ccbcd5a2b113fc1ddf",
+  "cost_usd": 1.0749541,
+  "findings": [
+    {
+      "file": "folder/playlist.go",
+      "line": 384,
+      "message": "An unresolved line is dropped whenever its stem matches any listed track, even one that already has its own line. With `A/01 Intro.flac` in the library and `B/01 Intro.flac` missing, WritePlaylist silently deletes the second line, though the doc comment and commit message promise lines for files the library doesn't have are kept. Only drop a line when a listed track with that stem has no line of its own.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/playlist.go",
+      "line": 384,
+      "message": "The stem is computed from b.text, which includes the comment lines above the entry. For `#EXTINF:2,Two\\n1. Two.flac` path.Base returns the whole text, so the stem never matches. After a listed file moves, WritePlaylist adds its new path without the EXTINF and also keeps the stale EXTINF and broken old line. The \"removed and moved tracks\" test has no comments, so it misses this. Keep the entry line separately in block, and carry its comments to the new path.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/playlist.go",
+      "line": 126,
+      "message": "arrived only inserts tracks in im.added, but a known file moved to the path of a previously unresolved entry is handled by update and never added there. The playlist stays without that entry on every later import until the file is edited. A later WritePlaylist then maps the line to an unlisted track and deletes it from the .m3u. Also treat entries that newly resolve because their file moved as arrivals.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/playlist.go",
+      "line": 418,
+      "message": "Before the first entry, any line not starting with #EXTINF flushes the whole pending tail into head, including an EXTINF already collected. For `#EXTINF:..`, `#EXTVLCOPT:..` (or a blank line), `one.flac`, the first track's EXTINF stays at the top of the file when the track moves. It then labels whichever track is now first.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/playlist.go",
+      "line": 400,
+      "message": "Unknown lines are keyed by the preceding track's UUID and all emitted after its first occurrence. A playlist `A, B, A, gone` is rewritten as `A, gone, B, A` even when nothing was reordered. Repeated entries are explicitly supported, so key these lines by occurrence and add a test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds folder import and re-import, per-track queries, playlist reordering and writing the order back to .m3u files. The library side looks sound, but WritePlaylist can delete, duplicate or misplace lines in the user's own playlist files in several ordinary cases, so it isn't safe yet.",
+  "tree": "ad1236c87c75f94c9f62b2ed72df5c6e1e8b6475",
+  "version": 1
+}
