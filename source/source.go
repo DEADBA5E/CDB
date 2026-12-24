@@ -141,6 +141,9 @@ func resolveFolder(ctx context.Context, dir string) (Source, error) {
 		if t, ok, err := covering(ctx, dir); ok || err != nil {
 			return t, err
 		}
+		if link, err := linked(dir); link != "" || err != nil {
+			return Source{}, cmp.Or(err, errors.Newf("%s is a symlink; give the .cdb it points to", link))
+		}
 		return Source{Library: filepath.Join(dir, DefaultLibrary), Music: dir, Root: dir, Scopes: []string{""}}, nil
 	case 1:
 		t, err := resolveLibrary(ctx, libs[0])
@@ -317,12 +320,30 @@ func libraries(dir string) ([]string, error) {
 	}
 	var out []string
 	for _, e := range entries {
-		name := e.Name()
-		if e.Type().IsRegular() && IsLibrary(name) && !strings.HasPrefix(name, ".") && !folder.IsAudio(strings.TrimSuffix(name, filepath.Ext(name))) {
-			out = append(out, filepath.Join(dir, name))
+		if e.Type().IsRegular() && namesLibrary(e.Name()) {
+			out = append(out, filepath.Join(dir, e.Name()))
 		}
 	}
 	return out, nil
+}
+
+func namesLibrary(name string) bool {
+	return IsLibrary(name) && !strings.HasPrefix(name, ".") && !folder.IsAudio(strings.TrimSuffix(name, filepath.Ext(name)))
+}
+
+// ! linked is a symlink to a library in a folder. The library may belong to the folder it is really in, so it
+// ! isn't used, but the folder doesn't get a second one either.
+func linked(dir string) (string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", errors.Wrap(err, "source")
+	}
+	for _, e := range entries {
+		if e.Type()&fs.ModeSymlink != 0 && namesLibrary(e.Name()) {
+			return filepath.Join(dir, e.Name()), nil
+		}
+	}
+	return "", nil
 }
 
 func (t Source) Open(ctx context.Context) (*sql.DB, error) {
