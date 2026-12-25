@@ -46,7 +46,7 @@ func open(ctx context.Context, path, mode string, check func(context.Context, *s
 	}
 	version, err := userVersion(ctx, db)
 	if err == nil && version == v1Version && mode == "rw" {
-		err = errors.New("cdb schema 1 is read-only")
+		err = errV1ReadOnly
 	} else if err == nil && version == v1Version {
 		if err := db.Close(); err != nil {
 			return nil, errors.Wrapf(err, "%s", path)
@@ -141,6 +141,14 @@ func CheckVersion(ctx context.Context, db DBTX) error {
 		return errors.Errorf("cdb schema/migration mismatch: %d/%d", version, migration)
 	}
 	return nil
+}
+
+func CheckWritable(ctx context.Context, db DBTX) error {
+	version, err := userVersion(ctx, db)
+	if err == nil && version == v1Version {
+		err = errV1ReadOnly
+	}
+	return err
 }
 
 func userVersion(ctx context.Context, db DBTX) (int64, error) {

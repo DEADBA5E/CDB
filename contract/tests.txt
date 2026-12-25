@@ -116,6 +116,7 @@ github.com/DEADBA5E/CDB/internal/command
       missing
       other file
       swapped
+    version 1 library
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt

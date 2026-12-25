@@ -12,6 +12,8 @@ import (
 
 const v1Version int64 = 1
 
+var errV1ReadOnly = errors.New("cdb schema 1 is read-only")
+
 var (
 	//go:embed v1/shape.json
 	v1ShapeJSON []byte
