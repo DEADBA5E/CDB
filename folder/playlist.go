@@ -223,7 +223,7 @@ func (im *importer) refill(ctx context.Context, tx *sql.Tx, playlist string, ent
 	for _, r := range rows {
 		old = append(old, r.CatalogTrackUuid)
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM catalog_playlist_tracks WHERE playlist_uuid=?", playlist); err != nil {
+	if err := q.DeletePlaylistTracks(ctx, playlist); err != nil {
 		return err
 	}
 	for i, uuid := range entries(old) {

@@ -50,7 +50,11 @@ func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
 // ! OpenQuick opens a library read-only and checks its version and schema but not its data, for
 // ! readers that open a file often. OpenReadOnly validates all of it.
 func OpenQuick(ctx context.Context, path string) (*sql.DB, error) {
-	db, err := openFile(path, "ro")
+	return openQuick(ctx, path, "ro")
+}
+
+func openQuick(ctx context.Context, path, mode string) (*sql.DB, error) {
+	db, err := openFile(path, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +63,12 @@ func OpenQuick(ctx context.Context, path string) (*sql.DB, error) {
 		return nil, errors.Wrapf(err, "%s", path)
 	}
 	return db, nil
+}
+
+// ! OpenQuickWrite is OpenQuick for changing a library that already exists. Its transactions take the
+// ! write lock when they begin, so what they read can't change before they write.
+func OpenQuickWrite(ctx context.Context, path string) (*sql.DB, error) {
+	return openQuick(ctx, path, "rw")
 }
 
 func OpenMemory(ctx context.Context) (*sql.DB, error) {
@@ -146,6 +156,9 @@ func openFile(path, mode string) (*sql.DB, error) {
 	u := fileURL(absolute)
 	q := pragmas()
 	q.Set("mode", mode)
+	if mode == "rw" {
+		q.Set("_txlock", "immediate")
+	}
 	u.RawQuery = q.Encode()
 	return sql.Open("sqlite", u.String())
 }
