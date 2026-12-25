@@ -409,7 +409,7 @@ Rows an activity changed, in order.
 
 ## Activities
 
-`activities` and `activity_changes` are the history of what tools did to a library. An insert records only the row's key; an update or delete also records the values it replaced. A tool that undoes an activity puts back the replaced values, last change first, and sets `status` to `undone`. Tools may write activities but don't have to, so a library's history can have gaps.
+`activities` and `activity_changes` are the history of what tools did to a library. An insert records only the row's key; an update or delete also records the values it replaced. To undo an activity, go through its changes from last to first: delete the rows it inserted, and put back the values it updated or deleted. Then set `status` to `undone` and `undone_at` to the current time. Tools may write activities but don't have to, so a library's history can have gaps.
 
 ## Playlist files
 
