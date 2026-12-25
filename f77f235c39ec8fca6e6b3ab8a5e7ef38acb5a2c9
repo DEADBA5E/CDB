@@ -1,0 +1,11 @@
+{
+  "base": "43d926bf501aade3135045aebc9bb0eacefd487a",
+  "commit": "313b6438c7f4013d985e0790482692930da620b3",
+  "cost_usd": 0.4542111,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README into shorter motivation, how-it-works and development sections, and adds an overview SVG. It is documentation only and safe: the claims I checked match the code, and the removed format details I checked are in doc/spec.md.",
+  "tree": "f77f235c39ec8fca6e6b3ab8a5e7ef38acb5a2c9",
+  "version": 1
+}

@@ -1,0 +1,30 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "8ba95a83d0c2c66960839353f4f14f1e5358b85a",
+  "cost_usd": 1.1557606,
+  "findings": [
+    {
+      "file": "tables.go",
+      "line": 47,
+      "message": "DecodeBeats does not enforce the triple layout the spec now defines. `Beat` is `[3]int64`, so json.Unmarshal accepts the short entry `[[1,12800]]` and pads it as `{1,12800,0}`, and it silently drops extra elements from `[[1,2,3,4]]`. As a result, malformed grids decode as plausible beats. It also returns nil for an empty string, even though the spec says an empty grid is `[]` and the column is NOT NULL.",
+      "severity": "advice"
+    },
+    {
+      "file": "invariants.go",
+      "line": 36,
+      "message": "Validate never checks `beats.beats_json`, so a file with non-JSON or non-triple beat grids still passes Open and OpenReadOnly. That falls short of the commit's claim that malformed files are rejected now that the spec defines the layout. Either add a JSON-shape check to the invariants or narrow the commit message.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb_test.go",
+      "line": 115,
+      "message": "The `rejects` cases only exercise Migrate, and OpenReadOnly is tested only on the valid baseline. Nothing tests the headline change, that OpenReadOnly rejects a malformed file and closes it, so a regression back to the old behaviour would go unnoticed. Run each reject case through `cdb.OpenReadOnly(path)` as well.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit makes OpenReadOnly run the same validation as Open and defines the beats_json triple layout in the spec and baseline fixture. It is safe to merge. The gaps are in beat-grid decoding strictness and in test coverage for the new read-only rejection path.",
+  "tree": "61972ae639ac5722752344724c4f2c53b2fdebe0",
+  "version": 1
+}

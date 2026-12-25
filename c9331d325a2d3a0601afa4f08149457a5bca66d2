@@ -1,0 +1,30 @@
+{
+  "base": "43d926bf501aade3135045aebc9bb0eacefd487a",
+  "commit": "bab88a8f893fe10b1b3aba1894c5f26945f7f509",
+  "cost_usd": 0.22472550000000002,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 332,
+      "message": "One symlink that fails to resolve discards every library in the folder. `covering` ignores fs.ErrPermission, so a link into an unreadable directory makes it skip a valid regular library beside the link, and importing a subfolder silently creates a second library; before this change the regular one was found. Other errors, such as a symlink loop, now abort resolution for everything below that folder. Handle the failure per entry and keep the other libraries.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 328,
+      "message": "A link whose target is missing is skipped silently, which includes a library kept on a drive that is not mounted. Importing or analyzing the folder then makes a second library beside the link, the problem this commit sets out to fix. `unavailable` already treats a library that can't be read now as an error; consider reporting the dangling link the same way.",
+      "severity": "advice"
+    },
+    {
+      "file": "source/source.go",
+      "line": 334,
+      "message": "Replacing the link with its target loses the folder holding it, but `musicFolder` and `resolveLibrary` use filepath.Dir(lib) as the music folder for moved or empty libraries. If the music moved along with its link, Holds checks the wrong folder, so a subfolder import makes a second library. An empty library in ~ linked from ~/Music resolves Music to ~, so importing ~/Music syncs all of ~. Neither case is tested.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Folder lookup now follows .cdb symlinks to the real library and drops duplicate links. The main case works, but one unreadable link target can hide valid libraries in the same folder, and links whose library or music has moved are not handled well.",
+  "tree": "c9331d325a2d3a0601afa4f08149457a5bca66d2",
+  "version": 1
+}

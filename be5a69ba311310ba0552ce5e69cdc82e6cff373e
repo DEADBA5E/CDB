@@ -1,0 +1,42 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "60674a342e196a40c7e97bd57d9943dd9da49cbf",
+  "cost_usd": 1.2448561000000002,
+  "findings": [
+    {
+      "file": "tables.go",
+      "line": 51,
+      "message": "DecodeBeats unmarshals into [3]int64, and encoding/json silently zero-fills short arrays and drops extra elements. So `[[1,12800]]` decodes as tempo 12800, time_ms 0 instead of failing. It also returns nil, nil for \"\" and \"null\", although the spec says an empty grid is `[]`. Beats in an older or foreign layout would be misread without any error. Check each entry's length and require a JSON array.",
+      "severity": "blocking"
+    },
+    {
+      "file": "migrations/00001_schema.sql",
+      "line": 85,
+      "message": "The spec now defines beats_json as an array of integer triples, but neither the schema nor validateInvariants checks it. Open and OpenReadOnly still accept a file with non-JSON beats_json, despite the commit's claim that read-only opens reject broken invariants. catalog_tracks.file_match_key already uses a json_valid/json_type CHECK, and beats_json could use the same pattern.",
+      "severity": "advice"
+    },
+    {
+      "file": "shape.go",
+      "line": 96,
+      "message": "validateShape compares columns, foreign keys and indexes, but not CHECK constraints, triggers or views. A file with the Camelot and JSON CHECKs removed, or with a trigger that rewrites rows, passes Open, and later writes run against it. Comparing the whitespace-normalized sqlite_schema.sql for every expected object would be simpler and stricter, and would reject unexpected triggers.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb.go",
+      "line": 129,
+      "message": "OpenMemory uses cache=shared behind a database/sql pool. In shared-cache mode, a write transaction on one pooled connection makes the others fail at once with SQLITE_LOCKED, and busy_timeout does not retry that error, so concurrent users of an in-memory DB get spurious errors. Calling db.SetMaxOpenConns(1) on memory DBs avoids this.",
+      "severity": "advice"
+    },
+    {
+      "file": "60674a3",
+      "line": 0,
+      "message": "This commit only adds tests for the behavior 8ba95a8 introduced, so 8ba95a8 changes validation with no test of its own. Fold the tests into 8ba95a8. That makes it a complete vertical slice and removes a commit message that says nothing about what changes for users.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This change adds the CDB v1 schema, its spec, and a pure Go package that opens, creates and validates files. OpenReadOnly now runs the same validation as Open, and the new tests cover it. The open and validation paths look sound. The main gap is that malformed beat grids get through both validation and DecodeBeats without an error.",
+  "tree": "be5a69ba311310ba0552ce5e69cdc82e6cff373e",
+  "version": 1
+}

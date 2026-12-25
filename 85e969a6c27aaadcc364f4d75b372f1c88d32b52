@@ -1,0 +1,24 @@
+{
+  "base": "fc1edf0d9334b3c1f410125202b5cb48c7bad49b",
+  "commit": "bbcd808e2a337e314d1e59a240231e39f83c35f5",
+  "cost_usd": 0.5844848,
+  "findings": [
+    {
+      "file": "bbcd808",
+      "line": 0,
+      "message": "The title says \".github: bring in contract approvals from main\", but nothing under .github changes. The diff instead rewrites contract/db.sql, contract/tests.txt and the v1 schema. Anyone reading the history or the contract-approval gate will see contract changes credited to a commit that describes none, so the message should summarize the schema change or say it is a merge of those commits.",
+      "severity": "advice"
+    },
+    {
+      "file": "tables.go",
+      "line": 74,
+      "message": "Beat.check computes b[2]*1000 without an overflow check, so a huge time_ms can wrap around and pass with a made-up time_us. It also accepts negative time_ms and any beat_number, though the spec says beat_number is 1 to 4. EncodeBeats and DecodeBeats can therefore accept grids that don't match the spec. Rejecting negative values and time_ms above MaxInt64/1000 (and checking beat_number) would close this.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Compared with fc1edf0, this brings in the v1 rework: UUID keys, a main catalog with a UUIDv7 made in SQL, four-value beat grids and per-analysis tempo, key and loudness. Schema, spec, invariants and tests agree and it looks safe; the commit title and a loose beat check are the issues.",
+  "tree": "85e969a6c27aaadcc364f4d75b372f1c88d32b52",
+  "version": 1
+}

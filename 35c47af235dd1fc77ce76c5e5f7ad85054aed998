@@ -1,0 +1,42 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "a8a48649fddcdd1b29aa91afb0d0daf20bafa574",
+  "cost_usd": 1.4481885,
+  "findings": [
+    {
+      "file": "sidecar.go",
+      "line": 28,
+      "message": "WriteSidecar deletes the existing sidecar before it writes the new one. If Open, Save or Commit then fails, the old sidecar is gone and an empty or partial file is left in its place. That loses analyses that may only exist in the sidecar. Write to a temp file next to it and rename it into place.",
+      "severity": "advice"
+    },
+    {
+      "file": "sidecar.go",
+      "line": 77,
+      "message": "ReadSidecar never checks that the attached file holds exactly one track. Passing a whole library to `cdb sidecar read` would upsert every track in it and replace the analyses, cues, assets and credits of each one, including dropping hot cue bank entries. Refuse a file whose track count isn't 1.",
+      "severity": "advice"
+    },
+    {
+      "file": "tracks.go",
+      "line": 119,
+      "message": "When both tracks have ANLZ assets at the same paths, the duplicate's analysis is unselected and moved, but MergeAssets ignores its conflicting assets and they are deleted along with the track. Every re-import of the same device (the auto-merge in onelib.Import) therefore leaves another unselected rekordbox analysis with no assets on the kept track, and sidecars carry them too. Drop moved analyses that end up with no assets, or skip them when the kept track already has the same engine's output.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 29,
+      "message": "The Go example doesn't compile: onelib.Import now returns a cdb.Catalog, so `lib, err = cdb.Load(ctx, db)` assigns a Library to a Catalog variable. Name the Import result `catalog`, or discard it.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/schema.md",
+      "line": 26,
+      "message": "The doc still says Merge re-points analyses as \"(unselected)\". The code now keeps the duplicate's selection when the kept track has no selected analysis, and it also drops matching cues and moves hot cue bank entries. Update the doc so tool authors don't rely on the old behavior.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change adds the CDB v1 schema, the OneLibrary import/export round trip, sidecars, and safer track merges and links. The core logic looks sound and is tested. The remaining problems are edge cases in sidecar handling, orphaned analyses left by merges, and docs that no longer match the code.",
+  "tree": "35c47af235dd1fc77ce76c5e5f7ad85054aed998",
+  "version": 1
+}

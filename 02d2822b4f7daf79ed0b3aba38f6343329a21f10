@@ -1,0 +1,54 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "e93aef802478f80694bf80d7d2bb836d25214a88",
+  "cost_usd": 1.1909332,
+  "findings": [
+    {
+      "file": "queries.sql",
+      "line": 166,
+      "message": "GetTrackSummaryByPath matches only file_path, which is relative to its catalog and not unique in a library. With two imported folders that both hold `CD1/01.flac`, or two device exports, LIMIT 1 silently returns one of the songs, and the row has no catalog_uuid to reveal it. A player would then show the wrong track's beats and cues. Filter by catalog_uuid as well, or look up by the absolute file_uri.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/playlist.go",
+      "line": 417,
+      "message": "A generated line is the bare relative path, so a track beside the playlist named `#1 Hit.flac` is written as a line starting with `#`, which isEntry treats as a comment. The entry is lost when the file is next edited and imported, and each later rewrite sees no line for the track and adds another copy. Prefix such paths with `./` and add a test.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/playlist.go",
+      "line": 331,
+      "message": "The .m3u is replaced before the transaction's first database write. If the upsert then fails (a handle from OpenQuick or OpenReadOnly, a locked library, a cancelled context), WritePlaylist returns an error after changing the user's file, and later calls return ErrPlaylistChanged until a re-import. Take the write lock before replacing the file, for example with an update up front.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 620,
+      "message": "Playlist entries are loaded before the audio scan and outside this transaction, then deleted and refilled from that snapshot. A MovePlaylistTrack committed by a player during a long import is silently undone when the import also changes that playlist. Tracks are re-read inside the transaction for this reason; playlist entries should be re-read or checked too.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb.go",
+      "line": 52,
+      "message": "The commit message says files from earlier version 1 builds are rejected, and the spec says readers reject mismatched columns. OpenQuick checks only the version, which is unchanged, so it accepts those files and playlist queries later fail with `no such column`. Add a cheap check for the new columns, or state the exception in the spec and commit message.",
+      "severity": "advice"
+    },
+    {
+      "file": "doc/spec.md",
+      "line": 145,
+      "message": "The spec now defines a NULL file_uri as the file being gone at the last import, but onelib/import.go never sets FileUri. Every track imported from a OneLibrary device would therefore read as missing to a tool following the spec. Limit this meaning to folder and file catalogs, and say NULL otherwise means no URI was observed.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/cdb/main.go",
+      "line": 27,
+      "message": "The new `cdb import` command has no tests, so its argument checks, rejection of non-audio files and reporting of skipped files are unverified. Add a small test of run covering a folder, a single file and a bad path.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds folder import and re-sync, playlist reordering with .m3u write-back, a quick read-only open and per-track queries. The sync logic is well tested, but path lookup is ambiguous across catalogs, and playlist write-back has a filename bug and an unsafe write order. I read the code but did not run the tests.",
+  "tree": "02d2822b4f7daf79ed0b3aba38f6343329a21f10",
+  "version": 1
+}

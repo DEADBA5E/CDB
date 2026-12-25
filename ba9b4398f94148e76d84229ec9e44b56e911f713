@@ -1,0 +1,24 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "9ec14106acceb7cff8eaa412c10fa8bf95edba62",
+  "cost_usd": 1.3811275,
+  "findings": [
+    {
+      "file": "sidecar.go",
+      "line": 108,
+      "message": "The prune keeps any main row whose UUID appears anywhere in the sidecar's table, including rows that mergeTable then skips because they belong to another track. A row on this track that shares a UUID with such a skipped row survives as a stale leftover, and if it is an asset whose path the sidecar reuses, the later insert fails on assets_path. Apply the same `track_uuid IN (SELECT uuid FROM side.tracks)` filter to the subquery.",
+      "severity": "advice"
+    },
+    {
+      "file": "sidecar.go",
+      "line": 112,
+      "message": "When the sidecar's analysis is skipped because its UUID belongs to another track, the sidecar's cues and assets that point to it are still inserted. They then reference the other track's analysis, so exports and later merges see an analysis from a different track. Either skip child rows whose analysis_uuid is not on the sidecar's track, or refuse the sidecar.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "ReadSidecar now skips a sidecar row whose UUID belongs to another track's analysis, cue or asset. Merge now selects the kept track's matching analysis when the duplicate's selected one is dropped for clashing ANLZ files. The merge fix is sound and tested; the sidecar scoping has two gaps that only crafted or corrupt sidecars reach.",
+  "tree": "ba9b4398f94148e76d84229ec9e44b56e911f713",
+  "version": 1
+}

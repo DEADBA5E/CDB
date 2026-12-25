@@ -1,0 +1,66 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "ec9a479a3fcda17ed027daeb8fc31fb9bac47f41",
+  "cost_usd": 0.9722596,
+  "findings": [
+    {
+      "file": "folder/folder.go",
+      "line": 332,
+      "message": "One playlist entry that isn't an imported file aborts the whole import. The walk silently skips .ogg, .opus and .aac files, hidden files and symlinks to files outside the folder, but a playlist naming one fails with \"not an imported audio file\". Stream URLs and Windows backslash paths also fail (on macOS/Linux). Consider skipping and reporting such entries, or collecting them all into one error, so users don't fix them one per run.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 209,
+      "message": "Tracks are shared only when URL, ISRC, artist and title (or the filename, if untitled) all match, but the README and commit message say files with the same source URL share one track. Two untitled files with the same URL and different filenames become two tracks. State the extra conditions in the docs and commit message.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 214,
+      "message": "`tracks.file_path` is stored relative to the imported folder, but the spec defines it as relative to the library's single content root. Importing two folders into one library can give different audio files the same canonical path (e.g. `X/01.flac`), and onelib/export.go builds device paths from that field, so exported tracks can collide.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 388,
+      "message": "`day` accepts only `YYYY-MM-DD`, so a full timestamp such as `2012-01-01T08:00:00Z`, which is valid in ID3 TDRC and common in MP4 `©day`, silently loses its release date. Parse the leading date portion, and add a test.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 372,
+      "message": "`strconv.ParseFloat` accepts \"NaN\", and both range comparisons are false for NaN, so a BPM tag of `NaN` reaches `int64(v*100+0.5)` and stores a platform-dependent garbage tempo. Write the check as `!(v \u003e 0 \u0026\u0026 v \u003c= 655.35)` so NaN is rejected.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 327,
+      "message": "Every entry that misses the exact path lookup stats the imported tracks one by one until it finds a match, and the playlist loop never checks ctx. A playlist with absolute paths through a symlinked root misses on every entry, costing up to entries × tracks stat calls that Ctrl-C cannot interrupt. Resolve the entry with `EvalSymlinks` first, or cache the FileInfo, and check ctx.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/cdb/main.go",
+      "line": 33,
+      "message": "`cdb.Open` creates and migrates LIBRARY.cdb before the folder is read, so an import that fails on a bad tag or playlist entry leaves behind a new empty library that looks valid. Read the folder before opening the database, or remove a file this run created when the import fails.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/cdb/main.go",
+      "line": 27,
+      "message": "The new user-facing command has no test: argument validation, the not-a-directory check before the library is created, and the printed track and playlist counts are all unverified. A small test calling `run` would cover them.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 418,
+      "message": "`fileURI` reimplements `fileURL` in cdb.go, which already builds file URLs and also handles Windows drive and UNC paths. Export and reuse that helper so catalog URIs can't diverge from the library's own path handling.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a `folder` package and a `cdb import DIR LIBRARY.cdb` command that load audio tags, artwork and M3U playlists into a library in one validated transaction. I found nothing blocking, but several edge cases abort the import or store wrong or missing values. I could not read the mtag dependency's source or run the tests.",
+  "tree": "41ba17acf5e60917b5a79442013c75abbac0208d",
+  "version": 1
+}

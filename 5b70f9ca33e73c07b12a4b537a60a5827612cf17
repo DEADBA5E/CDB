@@ -1,0 +1,18 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "80e772ffde0383e74eda069d6b9532fb7fc6f0db",
+  "cost_usd": 1.1334325,
+  "findings": [
+    {
+      "file": "folder/playlist.go",
+      "line": 421,
+      "message": "rewrite resolves b.line untrimmed (split strips only \\r\\n), while the import in list() trims it. An entry like \"a.flac \" imports fine but is unknown here, so if its track was removed from the library's playlist the line is kept, and the next edit of the file brings the track back. If the track is still listed, it falls to relocate's name-stem guess, which can attach the line's #EXTINF comments to the wrong track, such as \"01 Intro\" and \"02 Intro\". Resolve the trimmed line and add a kept-lines case for it.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds folder import and re-sync, playlist reordering with write-back to .m3u, a quick read-only open and per-track read queries. It is largely sound and well tested, but WritePlaylist mishandles playlist lines with leading or trailing whitespace. I reviewed by reading only and did not run the tests.",
+  "tree": "5b70f9ca33e73c07b12a4b537a60a5827612cf17",
+  "version": 1
+}

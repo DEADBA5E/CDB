@@ -1,0 +1,24 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "7a8352d1b296d40d533c5d9e6030e52675ad4d71",
+  "cost_usd": 0.9477696999999999,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 119,
+      "message": "When exactly one unmatched playlist has the new file's name, `named == 1` accepts it with no shared entries. If X/playlist.m3u is deleted or its folder is unreadable and an unrelated Z/playlist.m3u appears, Z takes over X's UUID and its entries are deleted and replaced. This breaks the README's promise that a playlist whose file is gone is kept. Require a shared entry here too, and test same-named playlists with disjoint entries.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 130,
+      "message": "For a list with an mtime before the last sync and an unresolved line, restore() merges in all old entries, so this comparison is true whenever the resolved lines are a subsequence of any unmatched playlist. Moving in an old Other.m3u listing `A, gone` while kept playlist [A,B,C] has no file renames that playlist to Other and gives it B and C, losing the original. Compare without merging, or require the unresolved names to match the missing old entries, and add a test.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds `cdb import` and the folder package, which import a music folder or single file into a library and update it on re-import. Track handling and saving look sound from reading, but two playlist-matching fallbacks can overwrite or rename a kept playlist when an unrelated playlist file appears. I did not run the tests.",
+  "tree": "25bfecc3f45f8e027708e9a046dabc1b143ed20b",
+  "version": 1
+}

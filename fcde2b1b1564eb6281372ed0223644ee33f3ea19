@@ -1,0 +1,18 @@
+{
+  "base": "43d926bf501aade3135045aebc9bb0eacefd487a",
+  "commit": "edb9f6059f8f94fc47fc423bcd9f76c231fbfbcb",
+  "cost_usd": 0.1743992,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 144,
+      "message": "The symlink check runs per argument, before Resolve folds a subfolder into a new library planned for its parent. With no library yet, resolving `Music Music/Linked`, where Linked holds a symlinked .cdb, used to give one new library at Music and now fails, although no second library would be made in Linked. The same arguments work once Music has a library, because covering is checked first. Consider deferring the error until after the merge, and add a test for it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Resolving a folder that has no real library and isn't covered by one above now fails with a clear error if it holds a symlinked .cdb, instead of planning a second main.cdb. The change is small and safe, with one narrow regression when overlapping folders are given together. I reviewed by reading only; I did not run the tests.",
+  "tree": "fcde2b1b1564eb6281372ed0223644ee33f3ea19",
+  "version": 1
+}

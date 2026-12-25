@@ -1,0 +1,30 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "5e21d9e3b761f64120e6904b1fd824dd9ad749ba",
+  "cost_usd": 1.3481440999999998,
+  "findings": [
+    {
+      "file": "sidecar.go",
+      "line": 90,
+      "message": "ReadSidecar upserts analyses one row at a time in the sidecar's rowid order. Suppose the library has analyses A then B with B selected, and the sidecar switched the selection to A. Updating A to selected=1 while B is still 1 violates the analyses_selected unique index, and an upsert's DO UPDATE aborts on that, so reading the sidecar fails. Clear selected on the track's main analyses before merging, or merge selected=0 rows first.",
+      "severity": "blocking"
+    },
+    {
+      "file": "tracks.go",
+      "line": 156,
+      "message": "sameSlot treats two memory cues as the same slot when only start_us matches. It ignores end_us, so merging drops the duplicate's memory loop whenever the kept track has a plain memory cue (or a different loop) at the same start. That loop data is lost. Compare end_us too.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 91,
+      "message": "After an auto-merge, repoint only fixes Tracks, CatalogTracks and PlaylistItems. The Library that Import returns still has Analyses, Cues, Assets and TrackArtists pointing at the deleted track, and still lists cues that moveCues dropped. Callers that use the returned value instead of reloading get dangling references. Either reload from the transaction or document that only counts are meaningful.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit makes merges dedupe cues and keep analyses selected, refuses replacement cycles, runs device import and auto-merge in one transaction, and reads sidecars without changing them. It is mostly sound. One sidecar upsert can fail on the unique selected-analysis index, and the merge cue dedupe can drop memory loops.",
+  "tree": "977d0236426a43f1cbab450927e0317783367a80",
+  "version": 1
+}

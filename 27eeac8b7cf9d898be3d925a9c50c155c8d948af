@@ -1,0 +1,42 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "99ddf22336b15caa94ea6edc66e3ef8afd3a6cbf",
+  "cost_usd": 1.6081637999999998,
+  "findings": [
+    {
+      "file": "tracks.go",
+      "line": 117,
+      "message": "deleteMergedCues deletes the duplicate's cues without repointing the playlist_items that reference them. playlist_items.cue_uuid is ON DELETE CASCADE, so hot cue bank entries for those cues vanish, which is likely with the automatic merge on import. Repoint the items to the matching kept cue before deleting, and add a hotcues item to TestMerge.",
+      "severity": "blocking"
+    },
+    {
+      "file": "queries.sql",
+      "line": 78,
+      "message": "MergeAnalyses always sets selected = 0. If the surviving track has no selected analysis, the merge leaves it with none, and the OneLibrary export then drops analysisDataFilePath, so players lose waveforms and beat grids. Only unselect the moved analyses when `into` already has a selected one.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 55,
+      "message": "mergeKnownFiles runs after the import transaction commits, and each Merge runs in its own transaction. If one fails, the catalog stays imported but only partly merged. Import also returns a Library whose Tracks list UUIDs the merge just deleted, which misleads callers that use the returned value.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 59,
+      "message": "mergeKnownFiles calls cdb.Load, which reads every asset blob in the library (artwork, ANLZ files) into memory just to read catalog_tracks hashes. On a large library that can run to gigabytes per import. Use New(db).ListCatalogTracks instead.",
+      "severity": "advice"
+    },
+    {
+      "file": "tracks.go",
+      "line": 43,
+      "message": "Merge repoints track_links in both directions without the cycle check that Link enforces. If X replaces `from` and `into` replaces X, the merge leaves X and `into` replacing each other. Library.Resolve then treats both as current, so both are exported.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit adds catalogs and catalog tracks, merging and linking tracks, artist and album entities, and automatic merging by file hash when a OneLibrary export is imported. It is mostly sound. However, Merge silently drops hot cue bank entries and can leave the surviving track with no selected analysis.",
+  "tree": "27eeac8b7cf9d898be3d925a9c50c155c8d948af",
+  "version": 1
+}

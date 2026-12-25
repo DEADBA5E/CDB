@@ -1,0 +1,42 @@
+{
+  "base": "dd74521df3e94b0b74f5dc5fee3abd5593ca6519",
+  "commit": "afafd0ddc7295e9aed915aa0a59e217aa4c002d1",
+  "cost_usd": 0.7569698000000001,
+  "findings": [
+    {
+      "file": "time.go",
+      "line": 45,
+      "message": "UnmarshalJSON slices b[1:len(b)-1] without checking that b is a quoted string. A JSON number such as `1` panics with slice bounds out of range, and `null` for a non-pointer Time returns an error instead of being a no-op. Decoding untrusted JSON into Track or Catalog can crash the caller.",
+      "severity": "blocking"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 308,
+      "message": "The guard checks `f.Data != nil`, not `len(f.Data) \u003e 0`. A row holding a zero-length blob (X'') still overwrites the device's ANLZ or artwork file with an empty one, which is what the commit says it prevents. TestNative only covers NULL data.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/tables.go",
+      "line": 82,
+      "message": "readTables never checks rows.Err() after the sqlite_schema loop. An iteration error silently ends the schema early, and the import or export then quietly misses tables.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 138,
+      "message": "For every content row, the import scans all artists to find the album artist's name. Import time therefore grows with tracks × artists, the same pattern this commit removed from export. A uuid→artist map built once would fix it.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 16,
+      "message": "Export calls cdb.Load on the whole database, including every analysis, artwork, waveform and catalog-file blob from every catalog, before it selects one catalog. Exporting a small catalog from a large library can need gigabytes of memory.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit makes OneLibrary export write only analysis and artwork files that have data, and indexes analyses, files and cues once. The fix is sound. Remaining issues: a panic in the new cdb.Time JSON decoding, an empty-blob edge case in the new guard, and some unchecked errors and scaling problems around it.",
+  "tree": "650bc5fa58fe45675eae2f402bcf63309958c20a",
+  "version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "base": "15c6fda95277c5906607a6ca0f6aafadf75eb1b0",
+  "commit": "ddfaf39038c6f0c36e1e46c1c6d63f79fb1888d3",
+  "cost_usd": 0.9888104000000001,
+  "findings": [
+    {
+      "file": "ddfaf39",
+      "line": 0,
+      "message": "The last paragraph, \"Merges main, with its notes on small covers and FLAC fingerprints kept in the column descriptions\", describes branch upkeep, not a change for people using CDB. AGENTS.md asks for messages that read like user-facing release notes, so drop it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README, moves the table and column descriptions into the migration as trailing SQL comments, and generates the spec's schema section from them with a test that catches drift. It is safe: columns, constraints and indexes are unchanged, and shape validation doesn't compare table SQL text, so existing files still open.",
+  "tree": "67308506f55d5956f0a9febabe23a3c2318c655f",
+  "version": 1
+}
