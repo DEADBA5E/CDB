@@ -204,7 +204,7 @@ func TestV1(t *testing.T) {
 			waveforms = append(waveforms, *w.Kind)
 		}
 		require.Equal(t, []string{"hot_cue", "memory_cue", "hot_cue"}, cues)
-		require.ElementsMatch(t, []string{"grid", "three_band_scales"}, files)
+		require.ElementsMatch(t, []string{"grid", "DAT", "EXT", "2EX", "three_band_scales"}, files)
 		require.Equal(t, []string{"PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"}, waveforms)
 
 		list, err := q.ListPlaylistTrackSummaries(t.Context(), v1test.Playlist)

@@ -8,7 +8,7 @@ INSERT INTO tracks(uuid, artist_id, album_id, composer_id, title, file_name, fil
 INSERT INTO artwork_files(track_uuid, file_index, data, mime) VALUES ('00000000-0000-7000-8000-00000000c001', 0, X'FFD8FFD9', 'image/jpeg');
 INSERT INTO analyses(id, uuid, track_uuid, provider, selected, date) VALUES
   (7, '00000000-0000-7000-8000-000000001001', '00000000-0000-7000-8000-00000000c001', 'deadca7', 1, '2026-10-15T23:04:18Z');
-INSERT INTO analysis_files(analysis_id, kind, data) VALUES (7, 'grid', X'7B7D');
+INSERT INTO analysis_files(analysis_id, kind, data) VALUES (7, 'grid', X'7B7D'), (7, 'dat', X'01'), (7, 'ext', X'02'), (7, 'twoex', X'03');
 INSERT INTO beats(analysis_id, beats_json) VALUES (7, '[[1,12400,2],[2,12400,486]]');
 INSERT INTO cues(analysis_id, cue_index, kind, hot_cue, time_ms, loop_time_ms) VALUES
   (7, 0, 'cue', 1, 30970, NULL),
