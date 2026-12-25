@@ -225,7 +225,8 @@ github.com/DEADBA5E/CDB_test
       no main catalog
       playlist cycle
       version 0
-      version 2
+      version 1
+      version 3
       version 999
   TestQueries
     one analysis
@@ -253,3 +254,18 @@ github.com/DEADBA5E/CDB_test
       null
       number
       timestamp
+  TestV1
+    every connection
+    migrate rejects
+    opens unchanged
+      open
+      quick
+      read only
+    quick write rejects
+    reads as current
+    rejects
+      earlier schema
+      earlier schema stamped 2
+      earlier version 2
+      no analysis uuid
+    shape

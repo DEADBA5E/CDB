@@ -39,3 +39,8 @@ INSERT INTO analysis_files(analysis_uuid, kind, path, data) VALUES
   ('00000000-0000-7000-8000-000000001001', 'DAT', 'ANLZ.DAT', X'010203');
 INSERT INTO catalog_files(uuid, catalog_uuid, kind, path, data, sha256, size_bytes, imported_at) VALUES
   ('00000000-0000-7000-8000-000000002001', '00000000-0000-7000-8000-00000000d001', 'pdb', 'export.pdb', X'040506', 'fixture', 3, '2026-11-29T12:00:00.000Z');
+INSERT INTO activities(uuid, operation, status, created_at, applied_at, src_json, dest_json, options_json, summary_json) VALUES
+  ('00000000-0000-7000-8000-000000003001', 'update', 'applied', '2026-11-29T12:00:00.000Z', '2026-11-29T12:00:00.000Z', '[]',
+   '{"kind":"track","uri":"","uuid":"00000000-0000-7000-8000-00000000c001"}', '{"action":"edit"}', '{"changes":1,"tables":{"tracks":1}}');
+INSERT INTO activity_changes(activity_uuid, change_index, action, table_name, key_json, before_json, after_json) VALUES
+  ('00000000-0000-7000-8000-000000003001', 0, 'update', 'tracks', '{"uuid":"00000000-0000-7000-8000-00000000c001"}', '{"title":"Old"}', '{"title":"Track"}');

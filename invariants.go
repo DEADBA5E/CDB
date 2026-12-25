@@ -11,6 +11,8 @@ import (
 )
 
 var keys = map[string][]string{
+	TableActivities:       {"uuid"},
+	TableActivityChanges:  {"activity_uuid", "change_index"},
 	TableAlbums:           {"uuid"},
 	TableAnalyses:         {"uuid"},
 	TableAnalysisFiles:    {"analysis_uuid", "kind"},

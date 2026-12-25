@@ -14,7 +14,7 @@ import (
 )
 
 var tables = []string{
-	cdb.TableAlbums, cdb.TableAnalyses, cdb.TableAnalysisFiles, cdb.TableArtists, cdb.TableArtworkFiles, cdb.TableBeats,
+	cdb.TableActivities, cdb.TableActivityChanges, cdb.TableAlbums, cdb.TableAnalyses, cdb.TableAnalysisFiles, cdb.TableArtists, cdb.TableArtworkFiles, cdb.TableBeats,
 	cdb.TableCatalogFiles, cdb.TableCatalogPlaylistTracks, cdb.TableCatalogPlaylists, cdb.TableCatalogTracks, cdb.TableCatalogs,
 	cdb.TableCues, cdb.TablePhrases, cdb.TableTracks, cdb.TableVBRInfo, cdb.TableWaveforms,
 }
@@ -109,10 +109,11 @@ func TestOpen(t *testing.T) {
 			name   string
 		}{
 			{change: "PRAGMA user_version=0", name: "version 0"},
-			{change: "PRAGMA user_version=2", name: "version 2"},
+			{change: "PRAGMA user_version=1", name: "version 1"},
+			{change: "PRAGMA user_version=3", name: "version 3"},
 			{change: "PRAGMA user_version=999", name: "version 999"},
 			{change: "ALTER TABLE tracks DROP COLUMN title", name: "dropped column"},
-			{change: "UPDATE goose_db_version SET version_id=999 WHERE version_id=1", name: "migration mismatch"},
+			{change: "UPDATE goose_db_version SET version_id=999 WHERE version_id=2", name: "migration mismatch"},
 			{change: "DROP INDEX analyses_track_selected_unique", name: "dropped index"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE analyses SET uuid='' WHERE uuid='00000000-0000-7000-8000-000000001002'", name: "empty key"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET parent_uuid='00000000-0000-7000-8000-00000000f002' WHERE uuid='00000000-0000-7000-8000-00000000f001'", name: "playlist cycle"},
@@ -350,10 +351,10 @@ func TestQueries(t *testing.T) {
 		require.NoError(t, err)
 		_, err = cdb.OpenQuick(t.Context(), path)
 		require.ErrorContains(t, err, "schema shape for catalog_playlists")
-		_, err = db.Exec("PRAGMA user_version=2")
+		_, err = db.Exec("PRAGMA user_version=3")
 		require.NoError(t, err)
 		_, err = cdb.OpenQuick(t.Context(), path)
-		require.ErrorContains(t, err, "unsupported cdb schema 2")
+		require.ErrorContains(t, err, "unsupported cdb schema 3")
 	})
 }
 

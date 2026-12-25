@@ -1,3 +1,4 @@
+CREATE INDEX activity_changes_table_key ON activity_changes(table_name, key_json);
 CREATE INDEX albums_artist_uuid ON albums(artist_uuid);
 CREATE INDEX analyses_track_provider ON analyses(track_uuid, provider);
 CREATE UNIQUE INDEX analyses_track_selected_unique ON analyses(track_uuid) WHERE selected = 1;
@@ -22,6 +23,30 @@ CREATE INDEX tracks_artist_uuid ON tracks(artist_uuid);
 CREATE INDEX tracks_composer_uuid ON tracks(composer_uuid);
 CREATE INDEX tracks_original_artist_uuid ON tracks(original_artist_uuid);
 CREATE INDEX tracks_remixer_uuid ON tracks(remixer_uuid);
+CREATE TABLE activities ( -- History of the operations tools ran on the library, such as an import or an analysis.
+  applied_at DATETIME, -- When the operation was applied.
+  artifact_uri TEXT, -- File or folder the operation wrote outside the library, when there is one.
+  created_at DATETIME NOT NULL, -- When the operation was planned.
+  dest_json TEXT NOT NULL CHECK (json_valid(dest_json)), -- What the operation changed, as a JSON object with kind, uri and uuid.
+  error TEXT, -- Why the operation failed.
+  operation TEXT NOT NULL, -- Type of operation, such as add, update or join.
+  options_json TEXT CHECK (options_json IS NULL OR json_valid(options_json)), -- Options the operation ran with, as a JSON object, such as {"action":"analyze"}.
+  src_json TEXT NOT NULL CHECK (json_valid(src_json) AND json_type(src_json) = 'array'), -- What the operation read from, as a JSON array of objects like dest_json.
+  status TEXT NOT NULL CHECK (status IN ('planned', 'running', 'applied', 'undone', 'failed')), -- State of the operation: planned, running, applied, undone or failed.
+  summary_json TEXT NOT NULL DEFAULT '{}' CHECK (json_valid(summary_json)), -- Counts of the rows changed, as a JSON object.
+  undone_at DATETIME, -- When the operation was undone.
+  uuid TEXT NOT NULL PRIMARY KEY -- Activity identifier.
+);
+CREATE TABLE activity_changes ( -- Rows an activity changed, in order.
+  action TEXT NOT NULL, -- What happened to the row, such as insert, update or delete.
+  activity_uuid TEXT NOT NULL REFERENCES activities(uuid) ON DELETE CASCADE, -- Activity that made the change.
+  after_json TEXT CHECK (after_json IS NULL OR json_valid(after_json)), -- The row after an update, as a JSON object; null for an insert.
+  before_json TEXT CHECK (before_json IS NULL OR json_valid(before_json)), -- Values an update or delete replaced, as a JSON object.
+  change_index INTEGER NOT NULL, -- Order of the change within the activity, from 0.
+  key_json TEXT CHECK (key_json IS NULL OR json_valid(key_json)), -- Primary key of the row, as a JSON object of column names and values.
+  table_name TEXT, -- Table of the row.
+  PRIMARY KEY (activity_uuid, change_index)
+);
 CREATE TABLE albums ( -- Albums and their artists.
   artist_uuid TEXT REFERENCES artists(uuid), -- Album artist, when known.
   name TEXT, -- Album name.

@@ -9,6 +9,8 @@ import (
 )
 
 const (
+	TableActivities            = "activities"
+	TableActivityChanges       = "activity_changes"
 	TableAlbums                = "albums"
 	TableAnalyses              = "analyses"
 	TableAnalysisFiles         = "analysis_files"

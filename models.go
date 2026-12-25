@@ -4,6 +4,31 @@
 
 package cdb
 
+type Activity struct {
+	AppliedAt   *Time   `json:"applied_at"`
+	ArtifactUri *string `json:"artifact_uri"`
+	CreatedAt   Time    `json:"created_at"`
+	DestJson    string  `json:"dest_json"`
+	Error       *string `json:"error"`
+	Operation   string  `json:"operation"`
+	OptionsJson *string `json:"options_json"`
+	SrcJson     string  `json:"src_json"`
+	Status      string  `json:"status"`
+	SummaryJson string  `json:"summary_json"`
+	UndoneAt    *Time   `json:"undone_at"`
+	Uuid        string  `json:"uuid"`
+}
+
+type ActivityChange struct {
+	Action       string  `json:"action"`
+	ActivityUuid string  `json:"activity_uuid"`
+	AfterJson    *string `json:"after_json"`
+	BeforeJson   *string `json:"before_json"`
+	ChangeIndex  int64   `json:"change_index"`
+	KeyJson      *string `json:"key_json"`
+	TableName    *string `json:"table_name"`
+}
+
 type Album struct {
 	ArtistUuid *string `json:"artist_uuid"`
 	Name       *string `json:"name"`

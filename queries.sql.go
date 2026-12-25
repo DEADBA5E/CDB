@@ -126,6 +126,72 @@ func (q *Queries) GetWaveform(ctx context.Context, arg GetWaveformParams) (Wavef
 	return i, err
 }
 
+const insertActivity = `-- name: InsertActivity :exec
+INSERT INTO activities (applied_at, artifact_uri, created_at, dest_json, error, operation, options_json, src_json, status, summary_json, undone_at, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertActivityParams struct {
+	AppliedAt   *Time   `json:"applied_at"`
+	ArtifactUri *string `json:"artifact_uri"`
+	CreatedAt   Time    `json:"created_at"`
+	DestJson    string  `json:"dest_json"`
+	Error       *string `json:"error"`
+	Operation   string  `json:"operation"`
+	OptionsJson *string `json:"options_json"`
+	SrcJson     string  `json:"src_json"`
+	Status      string  `json:"status"`
+	SummaryJson string  `json:"summary_json"`
+	UndoneAt    *Time   `json:"undone_at"`
+	Uuid        string  `json:"uuid"`
+}
+
+func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) error {
+	_, err := q.db.ExecContext(ctx, insertActivity,
+		arg.AppliedAt,
+		arg.ArtifactUri,
+		arg.CreatedAt,
+		arg.DestJson,
+		arg.Error,
+		arg.Operation,
+		arg.OptionsJson,
+		arg.SrcJson,
+		arg.Status,
+		arg.SummaryJson,
+		arg.UndoneAt,
+		arg.Uuid,
+	)
+	return err
+}
+
+const insertActivityChange = `-- name: InsertActivityChange :exec
+INSERT INTO activity_changes (action, activity_uuid, after_json, before_json, change_index, key_json, table_name)
+VALUES (?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertActivityChangeParams struct {
+	Action       string  `json:"action"`
+	ActivityUuid string  `json:"activity_uuid"`
+	AfterJson    *string `json:"after_json"`
+	BeforeJson   *string `json:"before_json"`
+	ChangeIndex  int64   `json:"change_index"`
+	KeyJson      *string `json:"key_json"`
+	TableName    *string `json:"table_name"`
+}
+
+func (q *Queries) InsertActivityChange(ctx context.Context, arg InsertActivityChangeParams) error {
+	_, err := q.db.ExecContext(ctx, insertActivityChange,
+		arg.Action,
+		arg.ActivityUuid,
+		arg.AfterJson,
+		arg.BeforeJson,
+		arg.ChangeIndex,
+		arg.KeyJson,
+		arg.TableName,
+	)
+	return err
+}
+
 const insertAlbum = `-- name: InsertAlbum :exec
 INSERT INTO albums (artist_uuid, name, uuid)
 VALUES (?, ?, ?)
@@ -670,6 +736,81 @@ func (q *Queries) InsertWaveform(ctx context.Context, arg InsertWaveformParams) 
 	return err
 }
 
+const listActivities = `-- name: ListActivities :many
+SELECT applied_at, artifact_uri, created_at, dest_json, error, operation, options_json, src_json, status, summary_json, undone_at, uuid FROM activities ORDER BY rowid
+`
+
+func (q *Queries) ListActivities(ctx context.Context) ([]Activity, error) {
+	rows, err := q.db.QueryContext(ctx, listActivities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Activity{}
+	for rows.Next() {
+		var i Activity
+		if err := rows.Scan(
+			&i.AppliedAt,
+			&i.ArtifactUri,
+			&i.CreatedAt,
+			&i.DestJson,
+			&i.Error,
+			&i.Operation,
+			&i.OptionsJson,
+			&i.SrcJson,
+			&i.Status,
+			&i.SummaryJson,
+			&i.UndoneAt,
+			&i.Uuid,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listActivityChanges = `-- name: ListActivityChanges :many
+SELECT "action", activity_uuid, after_json, before_json, change_index, key_json, table_name FROM activity_changes WHERE activity_uuid = ? ORDER BY change_index
+`
+
+func (q *Queries) ListActivityChanges(ctx context.Context, activityUuid string) ([]ActivityChange, error) {
+	rows, err := q.db.QueryContext(ctx, listActivityChanges, activityUuid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActivityChange{}
+	for rows.Next() {
+		var i ActivityChange
+		if err := rows.Scan(
+			&i.Action,
+			&i.ActivityUuid,
+			&i.AfterJson,
+			&i.BeforeJson,
+			&i.ChangeIndex,
+			&i.KeyJson,
+			&i.TableName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAlbums = `-- name: ListAlbums :many
 SELECT artist_uuid, name, uuid FROM albums ORDER BY rowid
 `
@@ -684,6 +825,41 @@ func (q *Queries) ListAlbums(ctx context.Context) ([]Album, error) {
 	for rows.Next() {
 		var i Album
 		if err := rows.Scan(&i.ArtistUuid, &i.Name, &i.Uuid); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAllActivityChanges = `-- name: ListAllActivityChanges :many
+SELECT "action", activity_uuid, after_json, before_json, change_index, key_json, table_name FROM activity_changes ORDER BY rowid
+`
+
+func (q *Queries) ListAllActivityChanges(ctx context.Context) ([]ActivityChange, error) {
+	rows, err := q.db.QueryContext(ctx, listAllActivityChanges)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ActivityChange{}
+	for rows.Next() {
+		var i ActivityChange
+		if err := rows.Scan(
+			&i.Action,
+			&i.ActivityUuid,
+			&i.AfterJson,
+			&i.BeforeJson,
+			&i.ChangeIndex,
+			&i.KeyJson,
+			&i.TableName,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

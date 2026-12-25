@@ -8,6 +8,8 @@ import (
 )
 
 type Library struct {
+	Activities            []Activity
+	ActivityChanges       []ActivityChange
 	Albums                []Album
 	Analyses              []Analysis
 	AnalysisFiles         []AnalysisFile
@@ -35,6 +37,8 @@ func Load(ctx context.Context, db DBTX) (Library, error) {
 			err = errors.Wrapf(f(), "cdb: load %s", what)
 		}
 	}
+	load(TableActivities, func() (e error) { lib.Activities, e = q.ListActivities(ctx); return })
+	load(TableActivityChanges, func() (e error) { lib.ActivityChanges, e = q.ListAllActivityChanges(ctx); return })
 	load(TableAlbums, func() (e error) { lib.Albums, e = q.ListAlbums(ctx); return })
 	load(TableAnalyses, func() (e error) { lib.Analyses, e = q.ListAnalyses(ctx); return })
 	load(TableAnalysisFiles, func() (e error) { lib.AnalysisFiles, e = q.ListAnalysisFiles(ctx); return })
@@ -101,6 +105,10 @@ func SaveTx(ctx context.Context, tx *sql.Tx, lib Library) error {
 		}),
 		insert(TableCatalogPlaylistTracks, len(lib.CatalogPlaylistTracks), func(i int) error {
 			return q.InsertCatalogPlaylistTrack(ctx, InsertCatalogPlaylistTrackParams(lib.CatalogPlaylistTracks[i]))
+		}),
+		insert(TableActivities, len(lib.Activities), func(i int) error { return q.InsertActivity(ctx, InsertActivityParams(lib.Activities[i])) }),
+		insert(TableActivityChanges, len(lib.ActivityChanges), func(i int) error {
+			return q.InsertActivityChange(ctx, InsertActivityChangeParams(lib.ActivityChanges[i]))
 		}),
 	} {
 		if err := step(); err != nil {
