@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const deletePlaylistTracks = `-- name: DeletePlaylistTracks :exec
+DELETE FROM catalog_playlist_tracks WHERE playlist_uuid = ?
+`
+
+func (q *Queries) DeletePlaylistTracks(ctx context.Context, playlistUuid string) error {
+	_, err := q.db.ExecContext(ctx, deletePlaylistTracks, playlistUuid)
+	return err
+}
+
 const getBeatGrid = `-- name: GetBeatGrid :one
 SELECT analysis_uuid, beats_json FROM beats WHERE analysis_uuid = ?
 `

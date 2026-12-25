@@ -318,6 +318,28 @@ func TestQueries(t *testing.T) {
 		require.Equal(t, lib.Phrases, phrases)
 	})
 
+	t.Run("quick write", func(t *testing.T) {
+		db, path := baseline(t)
+		quick, err := cdb.OpenQuickWrite(t.Context(), path)
+		require.NoError(t, err)
+		defer quick.Close()
+		tx, err := quick.BeginTx(t.Context(), nil)
+		require.NoError(t, err)
+		_, err = db.Exec("PRAGMA busy_timeout=0; DELETE FROM cues")
+		require.ErrorContains(t, err, "locked")
+		_, err = tx.Exec("DELETE FROM cues")
+		require.NoError(t, err)
+		require.NoError(t, tx.Commit())
+		require.NoError(t, cdb.Validate(t.Context(), db))
+	})
+
+	t.Run("quick write creates nothing", func(t *testing.T) {
+		missing := filepath.Join(t.TempDir(), "missing.cdb")
+		_, err := cdb.OpenQuickWrite(t.Context(), missing)
+		require.Error(t, err)
+		require.NoFileExists(t, missing)
+	})
+
 	t.Run("quick open", func(t *testing.T) {
 		quick, err := cdb.OpenQuick(t.Context(), path)
 		require.NoError(t, err)
@@ -332,6 +354,82 @@ func TestQueries(t *testing.T) {
 		require.NoError(t, err)
 		_, err = cdb.OpenQuick(t.Context(), path)
 		require.ErrorContains(t, err, "unsupported cdb schema 2")
+	})
+}
+
+func TestSetPlaylistTracks(t *testing.T) {
+	const (
+		playlist = "00000000-0000-7000-8000-00000000f002"
+		a        = "00000000-0000-7000-8000-00000000e001"
+		b        = "00000000-0000-7000-8000-00000000e002"
+	)
+	now := []string{a, b, a}
+	tracks := func(t *testing.T, db *sql.DB) []string {
+		t.Helper()
+		require.NoError(t, cdb.Validate(t.Context(), db))
+		rows, err := cdb.New(db).ListPlaylistTracks(t.Context(), playlist)
+		require.NoError(t, err)
+		var got []string
+		for _, r := range rows {
+			got = append(got, r.CatalogTrackUuid)
+		}
+		return got
+	}
+
+	t.Run("saved", func(t *testing.T) {
+		for _, tc := range []struct {
+			after []string
+			name  string
+		}{
+			{after: []string{b, a, a}, name: "reorder"},
+			{after: []string{a, b, a, b}, name: "add"},
+			{after: []string{b}, name: "remove"},
+			{name: "empty"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db, _ := baseline(t)
+				require.NoError(t, cdb.SetPlaylistTracks(t.Context(), db, playlist, now, tc.after))
+				require.Equal(t, tc.after, tracks(t, db))
+			})
+		}
+	})
+
+	t.Run("changed since", func(t *testing.T) {
+		db, _ := baseline(t)
+		require.ErrorIs(t, cdb.SetPlaylistTracks(t.Context(), db, playlist, []string{a, b}, []string{b}), cdb.ErrPlaylistChanged)
+		require.Equal(t, now, tracks(t, db))
+	})
+
+	t.Run("playlist gone", func(t *testing.T) {
+		db, _ := baseline(t)
+		require.ErrorIs(t, cdb.SetPlaylistTracks(t.Context(), db, "gone", nil, nil), cdb.ErrPlaylistChanged)
+	})
+
+	t.Run("can't hold tracks", func(t *testing.T) {
+		for _, tc := range []struct{ kind, name, want string }{
+			{kind: "folder", name: "folder", want: "cannot contain track entries"},
+			{kind: "playlist", name: "playlist with a child", want: "requires a folder parent"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db, _ := baseline(t)
+				q := cdb.New(db)
+				node, err := q.GetCatalogPlaylist(t.Context(), playlist)
+				require.NoError(t, err)
+				parent := cdb.NewUUID()
+				require.NoError(t, q.InsertCatalogPlaylist(t.Context(), cdb.InsertCatalogPlaylistParams{CatalogUuid: node.CatalogUuid, Kind: tc.kind, Name: "Parent", Uuid: parent}))
+				require.NoError(t, q.InsertCatalogPlaylist(t.Context(), cdb.InsertCatalogPlaylistParams{CatalogUuid: node.CatalogUuid, Kind: "playlist", Name: "Child", ParentUuid: &parent, Uuid: cdb.NewUUID()}))
+				require.ErrorContains(t, cdb.SetPlaylistTracks(t.Context(), db, parent, nil, []string{a}), tc.want)
+				require.NoError(t, cdb.Validate(t.Context(), db))
+			})
+		}
+	})
+
+	t.Run("unknown track", func(t *testing.T) {
+		db, _ := baseline(t)
+		err := cdb.SetPlaylistTracks(t.Context(), db, playlist, now, []string{b, "nope"})
+		require.Error(t, err)
+		require.NotErrorIs(t, err, cdb.ErrPlaylistChanged)
+		require.Equal(t, now, tracks(t, db))
 	})
 }
 

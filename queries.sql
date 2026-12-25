@@ -131,6 +131,9 @@ SELECT * FROM catalog_playlist_tracks ORDER BY rowid;
 -- name: ListPlaylistTracks :many
 SELECT * FROM catalog_playlist_tracks WHERE playlist_uuid = ? ORDER BY position;
 
+-- name: DeletePlaylistTracks :exec
+DELETE FROM catalog_playlist_tracks WHERE playlist_uuid = ?;
+
 -- name: SetPlaylistTrack :exec
 UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?;
 
