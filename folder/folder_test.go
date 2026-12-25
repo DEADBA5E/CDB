@@ -15,6 +15,7 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	"github.com/DEADBA5E/CDB/internal/v1test"
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 	"github.com/tommyo123/mtag"
@@ -963,6 +964,13 @@ func TestWritePlaylist(t *testing.T) {
 			require.False(t, s.sync().Any())
 			require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, 1, 1))
 		}
+	})
+
+	t.Run("version 1 library", func(t *testing.T) {
+		db, err := cdb.Open(t.Context(), v1test.File(t, "..", ""))
+		require.NoError(t, err)
+		defer db.Close()
+		require.ErrorContains(t, folder.WritePlaylist(t.Context(), db, v1test.Playlist), "cdb schema 1 is read-only")
 	})
 
 	t.Run("read-only library", func(t *testing.T) {

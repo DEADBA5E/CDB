@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/binary"
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -16,59 +18,105 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const Version int64 = 1
+const Version int64 = 2
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 var memoryID atomic.Uint64
 
+// ! Open opens a library, making it if there is none. One of version 1 opens read-only, with the names
+// ! and columns of the current version.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
-	db, err := openFile(path, "rwc")
-	if err != nil {
-		return nil, err
-	}
-	if err := Migrate(ctx, db); err != nil {
-		_ = db.Close()
-		return nil, errors.Wrapf(err, "%s", path)
-	}
-	return db, nil
+	return open(ctx, path, "rwc", Migrate)
 }
 
 func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
-	db, err := openFile(path, "ro")
-	if err != nil {
-		return nil, err
-	}
-	if err := Validate(ctx, db); err != nil {
-		_ = db.Close()
-		return nil, errors.Wrapf(err, "%s", path)
-	}
-	return db, nil
+	return open(ctx, path, "ro", func(ctx context.Context, db *sql.DB) error { return Validate(ctx, db) })
 }
 
 // ! OpenQuick opens a library read-only and checks its version and schema but not its data, for
 // ! readers that open a file often. OpenReadOnly validates all of it.
 func OpenQuick(ctx context.Context, path string) (*sql.DB, error) {
-	return openQuick(ctx, path, "ro")
+	return open(ctx, path, "ro", validateQuick)
 }
 
-func openQuick(ctx context.Context, path, mode string) (*sql.DB, error) {
-	db, err := openFile(path, mode)
+func open(ctx context.Context, path, mode string, check func(context.Context, *sql.DB) error) (*sql.DB, error) {
+	db, err := connect(ctx, path, mode)
 	if err != nil {
-		return nil, err
+		return nil, errors.Wrapf(err, "%s", path)
 	}
-	if err := errors.CombineErrors(CheckVersion(ctx, db), validateShape(ctx, db)); err != nil {
+	if err := check(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, errors.Wrapf(err, "%s", path)
 	}
 	return db, nil
 }
 
+// ! connect reads the version through a read-only connection first, since closing a writable one can
+// ! merge a leftover write-ahead log into a version 1 file. Only a file that is missing, or that an
+// ! interrupted write left to repair and isn't version 1, needs the connection of the mode asked for.
+func connect(ctx context.Context, path, mode string) (*sql.DB, error) {
+	version, err := probe(ctx, path)
+	switch code := sqliteCode(err); {
+	case err == nil && version == v1Version && mode == "rw":
+		return nil, errV1ReadOnly
+	case err == nil && version == v1Version:
+		return openV1(path)
+	case code == codeReadOnly && headerVersion(path) == v1Version:
+		return nil, errors.Wrap(err, "cdb schema 1 can't be read without changing it")
+	case err != nil && (mode == "ro" || code != codeReadOnly && code != codeCannotOpen):
+		return nil, err
+	}
+	return openFile(path, mode)
+}
+
+func probe(ctx context.Context, path string) (int64, error) {
+	db, err := openFile(path, "ro")
+	if err != nil {
+		return 0, err
+	}
+	version, err := userVersion(ctx, db)
+	return version, errors.CombineErrors(err, db.Close())
+}
+
+const (
+	codeCannotOpen = 14
+	codeReadOnly   = 8
+)
+
+func sqliteCode(err error) int {
+	var sqlite interface{ Code() int }
+	if !errors.As(err, &sqlite) {
+		return 0
+	}
+	return sqlite.Code() & 0xff
+}
+
+// ! headerVersion is only for a file SQLite can't read and nothing is writing: closing the file drops the
+// ! locks that this process's connections have on it.
+func headerVersion(path string) int64 {
+	const offset = 60
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	var b [4]byte
+	if _, err := f.ReadAt(b[:], offset); err != nil {
+		return 0
+	}
+	return int64(binary.BigEndian.Uint32(b[:]))
+}
+
 // ! OpenQuickWrite is OpenQuick for changing a library that already exists. Its transactions take the
-// ! write lock when they begin, so what they read can't change before they write.
+// ! write lock when they begin, so what they read can't change before they write. It rejects version 1.
 func OpenQuickWrite(ctx context.Context, path string) (*sql.DB, error) {
-	return openQuick(ctx, path, "rw")
+	return open(ctx, path, "rw", validateQuick)
+}
+
+func validateQuick(ctx context.Context, db *sql.DB) error {
+	return errors.CombineErrors(CheckVersion(ctx, db), validateShape(ctx, db))
 }
 
 func OpenMemory(ctx context.Context) (*sql.DB, error) {
@@ -84,10 +132,11 @@ func OpenMemory(ctx context.Context) (*sql.DB, error) {
 }
 
 func Migrate(ctx context.Context, db *sql.DB) error {
-	var tables, version int64
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+	version, err := userVersion(ctx, db)
+	if err != nil {
 		return err
 	}
+	var tables int64
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil {
 		return err
 	}
@@ -111,21 +160,45 @@ func up(ctx context.Context, db *sql.DB) error {
 }
 
 func CheckVersion(ctx context.Context, db DBTX) error {
-	var version int64
-	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+	version, err := userVersion(ctx, db)
+	if err != nil {
 		return err
 	}
-	if version != Version {
-		return errors.Errorf("unsupported cdb schema %d (supported %d)", version, Version)
+	switch version {
+	case Version:
+	case v1Version:
+		viewed, err := hasV1Views(ctx, db)
+		if err != nil {
+			return err
+		}
+		if !viewed {
+			return errors.New("cdb schema 1 is only supported in a file opened by this package")
+		}
+	default:
+		return errors.Errorf("unsupported cdb schema %d (supported %d and %d)", version, v1Version, Version)
 	}
 	var migration int64
 	if err := db.QueryRowContext(ctx, "SELECT coalesce(max(version_id),0) FROM goose_db_version WHERE is_applied").Scan(&migration); err != nil {
 		return err
 	}
-	if migration != Version {
+	if migration != version {
 		return errors.Errorf("cdb schema/migration mismatch: %d/%d", version, migration)
 	}
 	return nil
+}
+
+func CheckWritable(ctx context.Context, db DBTX) error {
+	version, err := userVersion(ctx, db)
+	if err == nil && version == v1Version {
+		err = errV1ReadOnly
+	}
+	return err
+}
+
+func userVersion(ctx context.Context, db DBTX) (int64, error) {
+	var version int64
+	err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version)
+	return version, err
 }
 
 func Validate(ctx context.Context, db DBTX) error {
@@ -149,9 +222,17 @@ func openMemory() (*sql.DB, error) {
 }
 
 func openFile(path, mode string) (*sql.DB, error) {
-	absolute, err := filepath.Abs(path)
+	dsn, err := fileDSN(path, mode)
 	if err != nil {
 		return nil, err
+	}
+	return sql.Open("sqlite", dsn)
+}
+
+func fileDSN(path, mode string) (string, error) {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
 	}
 	u := fileURL(absolute)
 	q := pragmas()
@@ -160,7 +241,7 @@ func openFile(path, mode string) (*sql.DB, error) {
 		q.Set("_txlock", "immediate")
 	}
 	u.RawQuery = q.Encode()
-	return sql.Open("sqlite", u.String())
+	return u.String(), nil
 }
 
 func fileURL(path string) *url.URL {

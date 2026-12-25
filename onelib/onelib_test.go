@@ -16,6 +16,7 @@ import (
 	"time"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/internal/v1test"
 	"github.com/DEADBA5E/CDB/onelib"
 	"github.com/stretchr/testify/require"
 )
@@ -178,6 +179,16 @@ func TestWired(t *testing.T) {
 		_, err := onelib.Import(t.Context(), again, out)
 		require.NoError(t, err)
 		require.True(t, normalized(t, first) == normalized(t, imported(t, again)), "a second import differs from the first")
+	})
+}
+
+func TestImport(t *testing.T) {
+	t.Run("version 1 library", func(t *testing.T) {
+		db, err := cdb.Open(t.Context(), v1test.File(t, "..", ""))
+		require.NoError(t, err)
+		defer db.Close()
+		_, err = onelib.Import(t.Context(), db, filepath.Join(t.TempDir(), "gone"))
+		require.ErrorContains(t, err, "cdb schema 1 is read-only")
 	})
 }
 

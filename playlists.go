@@ -18,6 +18,9 @@ func SetPlaylistTracks(ctx context.Context, db *sql.DB, playlist string, before,
 		return err
 	}
 	defer tx.Rollback()
+	if err := CheckWritable(ctx, tx); err != nil {
+		return err
+	}
 	q := New(tx)
 	node, err := q.GetCatalogPlaylist(ctx, playlist)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -54,6 +57,9 @@ func MovePlaylistTrack(ctx context.Context, db *sql.DB, playlist string, from, t
 		return err
 	}
 	defer tx.Rollback()
+	if err := CheckWritable(ctx, tx); err != nil {
+		return err
+	}
 	q := New(tx)
 	entries, err := q.ListPlaylistTracks(ctx, playlist)
 	if err != nil {

@@ -1,0 +1,1280 @@
+{
+  "activities": {
+    "Columns": [
+      {
+        "Name": "applied_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "artifact_uri",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "created_at",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "dest_json",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "error",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "operation",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "plan_json",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "src_json",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "status",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "summary_json",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "undo_json",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "undone_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "uuid",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[]",
+    "Indexes": {
+      "sqlite_autoindex_activities_1": "1:pk:0::uuid"
+    }
+  },
+  "activity_changes": {
+    "Columns": [
+      {
+        "Name": "action",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "activity_uuid",
+        "Primary": 1,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "after_json",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "before_json",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "change_index",
+        "Primary": 2,
+        "Required": 1,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "key_json",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "table_name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"activities\",\"activity_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"]]",
+    "Indexes": {
+      "activity_changes_table_key": "0:c:0:CREATE INDEX activity_changes_table_key ON activity_changes(table_name, key_json):table_name,key_json",
+      "sqlite_autoindex_activity_changes_1": "1:pk:0::activity_uuid,change_index"
+    }
+  },
+  "albums": {
+    "Columns": [
+      {
+        "Name": "artist_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"artists\",\"artist_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "albums_artist_id": "0:c:0:CREATE INDEX albums_artist_id ON albums(artist_id):artist_id"
+    }
+  },
+  "analyses": {
+    "Columns": [
+      {
+        "Name": "audio_path",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "date",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "provider",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "selected",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "track_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "uuid",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "version",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"tracks\",\"track_uuid\",\"uuid\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "analyses_track_provider_id": "0:c:0:CREATE INDEX analyses_track_provider_id ON analyses(track_uuid, provider, id):track_uuid,provider,id",
+      "analyses_track_selected_unique": "1:c:1:CREATE UNIQUE INDEX analyses_track_selected_unique ON analyses(track_uuid) WHERE selected = 1:track_uuid",
+      "analyses_track_uuid_unique": "1:c:0:CREATE UNIQUE INDEX analyses_track_uuid_unique ON analyses(track_uuid, uuid):track_uuid,uuid",
+      "analyses_uuid_unique": "1:c:0:CREATE UNIQUE INDEX analyses_uuid_unique ON analyses(uuid):uuid"
+    }
+  },
+  "analysis_files": {
+    "Columns": [
+      {
+        "Name": "analysis_id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "data",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "BLOB"
+      },
+      {
+        "Name": "kind",
+        "Primary": 2,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "path",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "sha256",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"analyses\",\"analysis_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "sqlite_autoindex_analysis_files_1": "1:pk:0::analysis_id,kind"
+    }
+  },
+  "artists": {
+    "Columns": [
+      {
+        "Name": "id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[]",
+    "Indexes": {}
+  },
+  "artwork_files": {
+    "Columns": [
+      {
+        "Name": "data",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "BLOB"
+      },
+      {
+        "Name": "file_index",
+        "Primary": 2,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "mime",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "path",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "provider",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "sha256",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "track_uuid",
+        "Primary": 1,
+        "Required": 1,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"tracks\",\"track_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"]]",
+    "Indexes": {
+      "sqlite_autoindex_artwork_files_1": "1:pk:0::track_uuid,file_index"
+    }
+  },
+  "beats": {
+    "Columns": [
+      {
+        "Name": "analysis_id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "beats_json",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"analyses\",\"analysis_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {}
+  },
+  "catalog_files": {
+    "Columns": [
+      {
+        "Name": "catalog_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "data",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "BLOB"
+      },
+      {
+        "Name": "id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "imported_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "path",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "sha256",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "size_bytes",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"catalogs\",\"catalog_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"]]",
+    "Indexes": {
+      "catalog_files_catalog": "0:c:0:CREATE INDEX catalog_files_catalog ON catalog_files(catalog_uuid):catalog_uuid",
+      "catalog_files_unique_version": "1:c:0:CREATE UNIQUE INDEX catalog_files_unique_version ON catalog_files(catalog_uuid, kind, path, sha256):catalog_uuid,kind,path,sha256"
+    }
+  },
+  "catalog_playlist_tracks": {
+    "Columns": [
+      {
+        "Name": "catalog_track_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "catalog_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "playlist_uuid",
+        "Primary": 1,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "position",
+        "Primary": 2,
+        "Required": 1,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"catalog_tracks\",\"catalog_uuid\",\"catalog_uuid\",\"NO ACTION\",\"RESTRICT\",\"NONE\"],[0,1,\"catalog_tracks\",\"catalog_track_uuid\",\"uuid\",\"NO ACTION\",\"RESTRICT\",\"NONE\"],[1,0,\"catalog_playlists\",\"catalog_uuid\",\"catalog_uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"],[1,1,\"catalog_playlists\",\"playlist_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"]]",
+    "Indexes": {
+      "catalog_playlist_tracks_catalog_track": "0:c:0:CREATE INDEX catalog_playlist_tracks_catalog_track ON catalog_playlist_tracks(catalog_track_uuid):catalog_track_uuid",
+      "sqlite_autoindex_catalog_playlist_tracks_1": "1:pk:0::playlist_uuid,position"
+    }
+  },
+  "catalog_playlists": {
+    "Columns": [
+      {
+        "Name": "catalog_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "name",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "parent_uuid",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "position",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "uuid",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"catalog_playlists\",\"catalog_uuid\",\"catalog_uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"],[0,1,\"catalog_playlists\",\"parent_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"],[1,0,\"catalogs\",\"catalog_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"]]",
+    "Indexes": {
+      "catalog_playlists_catalog_uuid_unique": "1:c:0:CREATE UNIQUE INDEX catalog_playlists_catalog_uuid_unique ON catalog_playlists(catalog_uuid, uuid):catalog_uuid,uuid",
+      "catalog_playlists_tree": "0:c:0:CREATE INDEX catalog_playlists_tree ON catalog_playlists(catalog_uuid, parent_uuid, position):catalog_uuid,parent_uuid,position",
+      "sqlite_autoindex_catalog_playlists_1": "1:pk:0::uuid"
+    }
+  },
+  "catalog_tracks": {
+    "Columns": [
+      {
+        "Name": "added_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "album",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "album_artist",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "artist",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "audio_fingerprint",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "audio_sha256",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "bitrate",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "catalog_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "color",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "comment",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "composer",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "disc_number",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "duration",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "external_ids",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_match_key",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_path",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_sha256",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_size",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "file_uri",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "genre",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "isrc",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "key",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "mix_name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "observed_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "original_artist",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "play_count",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "provider",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "rating",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "record_label",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "release_date",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "remixer",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "sample_depth",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "sample_rate",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "tempo",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "title",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "track_number",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "track_uuid",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "uuid",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "year",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"tracks\",\"track_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"],[1,0,\"catalogs\",\"catalog_uuid\",\"uuid\",\"NO ACTION\",\"CASCADE\",\"NONE\"]]",
+    "Indexes": {
+      "catalog_tracks_audio_fingerprint": "0:c:1:CREATE INDEX catalog_tracks_audio_fingerprint ON catalog_tracks(audio_fingerprint) WHERE audio_fingerprint IS NOT NULL AND audio_fingerprint \u003c\u003e '':audio_fingerprint",
+      "catalog_tracks_audio_sha256": "0:c:1:CREATE INDEX catalog_tracks_audio_sha256 ON catalog_tracks(audio_sha256) WHERE audio_sha256 IS NOT NULL AND audio_sha256 \u003c\u003e '':audio_sha256",
+      "catalog_tracks_catalog": "0:c:0:CREATE INDEX catalog_tracks_catalog ON catalog_tracks(catalog_uuid):catalog_uuid",
+      "catalog_tracks_catalog_uuid_track_unique": "1:c:0:CREATE UNIQUE INDEX catalog_tracks_catalog_uuid_track_unique ON catalog_tracks(catalog_uuid, uuid, track_uuid):catalog_uuid,uuid,track_uuid",
+      "catalog_tracks_catalog_uuid_unique": "1:c:0:CREATE UNIQUE INDEX catalog_tracks_catalog_uuid_unique ON catalog_tracks(catalog_uuid, uuid):catalog_uuid,uuid",
+      "catalog_tracks_file_match_key": "0:c:1:CREATE INDEX catalog_tracks_file_match_key ON catalog_tracks(file_match_key) WHERE file_match_key IS NOT NULL:file_match_key",
+      "catalog_tracks_file_sha256": "0:c:1:CREATE INDEX catalog_tracks_file_sha256 ON catalog_tracks(file_sha256) WHERE file_sha256 IS NOT NULL AND file_sha256 \u003c\u003e '':file_sha256",
+      "catalog_tracks_file_uri": "0:c:1:CREATE INDEX catalog_tracks_file_uri ON catalog_tracks(catalog_uuid, provider, file_uri) WHERE file_uri IS NOT NULL:catalog_uuid,provider,file_uri",
+      "catalog_tracks_isrc": "0:c:1:CREATE INDEX catalog_tracks_isrc ON catalog_tracks(isrc) WHERE isrc IS NOT NULL AND isrc \u003c\u003e '':isrc",
+      "catalog_tracks_track": "0:c:0:CREATE INDEX catalog_tracks_track ON catalog_tracks(track_uuid):track_uuid",
+      "sqlite_autoindex_catalog_tracks_1": "1:pk:0::uuid"
+    }
+  },
+  "catalogs": {
+    "Columns": [
+      {
+        "Name": "created_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "revision",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "source_audio_path",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "source_audio_sha256",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "source_uri",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "updated_at",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "uuid",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      }
+    ],
+    "ForeignKeys": "[]",
+    "Indexes": {
+      "catalogs_source_uri_unique": "1:c:1:CREATE UNIQUE INDEX catalogs_source_uri_unique ON catalogs(source_uri) WHERE source_uri IS NOT NULL:source_uri",
+      "catalogs_uuid_unique": "1:c:0:CREATE UNIQUE INDEX catalogs_uuid_unique ON catalogs(uuid):uuid"
+    }
+  },
+  "cues": {
+    "Columns": [
+      {
+        "Name": "analysis_id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "color_blue",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "color_code",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "color_green",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "color_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "color_red",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "comment",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "cue_index",
+        "Primary": 2,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "hot_cue",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "list_type",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "loop_denominator",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "loop_numerator",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "loop_time_ms",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "source",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "time_ms",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"analyses\",\"analysis_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "sqlite_autoindex_cues_1": "1:pk:0::analysis_id,cue_index"
+    }
+  },
+  "phrases": {
+    "Columns": [
+      {
+        "Name": "analysis_id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "beat",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "index",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "kind_code",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "mood",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "mood_code",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "phrase_index",
+        "Primary": 2,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "variant_1",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "variant_2",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "variant_3",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"analyses\",\"analysis_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "sqlite_autoindex_phrases_1": "1:pk:0::analysis_id,phrase_index"
+    }
+  },
+  "tracks": {
+    "Columns": [
+      {
+        "Name": "album_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "artist_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "artwork_revision",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "audio_revision",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "bitrate",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "color",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "comment",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "composer_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "content_revision",
+        "Primary": 0,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "date_added",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "disc_number",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "duration",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "file_name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_path",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "file_size",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "genre",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "isrc",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "key",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "mix_name",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "original_artist_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "play_count",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "rating",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "record_label",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "release_date",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "remixer_id",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "sample_depth",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "sample_rate",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "tempo",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "title",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "track_number",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "uuid",
+        "Primary": 1,
+        "Required": 1,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "year",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"artists\",\"remixer_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"],[1,0,\"artists\",\"original_artist_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"],[2,0,\"artists\",\"composer_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"],[3,0,\"artists\",\"artist_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"],[4,0,\"albums\",\"album_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "sqlite_autoindex_tracks_1": "1:pk:0::uuid",
+      "tracks_album_id": "0:c:0:CREATE INDEX tracks_album_id ON tracks(album_id):album_id",
+      "tracks_artist_id": "0:c:0:CREATE INDEX tracks_artist_id ON tracks(artist_id):artist_id",
+      "tracks_composer_id": "0:c:0:CREATE INDEX tracks_composer_id ON tracks(composer_id):composer_id",
+      "tracks_original_artist_id": "0:c:0:CREATE INDEX tracks_original_artist_id ON tracks(original_artist_id):original_artist_id",
+      "tracks_remixer_id": "0:c:0:CREATE INDEX tracks_remixer_id ON tracks(remixer_id):remixer_id"
+    }
+  },
+  "vbr_info": {
+    "Columns": [
+      {
+        "Name": "analysis_id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "entries",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "BLOB"
+      },
+      {
+        "Name": "entry_count",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"analyses\",\"analysis_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {}
+  },
+  "waveforms": {
+    "Columns": [
+      {
+        "Name": "analysis_id",
+        "Primary": 1,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "data",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "BLOB"
+      },
+      {
+        "Name": "entry_bytes",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "entry_count",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "kind",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "rate",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "INTEGER"
+      },
+      {
+        "Name": "source",
+        "Primary": 0,
+        "Required": 0,
+        "Type": "TEXT"
+      },
+      {
+        "Name": "waveform_id",
+        "Primary": 2,
+        "Required": 0,
+        "Type": "INTEGER"
+      }
+    ],
+    "ForeignKeys": "[[0,0,\"analyses\",\"analysis_id\",\"id\",\"NO ACTION\",\"NO ACTION\",\"NONE\"]]",
+    "Indexes": {
+      "sqlite_autoindex_waveforms_1": "1:pk:0::analysis_id,waveform_id"
+    }
+  }
+}

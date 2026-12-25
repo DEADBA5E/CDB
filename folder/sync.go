@@ -34,6 +34,9 @@ func (c Changes) Any() bool { return c.Added+c.Changed+c.Missing+c.Moved+c.Playl
 // ! file_uri becomes NULL, and is recognized when it returns. An unreadable file or playlist entry is
 // ! reported in Changes.Skipped.
 func Sync(ctx context.Context, db *sql.DB, file string) (Changes, error) {
+	if err := cdb.CheckWritable(ctx, db); err != nil {
+		return Changes{}, errors.Wrap(err, "folder")
+	}
 	abs, err := resolve(file)
 	if err != nil {
 		return Changes{}, err

@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 
+	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/cli"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/source"
@@ -73,6 +74,9 @@ func open(ctx context.Context, args []string, out string) (string, *sql.DB, fold
 			return "", nil, folder.Changes{}, err
 		}
 		if sources[0].Music == "" {
+			if err := checkWritable(ctx, sources[0].Library); err != nil {
+				return "", nil, folder.Changes{}, err
+			}
 			return "", nil, folder.Changes{}, errors.Newf("%s has no music to import; use -o to import a folder into it", sources[0].Library)
 		}
 		db, changes, err := sources[0].Sync(ctx)
@@ -88,4 +92,12 @@ func open(ctx context.Context, args []string, out string) (string, *sql.DB, fold
 	}
 	db, changes, err := source.Source{Library: out, Music: music}.Sync(ctx)
 	return out, db, changes, err
+}
+
+func checkWritable(ctx context.Context, library string) error {
+	db, err := cdb.OpenQuick(ctx, library)
+	if err != nil {
+		return err
+	}
+	return errors.Wrapf(errors.CombineErrors(cdb.CheckWritable(ctx, db), db.Close()), "%s", library)
 }

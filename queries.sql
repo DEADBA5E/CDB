@@ -188,3 +188,20 @@ SELECT * FROM cues WHERE analysis_uuid = ? ORDER BY cue_index;
 
 -- name: ListAnalysisPhrases :many
 SELECT * FROM phrases WHERE analysis_uuid = ? ORDER BY phrase_index;
+
+-- name: InsertActivity :exec
+INSERT INTO activities (applied_at, artifact_uri, created_at, dest_json, error, operation, options_json, src_json, status, summary_json, undone_at, uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: ListActivities :many
+SELECT * FROM activities ORDER BY rowid;
+
+-- name: InsertActivityChange :exec
+INSERT INTO activity_changes (action, activity_uuid, after_json, before_json, change_index, key_json, table_name)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: ListAllActivityChanges :many
+SELECT * FROM activity_changes ORDER BY rowid;
+
+-- name: ListActivityChanges :many
+SELECT * FROM activity_changes WHERE activity_uuid = ? ORDER BY change_index;

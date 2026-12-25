@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/internal/v1test"
 	"github.com/stretchr/testify/require"
 )
 
@@ -66,6 +67,30 @@ func TestImport(t *testing.T) {
 				got, err := cdb.Load(t.Context(), db)
 				require.NoError(t, err)
 				require.Len(t, got.CatalogPlaylists, 1)
+			})
+		}
+	})
+
+	t.Run("version 1 library", func(t *testing.T) {
+		for _, tc := range []struct {
+			args []string
+			name string
+		}{
+			{args: []string{"import"}, name: "library"},
+			{args: []string{"import", music, "-o"}, name: "named library"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				v1 := v1test.File(t, "../..", "")
+				before, err := os.ReadFile(v1)
+				require.NoError(t, err)
+				code, stdout, stderr := run(t, append(tc.args, v1)...)
+				require.Equal(t, 1, code)
+				require.Empty(t, stdout)
+				require.Contains(t, stderr, "cdb schema 1 is read-only")
+				require.NotContains(t, stderr, "use -o")
+				after, err := os.ReadFile(v1)
+				require.NoError(t, err)
+				require.Equal(t, before, after)
 			})
 		}
 	})

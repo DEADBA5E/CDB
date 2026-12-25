@@ -8,9 +8,22 @@ CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and sou
 
 ## Version
 
-This specification is version 1. A CDB file records its schema version in SQLite `PRAGMA user_version`, and `user_version` equals the last applied [Goose](https://github.com/pressly/goose) migration in `goose_db_version`.
+This specification is version 2. A CDB file records its schema version in SQLite `PRAGMA user_version`, and `user_version` equals the last applied [Goose](https://github.com/pressly/goose) migration in `goose_db_version`.
 
-Version 1 is the schema in [`migrations/00001_schema.sql`](../migrations/00001_schema.sql), which started as [deadcatalog](https://github.com/nzoschke/deadcatalog)'s catalog schema. It is pre-release and may still change in place; there is no migration path for pre-release files. After 1.0, applied migrations are immutable: later versions append forward migrations and must preserve the populated [baseline fixture](../testdata/baseline/data.sql). Readers and writers reject files whose version, columns, foreign keys or indexes don't match a version they support, without changing them.
+Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql). It is pre-release and may still change in place; there is no migration path for pre-release files. After 1.0, applied migrations are immutable: later versions append forward migrations and must preserve the populated [baseline fixture](../testdata/baseline/data.sql). Readers and writers reject files whose version, columns, foreign keys or indexes don't match a version they support, without changing them.
+
+### Version 1
+
+Version 1 is the schema in [`v1/schema.sql`](../v1/schema.sql), which [deadcatalog](https://github.com/nzoschke/deadcatalog) 0.4 to 0.9 and [DEADCA7](https://github.com/csquared/deadca7) wrote. The Go package opens these files read-only and never changes them, so it rejects one that SQLite must first repair after an interrupted write. The views in [`v1/views.sql`](../v1/views.sql) give their tables the names and columns of version 2, with these differences:
+
+- An analysis has no tempo, key or loudness of its own.
+- Beat times are whole milliseconds.
+- The UUIDs of artists, albums and catalog files are made from the file's integer IDs, so they mean nothing in another file.
+- The main catalog's UUID is `main`.
+- `tracks.file_path` can be absolute, and a source observation without a path has its track's.
+- Activity changes hold version 1 column names and integer IDs.
+
+Files with other schemas that are marked version 1 or 2, from before deadcatalog 0.4 or CDB 0.4, are rejected.
 
 ## Engine
 
@@ -77,6 +90,7 @@ flowchart TB
   catalog_playlists -->|"catalog_uuid"| catalogs
   catalog_playlist_tracks -->|"catalog_uuid, playlist_uuid"| catalog_playlists
   catalog_playlist_tracks -->|"catalog_uuid, catalog_track_uuid"| catalog_tracks
+  activity_changes -->|"activity_uuid"| activities
 ```
 
 ### `catalogs`
@@ -358,7 +372,44 @@ Ordered entries of a playlist. A track can appear more than once.
 | `playlist_uuid` | TEXT, primary key | Playlist that contains this entry. |
 | `position` | INTEGER, primary key | Sort position inside the playlist. |
 
+### `activities`
+
+History of the operations tools ran on the library, such as an import or an analysis.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `applied_at` | DATETIME | When the operation was applied. |
+| `artifact_uri` | TEXT | File or folder the operation wrote outside the library, when there is one. |
+| `created_at` | DATETIME, required | When the operation was planned. |
+| `dest_json` | TEXT, required | What the operation changed, as a JSON object with kind, uri and uuid. |
+| `error` | TEXT | Why the operation failed. |
+| `operation` | TEXT, required | Type of operation, such as add, update or join. |
+| `options_json` | TEXT | Options the operation ran with, as a JSON object, such as {"action":"analyze"}. |
+| `src_json` | TEXT, required | What the operation read from, as a JSON array of objects like dest_json. |
+| `status` | TEXT, required | State of the operation: planned, running, applied, undone or failed. |
+| `summary_json` | TEXT, required | Counts of the rows changed, as a JSON object. |
+| `undone_at` | DATETIME | When the operation was undone. |
+| `uuid` | TEXT, primary key | Activity identifier. |
+
+### `activity_changes`
+
+Rows an activity changed, in order.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `action` | TEXT, required | What happened to the row, such as insert, update or delete. |
+| `activity_uuid` | TEXT, primary key | Activity that made the change. |
+| `after_json` | TEXT | The row after an update, as a JSON object; null for an insert. |
+| `before_json` | TEXT | Values an update or delete replaced, as a JSON object. |
+| `change_index` | INTEGER, primary key | Order of the change within the activity, from 0. |
+| `key_json` | TEXT | Primary key of the row, as a JSON object of column names and values. |
+| `table_name` | TEXT | Table of the row. |
+
 <!-- /schema -->
+
+## Activities
+
+`activities` and `activity_changes` are the history of what tools did to a library. An insert records only the row's key; an update or delete also records the values it replaced. Tools may write activities but don't have to, so a library's history can have gaps.
 
 ## Playlist files
 

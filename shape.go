@@ -2,6 +2,8 @@ package cdb
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"strings"
@@ -37,59 +39,72 @@ var baseShape = sync.OnceValues(func() (shape, error) {
 	return readShape(context.Background(), db)
 })
 
+var v1Shape = sync.OnceValues(func() (shape, error) {
+	var s shape
+	err := json.Unmarshal(v1ShapeJSON, &s)
+	return s, errors.Wrap(err, "cdb: version 1 shape")
+})
+
+const shapeTables = "WITH t AS MATERIALIZED (SELECT name FROM main.sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version') "
+
 func readShape(ctx context.Context, db DBTX) (shape, error) {
-	names, err := queryStrings(ctx, db, "SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version'")
+	s := shape{}
+	err := queryEach(ctx, db, shapeTables+`SELECT t.name,c.name,c.type,c."notnull",c.pk FROM t JOIN pragma_table_info(t.name,'main') c ORDER BY t.name,c.name`, func(rows *sql.Rows) error {
+		var name string
+		var c column
+		if err := rows.Scan(&name, &c.Name, &c.Type, &c.Required, &c.Primary); err != nil {
+			return err
+		}
+		t, ok := s[name]
+		if !ok {
+			t.Indexes = map[string]string{}
+		}
+		t.Columns = append(t.Columns, c)
+		s[name] = t
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	s := shape{}
-	for _, name := range names {
-		t := table{Indexes: map[string]string{}}
-		rows, err := db.QueryContext(ctx, `SELECT name,type,"notnull",pk FROM pragma_table_info(?) ORDER BY name`, name)
-		if err != nil {
-			return nil, err
+	err = queryEach(ctx, db, shapeTables+`SELECT name,(SELECT json_group_array(json_array(id,seq,"table","from","to",on_update,on_delete,match)) FROM pragma_foreign_key_list(t.name,'main')) FROM t`, func(rows *sql.Rows) error {
+		var foreignKeys, name string
+		if err := rows.Scan(&name, &foreignKeys); err != nil {
+			return err
 		}
-		for rows.Next() {
-			var c column
-			if err := rows.Scan(&c.Name, &c.Type, &c.Required, &c.Primary); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			t.Columns = append(t.Columns, c)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return nil, err
-		}
-		if err := db.QueryRowContext(ctx, `SELECT json_group_array(json_array(id,seq,"table","from","to",on_update,on_delete,match)) FROM pragma_foreign_key_list(?)`, name).Scan(&t.ForeignKeys); err != nil {
-			return nil, err
-		}
-		rows, err = db.QueryContext(ctx, `SELECT i.name,i."unique",i.origin,i.partial,coalesce(s.sql,''),(SELECT group_concat(name,',') FROM pragma_index_info(i.name)) FROM pragma_index_list(?) i JOIN sqlite_schema s ON s.name=i.name ORDER BY i.name`, name)
-		if err != nil {
-			return nil, err
-		}
-		for rows.Next() {
-			var index, origin, sql, columns string
-			var partial, unique int
-			if err := rows.Scan(&index, &unique, &origin, &partial, &sql, &columns); err != nil {
-				rows.Close()
-				return nil, err
-			}
-			t.Indexes[index] = fmt.Sprintf("%d:%s:%d:%s:%s", unique, origin, partial, strings.Join(strings.Fields(sql), " "), columns)
-		}
-		err = rows.Err()
-		rows.Close()
-		if err != nil {
-			return nil, err
-		}
+		t := s[name]
+		t.ForeignKeys = foreignKeys
 		s[name] = t
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	err = queryEach(ctx, db, shapeTables+`,x AS MATERIALIZED (SELECT name,sql FROM main.sqlite_schema WHERE type='index')
+SELECT t.name,i.name,i."unique",i.origin,i.partial,coalesce(x.sql,''),(SELECT group_concat(name,',') FROM pragma_index_info(i.name,'main')) FROM t JOIN pragma_index_list(t.name,'main') i JOIN x ON x.name=i.name`, func(rows *sql.Rows) error {
+		var name, index, origin, statement, columns string
+		var partial, unique int
+		if err := rows.Scan(&name, &index, &unique, &origin, &partial, &statement, &columns); err != nil {
+			return err
+		}
+		s[name].Indexes[index] = fmt.Sprintf("%d:%s:%d:%s:%s", unique, origin, partial, strings.Join(strings.Fields(statement), " "), columns)
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 	return s, nil
 }
 
 func validateShape(ctx context.Context, db DBTX) error {
-	expected, err := baseShape()
+	version, err := userVersion(ctx, db)
+	if err != nil {
+		return err
+	}
+	expect := baseShape
+	if version == v1Version {
+		expect = v1Shape
+	}
+	expected, err := expect()
 	if err != nil {
 		return err
 	}
@@ -114,19 +129,16 @@ func validateShape(ctx context.Context, db DBTX) error {
 	return nil
 }
 
-func queryStrings(ctx context.Context, db DBTX, query string) ([]string, error) {
+func queryEach(ctx context.Context, db DBTX, query string, f func(rows *sql.Rows) error) error {
 	rows, err := db.QueryContext(ctx, query)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer rows.Close()
-	var out []string
 	for rows.Next() {
-		var s string
-		if err := rows.Scan(&s); err != nil {
-			return nil, err
+		if err := f(rows); err != nil {
+			return err
 		}
-		out = append(out, s)
 	}
-	return out, rows.Err()
+	return rows.Err()
 }

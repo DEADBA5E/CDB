@@ -29,7 +29,7 @@ sqlite3 -header -column ~/Music/main.cdb "
 
 [doc/spec.md](doc/spec.md) describes every table and column, and so does `.schema` in `sqlite3`.
 
-> Version 1 is pre-release. The schema can still change, with no migration path for existing files.
+> Version 2 is pre-release. The schema can still change, with no migration path for existing files. Version 1 files, from DEADCA7 and deadcatalog, open read-only.
 
 ### Use it from Go
 

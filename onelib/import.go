@@ -15,6 +15,9 @@ import (
 )
 
 func Import(ctx context.Context, db *sql.DB, root string) (cdb.Catalog, error) {
+	if err := cdb.CheckWritable(ctx, db); err != nil {
+		return cdb.Catalog{}, errors.Wrap(err, "onelib")
+	}
 	t, err := ReadFile(ctx, filepath.Join(root, LibraryPath))
 	if err != nil {
 		return cdb.Catalog{}, err
