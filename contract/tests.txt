@@ -88,6 +88,7 @@ github.com/DEADBA5E/CDB/folder_test
     removed then renamed
     reordered in the library
     reordered then a file arrives
+    version 1 library
 github.com/DEADBA5E/CDB/internal/artwork_test
   TestFit
     formats
@@ -117,6 +118,8 @@ github.com/DEADBA5E/CDB/internal/command
       other file
       swapped
     version 1 library
+      library
+      named library
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt
@@ -128,6 +131,8 @@ github.com/DEADBA5E/CDB/onelib_test
       b2.jpg
       b2_m.jpg
     tracks
+  TestImport
+    version 1 library
   TestNative
     files
       empty data
@@ -256,7 +261,17 @@ github.com/DEADBA5E/CDB_test
       number
       timestamp
   TestV1
+    cancelled
     every connection
+    leaves an interrupted write
+      open
+      quick
+      quick write
+      read only
+    leaves pending writes
+      open
+      quick
+      read only
     migrate rejects
     opens unchanged
       open
@@ -270,3 +285,7 @@ github.com/DEADBA5E/CDB_test
       earlier version 2
       no analysis uuid
     shape
+    writes reject
+      move playlist track
+      save
+      set playlist tracks

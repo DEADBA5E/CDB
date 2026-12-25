@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"embed"
+	"encoding/binary"
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -40,29 +42,71 @@ func OpenQuick(ctx context.Context, path string) (*sql.DB, error) {
 }
 
 func open(ctx context.Context, path, mode string, check func(context.Context, *sql.DB) error) (*sql.DB, error) {
-	db, err := openFile(path, mode)
+	db, err := connect(ctx, path, mode)
 	if err != nil {
-		return nil, err
+		return nil, errors.Wrapf(err, "%s", path)
 	}
-	version, err := userVersion(ctx, db)
-	if err == nil && version == v1Version && mode == "rw" {
-		err = errV1ReadOnly
-	} else if err == nil && version == v1Version {
-		if err := db.Close(); err != nil {
-			return nil, errors.Wrapf(err, "%s", path)
-		}
-		if db, err = openV1(path); err != nil {
-			return nil, err
-		}
-	}
-	if err == nil {
-		err = check(ctx, db)
-	}
-	if err != nil {
+	if err := check(ctx, db); err != nil {
 		_ = db.Close()
 		return nil, errors.Wrapf(err, "%s", path)
 	}
 	return db, nil
+}
+
+// ! connect reads the version through a read-only connection first, since closing a writable one can
+// ! merge a leftover write-ahead log into a version 1 file. Only a file that is missing, or that an
+// ! interrupted write left to repair and isn't version 1, needs the connection of the mode asked for.
+func connect(ctx context.Context, path, mode string) (*sql.DB, error) {
+	version, err := probe(ctx, path)
+	switch code := sqliteCode(err); {
+	case err == nil && version == v1Version && mode == "rw":
+		return nil, errV1ReadOnly
+	case err == nil && version == v1Version:
+		return openV1(path)
+	case code == codeReadOnly && headerVersion(path) == v1Version:
+		return nil, errors.Wrap(err, "cdb schema 1 can't be read without changing it")
+	case err != nil && (mode == "ro" || code != codeReadOnly && code != codeCannotOpen):
+		return nil, err
+	}
+	return openFile(path, mode)
+}
+
+func probe(ctx context.Context, path string) (int64, error) {
+	db, err := openFile(path, "ro")
+	if err != nil {
+		return 0, err
+	}
+	version, err := userVersion(ctx, db)
+	return version, errors.CombineErrors(err, db.Close())
+}
+
+const (
+	codeCannotOpen = 14
+	codeReadOnly   = 8
+)
+
+func sqliteCode(err error) int {
+	var sqlite interface{ Code() int }
+	if !errors.As(err, &sqlite) {
+		return 0
+	}
+	return sqlite.Code() & 0xff
+}
+
+// ! headerVersion is only for a file SQLite can't read and nothing is writing: closing the file drops the
+// ! locks that this process's connections have on it.
+func headerVersion(path string) int64 {
+	const offset = 60
+	f, err := os.Open(path)
+	if err != nil {
+		return 0
+	}
+	defer f.Close()
+	var b [4]byte
+	if _, err := f.ReadAt(b[:], offset); err != nil {
+		return 0
+	}
+	return int64(binary.BigEndian.Uint32(b[:]))
 }
 
 // ! OpenQuickWrite is OpenQuick for changing a library that already exists. Its transactions take the

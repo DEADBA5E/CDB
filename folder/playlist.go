@@ -317,6 +317,9 @@ func WritePlaylist(ctx context.Context, db *sql.DB, uuid string) error {
 		return err
 	}
 	defer tx.Rollback()
+	if err := cdb.CheckWritable(ctx, tx); err != nil {
+		return errors.Wrap(err, "folder")
+	}
 	q := cdb.New(tx)
 	p, err := q.GetCatalogPlaylist(ctx, uuid)
 	if err != nil {

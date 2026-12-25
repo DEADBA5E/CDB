@@ -74,6 +74,9 @@ func Save(ctx context.Context, db *sql.DB, lib Library) error {
 }
 
 func SaveTx(ctx context.Context, tx *sql.Tx, lib Library) error {
+	if err := CheckWritable(ctx, tx); err != nil {
+		return errors.Wrap(err, "cdb: save")
+	}
 	q := New(tx)
 	insert := func(table string, n int, f func(i int) error) func() error {
 		return func() error {

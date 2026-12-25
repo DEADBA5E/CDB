@@ -41,7 +41,8 @@ var baseShape = sync.OnceValues(func() (shape, error) {
 
 var v1Shape = sync.OnceValues(func() (shape, error) {
 	var s shape
-	return s, errors.Wrap(json.Unmarshal(v1ShapeJSON, &s), "cdb: version 1 shape")
+	err := json.Unmarshal(v1ShapeJSON, &s)
+	return s, errors.Wrap(err, "cdb: version 1 shape")
 })
 
 const shapeTables = "WITH t AS MATERIALIZED (SELECT name FROM main.sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name <> 'goose_db_version') "

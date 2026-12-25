@@ -14,7 +14,7 @@ Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_s
 
 ### Version 1
 
-Version 1 is the schema in [`v1/schema.sql`](../v1/schema.sql), which [deadcatalog](https://github.com/nzoschke/deadcatalog) 0.4 to 0.9 and [DEADCA7](https://github.com/csquared/deadca7) wrote. The Go package opens these files read-only and never upgrades them. The views in [`v1/views.sql`](../v1/views.sql) give their tables the names and columns of version 2, with these differences:
+Version 1 is the schema in [`v1/schema.sql`](../v1/schema.sql), which [deadcatalog](https://github.com/nzoschke/deadcatalog) 0.4 to 0.9 and [DEADCA7](https://github.com/csquared/deadca7) wrote. The Go package opens these files read-only and never changes them, so it rejects one that SQLite must first repair after an interrupted write. The views in [`v1/views.sql`](../v1/views.sql) give their tables the names and columns of version 2, with these differences:
 
 - An analysis has no tempo, key or loudness of its own.
 - Beat times are whole milliseconds.
