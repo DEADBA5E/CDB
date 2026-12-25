@@ -196,6 +196,9 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 -- name: ListActivities :many
 SELECT * FROM activities ORDER BY rowid;
 
+-- name: SetActivityStatus :exec
+UPDATE activities SET status = ?, undone_at = ? WHERE uuid = ?;
+
 -- name: InsertActivityChange :exec
 INSERT INTO activity_changes (action, activity_uuid, after_json, before_json, change_index, key_json, table_name)
 VALUES (?, ?, ?, ?, ?, ?, ?);

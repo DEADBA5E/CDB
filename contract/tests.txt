@@ -240,6 +240,7 @@ github.com/DEADBA5E/CDB_test
     quick write
     quick write creates nothing
     summaries
+    undo an activity
   TestSetPlaylistTracks
     can't hold tracks
       folder
