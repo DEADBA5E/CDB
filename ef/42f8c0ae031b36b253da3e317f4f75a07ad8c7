@@ -1,0 +1,11 @@
+{
+  "base": "7e74780aa10b92a3d46254edbfac665b85135607",
+  "commit": "ca15a7f5ff0cf2b89533b1ecb9d1ee42a2832a45",
+  "cost_usd": 0.2509791,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "The version 1 view now reports analysis file kinds dat, ext and twoex as DAT, EXT and 2EX, matching the version 2 schema and what the OneLibrary export looks for. The change is small, tested and safe; I read the code but did not run the tests.",
+  "tree": "ef42f8c0ae031b36b253da3e317f4f75a07ad8c7",
+  "version": 1
+}
