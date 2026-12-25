@@ -45,7 +45,8 @@ FROM main.analyses;
 
 -- Waveform rows that aren't waveforms in version 2 are kept as files of the analysis.
 CREATE TEMP VIEW analysis_files AS
-SELECT f.rowid AS rowid, a.uuid AS analysis_uuid, f.data, f.kind, f.path, f.sha256
+SELECT f.rowid AS rowid, a.uuid AS analysis_uuid, f.data,
+  CASE f.kind WHEN 'dat' THEN 'DAT' WHEN 'ext' THEN 'EXT' WHEN 'twoex' THEN '2EX' ELSE f.kind END AS kind, f.path, f.sha256
 FROM main.analysis_files f JOIN main.analyses a ON a.id = f.analysis_id
 UNION ALL
 SELECT w.rowid AS rowid, a.uuid AS analysis_uuid, w.data, w.kind, NULL AS path, NULL AS sha256
