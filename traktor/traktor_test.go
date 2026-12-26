@@ -418,7 +418,7 @@ func TestToCDB(t *testing.T) {
 		require.Equal(t, []traktor.PlaylistEntry{
 			{Key: "Macintosh HD/:Users/:dj/:Music/:never.mp3", Playlist: "Sets/Friday", Reason: traktor.SkipUnknown},
 		}, skipped.PlaylistEntries)
-		require.Equal(t, []string{"Sets/Fast"}, skipped.SmartPlaylists)
+		require.Equal(t, []string{"Fast"}, skipped.SmartPlaylists, "by name, as the iTunes import reports them")
 	})
 	t.Run("cues", func(t *testing.T) {
 		require.Len(t, lib.Analyses, 3)

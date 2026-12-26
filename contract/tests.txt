@@ -140,6 +140,7 @@ github.com/DEADBA5E/CDB/internal/command
     verbose
   TestImportTraktor
     analyze
+    analyze with the files gone
     imports
     no maps
     rejects
@@ -149,6 +150,7 @@ github.com/DEADBA5E/CDB/internal/command
       missing collection
       no library
     runs again
+    track with no file
     verbose
 github.com/DEADBA5E/CDB/internal/names_test
   TestBelow

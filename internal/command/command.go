@@ -112,7 +112,7 @@ func (t tool) sync(ctx context.Context, args []string, out string, analyze bool)
 	fmt.Fprintf(t.out, "%s\n  %d files added, %d changed, %d moved, %d missing, %d unchanged; %d playlists updated\n", library, changes.Added, changes.Changed, changes.Moved, changes.Missing, changes.Unchanged, changes.Playlists)
 	failed := len(changes.Skipped) > 0
 	if analyze {
-		err := t.analyze(ctx, library, true)
+		err := t.analyze(ctx, library, "")
 		failed = failed || errors.Is(err, cli.ErrReported)
 		if err != nil && !errors.Is(err, cli.ErrReported) {
 			return err

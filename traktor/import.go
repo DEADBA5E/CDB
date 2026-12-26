@@ -547,7 +547,7 @@ func (im *importer) playlists(nodes []Node, parent *string, folder string) {
 			name = folder + "/" + n.Name
 		}
 		if n.Kind == NodeSmartlist {
-			im.skipped.SmartPlaylists = append(im.skipped.SmartPlaylists, name)
+			im.skipped.SmartPlaylists = append(im.skipped.SmartPlaylists, n.Name)
 			continue
 		}
 		cp := cdb.CatalogPlaylist{CatalogUuid: im.catalog.Uuid, Kind: n.Kind, Name: n.Name, ParentUuid: parent, Uuid: cdb.NewUUID()}

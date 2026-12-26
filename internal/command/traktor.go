@@ -14,7 +14,7 @@ import (
 
 var traktorSkips = []struct{ many, one, reason string }{
 	{many: "duplicates", one: "duplicate", reason: traktor.SkipDuplicate},
-	{many: "entries with no file", one: "entry with no file", reason: traktor.SkipNoLocation},
+	{many: "tracks with no file", one: "track with no file", reason: traktor.SkipNoLocation},
 }
 
 var traktorNoFile = []struct{ many, one, reason string }{
@@ -31,7 +31,7 @@ func (t tool) traktor(ctx context.Context, nml, out string, maps []traktor.Map, 
 	}
 	opts := traktor.Options{Maps: maps, Root: filepath.Dir(abs)}
 	var skipped traktor.Skipped
-	return t.importFile(ctx, nml, out, analyze, traktor.ErrImported, func(db *sql.DB) (c cdb.Catalog, err error) {
+	return t.importFile(ctx, nml, out, analyze, traktor.ErrImported, "keep the library in the folder the collection was imported into", func(db *sql.DB) (c cdb.Catalog, err error) {
 		c, skipped, err = traktor.Import(ctx, db, nml, opts)
 		return c, err
 	}, func() { t.traktorSkipped(skipped, verbose) })

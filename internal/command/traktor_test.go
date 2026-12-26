@@ -78,6 +78,20 @@ func TestImportTraktor(t *testing.T) {
 		require.Contains(t, stdout, "  missing files:\n    Nobody - Gone ("+filepath.Join(folder, "Music", "gone.mp3")+")\n    On the disk ("+filepath.Join(folder, "Disk", "Crates", "disk.wav")+")\n")
 		require.Contains(t, stdout, "  files outside the library folder:\n    Elsewhere ("+filepath.FromSlash("/Users/dj/Downloads/away.mp3")+")\n")
 		require.Contains(t, stdout, "    Sets/Friday: Macintosh HD/:Users/:dj/:Music/:never.mp3 (unknown)\n")
+		require.Contains(t, stdout, "  smart playlists:\n    Fast\n", "smart playlists go by name, as in an XML import")
+	})
+
+	t.Run("track with no file", func(t *testing.T) {
+		folder := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(folder, "a.mp3"), nil, 0o644))
+		nml := filepath.Join(t.TempDir(), "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<NML VERSION="19"><COLLECTION>`+
+			`<ENTRY TITLE="Here"><LOCATION DIR="/:Users/:dj/:" FILE="a.mp3" VOLUME="HD"></LOCATION></ENTRY>`+
+			`<ENTRY TITLE="Nowhere"><LOCATION DIR="/:Users/:dj/:" VOLUME="HD"></LOCATION></ENTRY>`+
+			`</COLLECTION></NML>`), 0o644))
+		code, stdout, stderr := run(t, "import", "-v", "-o", filepath.Join(folder, "main.cdb"), "-map", "/Users/dj="+folder, nml)
+		require.Zero(t, code, stderr)
+		require.Contains(t, stdout, "  skipped 1 track with no file\n  tracks with no file:\n    Nowhere (HD/:Users/:dj/:)\n", "worded as in an XML import")
 	})
 
 	t.Run("no maps", func(t *testing.T) {
@@ -100,6 +114,18 @@ func TestImportTraktor(t *testing.T) {
 		music := t.TempDir()
 		require.NoError(t, os.WriteFile(filepath.Join(music, "a.mp3"), []byte("not audio"), 0o644))
 		require.Zero(t, tool.Run(t.Context(), []string{"import", "-o", filepath.Join(t.TempDir(), "main.cdb"), music}, &out, &errs), "the -map of the first run is gone: %s", errs.String())
+	})
+
+	t.Run("analyze with the files gone", func(t *testing.T) {
+		fakePath(t)
+		folder, lib, maps := library(t)
+		code, _, stderr := run(t, append([]string{"import", "-o", lib, fixture}, maps...)...)
+		require.Zero(t, code, stderr)
+		require.NoError(t, os.RemoveAll(filepath.Join(folder, "Music")))
+		code, stdout, stderr := run(t, append([]string{"import", "-analyze", "-o", lib, fixture}, maps...)...)
+		require.Zero(t, code)
+		require.NotContains(t, stdout, "analyzing")
+		require.Equal(t, "cdb: no track files under "+folder+" to analyze; keep the library in the folder the collection was imported into\n", stderr)
 	})
 
 	t.Run("analyze", func(t *testing.T) {
