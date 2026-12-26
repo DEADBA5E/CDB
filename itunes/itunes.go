@@ -127,6 +127,10 @@ func Read(ctx context.Context, r io.Reader) (Library, error) {
 	if !ok {
 		return Library{}, errors.New("itunes: library is not a dictionary")
 	}
+	tracks, ok := root["Tracks"].(dict)
+	if !ok {
+		return Library{}, errors.New("itunes: not an iTunes library: it has no Tracks dictionary")
+	}
 	l := Library{
 		ApplicationVersion: root.str("Application Version"),
 		Coerced:            coerced,
@@ -134,7 +138,7 @@ func Read(ctx context.Context, r io.Reader) (Library, error) {
 		MusicFolder:        root.str("Music Folder"),
 		PersistentID:       root.str("Library Persistent ID"),
 	}
-	for _, v := range root.dict("Tracks") {
+	for _, v := range tracks {
 		if d, ok := v.(dict); ok {
 			l.Tracks = append(l.Tracks, track(d))
 		}
@@ -217,7 +221,7 @@ func playlist(d dict) Playlist {
 		p.BuiltIn = p.BuiltIn || d.bool(flag)
 	}
 	for _, v := range d.array("Playlist Items") {
-		if item, ok := v.(dict); ok {
+		if item, ok := v.(dict); ok && item.int("Track ID") != 0 {
 			p.Items = append(p.Items, item.int("Track ID"))
 		}
 	}

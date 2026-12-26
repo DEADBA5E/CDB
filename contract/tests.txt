@@ -140,8 +140,11 @@ github.com/DEADBA5E/CDB/itunes
       control character
       date without zone
       empty integer
+      hexadecimal reference to a control character
       integer out of range
       invalid utf-8
+      reference out of range
+      reference to a control character
     errors
       element in text
       missing value
@@ -156,6 +159,8 @@ github.com/DEADBA5E/CDB/itunes_test
     case and normalization
   TestImport
     already imported
+    copy or link of an imported library
+    library with other tracks
     valid library
     windows source
   TestPlaylistKeys
@@ -166,6 +171,7 @@ github.com/DEADBA5E/CDB/itunes_test
     audiobooks playlist
     coerced values
     header
+    not a library
     paths
       bad percent escape
       beside music folder in other case
@@ -226,6 +232,7 @@ github.com/DEADBA5E/CDB/itunes_test
     parents first
     paths
     playlist tree
+    tracks without an id
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt

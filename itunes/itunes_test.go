@@ -2,6 +2,7 @@ package itunes_test
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -249,11 +250,21 @@ func TestRead(t *testing.T) {
 		require.Equal(t, itunes.SkipAudiobook, l.Tracks[0].SkipReason())
 		require.Empty(t, l.Tracks[1].SkipReason())
 	})
+	t.Run("not a library", func(t *testing.T) {
+		for _, doc := range []string{`<plist><dict/></plist>`, `<plist><dict><key>Tracks</key><array/></dict></plist>`, `<plist><array/></plist>`} {
+			_, err := itunes.Read(t.Context(), strings.NewReader(doc))
+			require.Error(t, err, doc)
+		}
+		l, err := itunes.Read(t.Context(), strings.NewReader(`<plist><dict><key>Tracks</key><dict/></dict></plist>`))
+		require.NoError(t, err)
+		require.Empty(t, l.Tracks)
+	})
 	t.Run("coerced values", func(t *testing.T) {
-		l := decode(t, "<key>1</key><dict><key>Track ID</key><integer>1</integer><key>Name</key><string>a\x01b</string><key>Artist</key><string>c\xffd</string><key>Year</key><integer></integer><key>Size</key><integer>99999999999999999999</integer><key>Date Added</key><date>2016-05-02T22:25:44</date></dict>", "")
-		require.Equal(t, 5, l.Coerced)
+		l := decode(t, "<key>1</key><dict><key>Track ID</key><integer>1</integer><key>Name</key><string>a\x01b</string><key>Artist</key><string>c\xffd</string><key>Comments</key><string>e&#11;f</string><key>Year</key><integer></integer><key>Size</key><integer>99999999999999999999</integer><key>Date Added</key><date>2016-05-02T22:25:44</date></dict>", "")
+		require.Equal(t, 6, l.Coerced)
 		require.Equal(t, "a\uFFFDb", l.Tracks[0].Name)
 		require.Equal(t, "c\uFFFDd", l.Tracks[0].Artist)
+		require.Equal(t, "e\uFFFDf", l.Tracks[0].Comments)
 		require.Zero(t, l.Tracks[0].Year)
 		require.Zero(t, l.Tracks[0].Size)
 		require.True(t, l.Tracks[0].DateAdded.IsZero())
@@ -384,6 +395,19 @@ func TestToCDB(t *testing.T) {
 		}
 	})
 
+	t.Run("tracks without an id", func(t *testing.T) {
+		const audio = `<key>Kind</key><string>MPEG audio file</string><key>Track Type</key><string>File</string>`
+		l := decode(t, `<key>a</key><dict>`+audio+`<key>Name</key><string>no id</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/a.mp3</string></dict>
+			<key>2</key><dict><key>Track ID</key><integer>2</integer>`+audio+`<key>Name</key><string>two</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/b.mp3</string></dict>`,
+			`<dict><key>Name</key><string>Audiobooks</string><key>Distinguished Kind</key><integer>5</integer><key>Playlist Items</key><array><dict/></array></dict>
+			<dict><key>Name</key><string>Set</string><key>Playlist Persistent ID</key><string>S</string><key>Playlist Items</key><array><dict/><dict><key>Track ID</key><integer>2</integer></dict><dict><key>Track ID</key><integer>0</integer></dict></array></dict>`)
+		require.Empty(t, l.Tracks[0].SkipReason())
+		lib := save(t, l)
+		require.Len(t, lib.CatalogTracks, 2)
+		require.Equal(t, tree{"Set": {entries: 1}}, playlistTree(lib))
+		require.Equal(t, lib.CatalogTracks[1].Uuid, lib.CatalogPlaylistTracks[0].CatalogTrackUuid)
+		require.Equal(t, "two", *lib.CatalogTracks[1].Title)
+	})
 }
 
 func TestSkipped(t *testing.T) {
@@ -474,6 +498,7 @@ func TestImport(t *testing.T) {
 		require.Len(t, lib.CatalogTracks, 3)
 		require.Len(t, lib.CatalogPlaylists, 5)
 		require.Len(t, lib.CatalogPlaylistTracks, 4)
+		require.True(t, strings.HasSuffix(*catalog.SourceUri, "/library.xml#BB59FC1E826B9422"), *catalog.SourceUri)
 		for _, ct := range lib.CatalogTracks {
 			require.Equal(t, catalog.Uuid, ct.CatalogUuid)
 		}
@@ -489,6 +514,43 @@ func TestImport(t *testing.T) {
 		require.ErrorIs(t, err, itunes.ErrImported)
 		require.ErrorContains(t, err, "library.xml was already imported into ")
 		require.ErrorContains(t, err, "main.cdb")
+	})
+	t.Run("copy or link of an imported library", func(t *testing.T) {
+		data, err := os.ReadFile(fixture)
+		require.NoError(t, err)
+		abs, err := filepath.Abs(fixture)
+		require.NoError(t, err)
+		dir := t.TempDir()
+		copied, linked := filepath.Join(dir, "copy.xml"), filepath.Join(dir, "link.xml")
+		require.NoError(t, os.WriteFile(copied, data, 0o644))
+		require.NoError(t, os.Symlink(abs, linked))
+		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
+		require.NoError(t, err)
+		t.Cleanup(func() { db.Close() })
+		_, _, err = itunes.Import(t.Context(), db, fixture)
+		require.NoError(t, err)
+		for _, file := range []string{copied, linked} {
+			_, _, err = itunes.Import(t.Context(), db, file)
+			require.ErrorIs(t, err, itunes.ErrImported, file)
+		}
+		var catalogs int
+		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM catalogs").Scan(&catalogs))
+		require.Equal(t, 2, catalogs)
+	})
+	t.Run("library with other tracks", func(t *testing.T) {
+		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
+		require.NoError(t, err)
+		t.Cleanup(func() { db.Close() })
+		other, err := itunes.ToCDB(library([]itunes.Track{song(1)}))
+		require.NoError(t, err)
+		require.NoError(t, cdb.Save(t.Context(), db, other))
+		_, _, err = itunes.Import(t.Context(), db, fixture)
+		require.ErrorIs(t, err, itunes.ErrHasTracks)
+		require.ErrorContains(t, err, "main.cdb already has tracks from another source")
+		require.ErrorContains(t, err, "library.xml into a new library")
+		var tracks int
+		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM tracks").Scan(&tracks))
+		require.Equal(t, 1, tracks)
 	})
 	t.Run("windows source", func(t *testing.T) {
 		lib, err := itunes.ToCDB(itunes.Library{Path: "C:/Users/dj/Music/iTunes/iTunes Library.xml"})

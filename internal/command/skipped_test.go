@@ -33,7 +33,7 @@ func TestImportSkipped(t *testing.T) {
 
 	t.Run("nothing skipped", func(t *testing.T) {
 		xml := filepath.Join(t.TempDir(), "empty.xml")
-		require.NoError(t, os.WriteFile(xml, []byte(`<plist version="1.0"><dict></dict></plist>`), 0o644))
+		require.NoError(t, os.WriteFile(xml, []byte(`<plist version="1.0"><dict><key>Tracks</key><dict/></dict></plist>`), 0o644))
 		require.NotContains(t, imported(t, "-v", xml), "  skipped ")
 	})
 }

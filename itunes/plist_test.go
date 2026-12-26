@@ -85,6 +85,9 @@ func TestPlist(t *testing.T) {
 			{doc: `<data>!!</data>`, name: "bad data", want: dict{}},
 			{doc: "<string>a\x01b</string>", name: "control character", want: dict{"v": "a\uFFFDb"}},
 			{doc: "<string>a\xffb</string>", name: "invalid utf-8", want: dict{"v": "a\uFFFDb"}},
+			{doc: "<string>a&#11;b</string>", name: "reference to a control character", want: dict{"v": "a\uFFFDb"}},
+			{doc: "<string>a&#x0000b;b</string>", name: "hexadecimal reference to a control character", want: dict{"v": "a\uFFFDb"}},
+			{doc: "<string>a&#99999999999;b&amp;#11;&#65;</string>", name: "reference out of range", want: dict{"v": "a\uFFFDb&#11;A"}},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				v, coerced, err := decodePlist(t.Context(), strings.NewReader("<plist><dict><key>v</key>"+tc.doc+"</dict></plist>"))
