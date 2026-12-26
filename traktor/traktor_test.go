@@ -1,0 +1,543 @@
+package traktor_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/traktor"
+	"github.com/stretchr/testify/require"
+)
+
+const fixture = "testdata/collection.nml"
+
+var fixtureFiles = []string{"Music/The Band/Debut/01 Opening & Closing.mp3", "Music/Zoë/AC:DC Covers/Fête.mp3", "Disk/Crates/disk.wav"}
+
+func read(t *testing.T) traktor.Collection {
+	t.Helper()
+	c, err := traktor.ReadFile(t.Context(), fixture)
+	require.NoError(t, err)
+	return c
+}
+
+func touch(t *testing.T, root string, files ...string) {
+	t.Helper()
+	for _, f := range files {
+		p := filepath.Join(root, filepath.FromSlash(f))
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte("audio"), 0o644))
+	}
+}
+
+// ! fixtureOptions makes the files of the fixture that exist in a new library folder, and maps the
+// ! fixture's paths to them.
+func fixtureOptions(t *testing.T) traktor.Options {
+	t.Helper()
+	root := t.TempDir()
+	touch(t, root, fixtureFiles...)
+	return traktor.Options{Maps: []traktor.Map{{New: filepath.Join(root, "Music"), Old: "/Users/dj/Music"}, {New: filepath.Join(root, "Disk"), Old: "My Disk"}}, Root: root}
+}
+
+func toCDB(t *testing.T, c traktor.Collection, opts traktor.Options) (cdb.Library, traktor.Skipped) {
+	t.Helper()
+	lib, skipped, err := traktor.ToCDB(c, opts)
+	require.NoError(t, err)
+	db, err := cdb.OpenMemory(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	require.NoError(t, cdb.Save(t.Context(), db, lib))
+	return lib, skipped
+}
+
+// ! one imports a collection of the single entry e, whose file exists, and returns its track.
+func one(t *testing.T, e traktor.Entry) (cdb.Library, cdb.Track) {
+	t.Helper()
+	root := t.TempDir()
+	touch(t, root, "a.mp3")
+	e.Location = traktor.Location{Dir: "/:", File: "a.mp3", Volume: "HD"}
+	lib, _ := toCDB(t, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+	require.Len(t, lib.Tracks, 1)
+	return lib, lib.Tracks[0]
+}
+
+func TestRead(t *testing.T) {
+	c := read(t)
+	t.Run("header", func(t *testing.T) {
+		abs, err := filepath.Abs(fixture)
+		require.NoError(t, err)
+		require.Equal(t, abs, c.Path)
+		require.Equal(t, "19", c.Version)
+		require.False(t, c.Modified.IsZero())
+		require.Len(t, c.Entries, 7)
+	})
+	t.Run("entry fields", func(t *testing.T) {
+		e := c.Entries[0]
+		require.Len(t, e.Cues, 7)
+		e.Cues = nil
+		require.Equal(t, traktor.Entry{
+			Album:       "Debut",
+			Artist:      "The Band",
+			BPM:         120,
+			Bitrate:     320000,
+			Comment:     "Warm up",
+			Genre:       "Darkwave",
+			ImportDate:  time.Date(2016, 8, 9, 0, 0, 0, 0, time.UTC),
+			Key:         "1m",
+			Label:       "Mute",
+			LastPlayed:  time.Date(2018, 4, 27, 0, 0, 0, 0, time.UTC),
+			Location:    traktor.Location{Dir: "/:Users/:dj/:Music/:The Band/:Debut/:", File: "01 Opening & Closing.mp3", Volume: "Macintosh HD"},
+			MusicalKey:  new(int64(21)),
+			PlayCount:   11,
+			Playtime:    3.6,
+			Ranking:     204,
+			ReleaseDate: time.Date(1993, 4, 12, 0, 0, 0, 0, time.UTC),
+			Remixer:     "Jane Doe",
+			Title:       "Opening & Closing",
+			TrackNumber: 1,
+		}, e)
+	})
+	t.Run("cues", func(t *testing.T) {
+		require.Equal(t, []traktor.Cue{
+			{HotCue: 0, Name: "AutoGrid", Start: 750, Type: traktor.CueTypeGrid},
+			{HotCue: 1, Name: "n.n.", Start: 1000.4, Type: traktor.CueTypeCue},
+			{HotCue: -1, Name: "Drop", Start: 1500, Type: traktor.CueTypeCue},
+			{HotCue: -1, Name: "n.n.", Start: 100, Type: traktor.CueTypeFadeIn},
+			{HotCue: 3, Name: "n.n.", Start: 3000, Type: traktor.CueTypeFadeOut},
+			{HotCue: 2, Name: "n.n.", Start: 500, Type: traktor.CueTypeLoad},
+			{HotCue: 7, Len: 500.5, Name: "Roll", Start: 2000, Type: traktor.CueTypeLoop},
+		}, c.Entries[0].Cues)
+	})
+	t.Run("playlists", func(t *testing.T) {
+		var names []string
+		for _, n := range c.Playlists {
+			names = append(names, n.Name)
+		}
+		require.Equal(t, []string{"Sets", "Empty", "Preparation"}, names, "Traktor's _LOOPS and _RECORDINGS are left out")
+		sets := c.Playlists[0]
+		require.Equal(t, traktor.NodeFolder, sets.Kind)
+		require.Len(t, sets.Children, 3)
+		require.Equal(t, traktor.NodeSmartlist, sets.Children[2].Kind)
+		friday := sets.Children[0]
+		require.Equal(t, traktor.NodePlaylist, friday.Kind)
+		require.Equal(t, "Macintosh HD/:Users/:dj/:Music/:Zoë/:AC/DC Covers/:Fête.mp3", friday.Keys[0])
+		require.Len(t, friday.Keys, 5)
+		require.Empty(t, c.Playlists[1].Keys)
+	})
+	t.Run("not a collection", func(t *testing.T) {
+		for _, doc := range []string{"", "<plist><dict/></plist>", "<NML><COLLECTION>"} {
+			_, err := traktor.Read(t.Context(), strings.NewReader(doc))
+			require.Error(t, err, doc)
+		}
+		c, err := traktor.Read(t.Context(), strings.NewReader(`<NML VERSION="19"></NML>`))
+		require.NoError(t, err)
+		require.Empty(t, c.Entries)
+	})
+}
+
+func TestLocation(t *testing.T) {
+	t.Run("paths", func(t *testing.T) {
+		for _, tc := range []struct {
+			loc  traktor.Location
+			name string
+			path string
+		}{
+			{loc: traktor.Location{Dir: "/:Users/:dj/:", File: "a.mp3", Volume: "Macintosh HD"}, name: "boot volume", path: "/Users/dj/a.mp3"},
+			{loc: traktor.Location{Dir: "/:", File: "a.mp3", Volume: "My Disk"}, name: "volume root", path: "/a.mp3"},
+			{loc: traktor.Location{Dir: "/:Zoë/:Fête/:", File: "Fête.flac"}, name: "unicode", path: "/Zoë/Fête/Fête.flac"},
+			{loc: traktor.Location{Dir: "/:AC/DC/:", File: "Back/Black.mp3"}, name: "slash in a name", path: "/AC:DC/Back:Black.mp3"},
+			{loc: traktor.Location{Dir: "/:Vol: 2/:", File: "a.mp3"}, name: "colon in a name", path: "/Vol: 2/a.mp3"},
+			{loc: traktor.Location{Dir: "/:Users/:dj/:", Volume: "Macintosh HD"}, name: "no file"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				require.Equal(t, tc.path, tc.loc.Path())
+			})
+		}
+	})
+	t.Run("key", func(t *testing.T) {
+		require.Equal(t, "Macintosh HD/:Users/:dj/:a.mp3", traktor.Location{Dir: "/:Users/:dj/:", File: "a.mp3", Volume: "Macintosh HD"}.Key())
+	})
+}
+
+func TestParseMap(t *testing.T) {
+	t.Run("maps", func(t *testing.T) {
+		for _, tc := range []struct {
+			in   string
+			name string
+			want traktor.Map
+		}{
+			{in: "/Users/dj/Music=/Volumes/Music", name: "paths", want: traktor.Map{New: "/Volumes/Music", Old: "/Users/dj/Music"}},
+			{in: "/Users/dj/Music/=/Volumes/Music/", name: "trailing slashes", want: traktor.Map{New: "/Volumes/Music", Old: "/Users/dj/Music"}},
+			{in: "My Disk=/Volumes/My Disk", name: "volume", want: traktor.Map{New: "/Volumes/My Disk", Old: "My Disk"}},
+			{in: "/=/Volumes/Old", name: "root", want: traktor.Map{New: "/Volumes/Old", Old: "/"}},
+			{in: "/a=b=c", name: "equals in new", want: traktor.Map{New: "b=c", Old: "/a"}},
+			{in: "/a", name: "no equals"},
+			{in: "=/b", name: "no old"},
+			{in: "/a=", name: "no new"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				m, err := traktor.ParseMap(tc.in)
+				if tc.want == (traktor.Map{}) {
+					require.Error(t, err)
+					return
+				}
+				require.NoError(t, err)
+				require.Equal(t, tc.want, m)
+			})
+		}
+	})
+}
+
+func TestResolve(t *testing.T) {
+	music := traktor.Location{Dir: "/:Users/:dj/:Music/:", File: "a.mp3", Volume: "Macintosh HD"}
+	disk := traktor.Location{Dir: "/:Crates/:", File: "b.mp3", Volume: "My Disk"}
+	t.Run("paths", func(t *testing.T) {
+		for _, tc := range []struct {
+			loc  traktor.Location
+			maps []traktor.Map
+			name string
+			want string
+		}{
+			{loc: music, name: "no maps", want: "/Users/dj/Music/a.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/new", Old: "/Users/dj"}}, name: "prefix", want: "/new/Music/a.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/first", Old: "/Users/dj/Music"}, {New: "/second", Old: "/Users"}}, name: "first match wins", want: "/first/a.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/second", Old: "/Users"}, {New: "/first", Old: "/Users/dj/Music"}}, name: "order", want: "/second/dj/Music/a.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/new", Old: "/Users/dj/Mus"}}, name: "whole names only", want: "/Users/dj/Music/a.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/new", Old: "/users/DJ/music"}}, name: "case", want: "/new/a.mp3"},
+			{loc: traktor.Location{Dir: "/:Zoe\u0308/:", File: "a.mp3"}, maps: []traktor.Map{{New: "/new", Old: "/Zo\u00eb"}}, name: "normal forms", want: "/new/a.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/new.mp3", Old: "/Users/dj/Music/a.mp3"}}, name: "whole path", want: "/new.mp3"},
+			{loc: disk, maps: []traktor.Map{{New: "/Volumes/My Disk", Old: "My Disk"}}, name: "volume", want: "/Volumes/My Disk/Crates/b.mp3"},
+			{loc: disk, maps: []traktor.Map{{New: "/x", Old: "My Disk/Crates"}}, name: "volume and folder", want: "/x/b.mp3"},
+			{loc: disk, maps: []traktor.Map{{New: "/x/", Old: "My Disk/Crates/"}}, name: "trailing slashes", want: "/x/b.mp3"},
+			{loc: music, maps: []traktor.Map{{New: "/x", Old: "My Disk"}}, name: "other volume", want: "/Users/dj/Music/a.mp3"},
+			{loc: disk, maps: []traktor.Map{{New: "/x", Old: "/"}}, name: "any volume", want: "/x/Crates/b.mp3"},
+			{loc: traktor.Location{Dir: "/:Users/:", Volume: "HD"}, maps: []traktor.Map{{New: "/x", Old: "/"}}, name: "no file"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				require.Equal(t, filepath.FromSlash(tc.want), traktor.Options{Maps: tc.maps}.Resolve(tc.loc))
+			})
+		}
+	})
+}
+
+func TestToCDB(t *testing.T) {
+	opts := fixtureOptions(t)
+	lib, skipped := toCDB(t, read(t), opts)
+	catalog := lib.Catalogs[0]
+	t.Run("catalog", func(t *testing.T) {
+		require.Len(t, lib.Catalogs, 1)
+		require.Equal(t, traktor.CatalogKind, catalog.Kind)
+		require.Equal(t, "testdata", *catalog.Name, "Traktor's collection.nml is named by its folder")
+		require.Contains(t, *catalog.SourceUri, "file:///")
+		require.Contains(t, *catalog.SourceUri, "collection.nml")
+	})
+	t.Run("imported", func(t *testing.T) {
+		var titles []string
+		for _, ct := range lib.CatalogTracks {
+			titles = append(titles, *ct.Title)
+		}
+		require.Equal(t, []string{"Opening & Closing", "Fête", "On the disk"}, titles)
+		require.Len(t, lib.Tracks, 3)
+	})
+	t.Run("fields", func(t *testing.T) {
+		ct, track := lib.CatalogTracks[0], lib.Tracks[0]
+		require.Equal(t, track.Uuid, ct.TrackUuid)
+		require.Equal(t, catalog.Uuid, ct.CatalogUuid)
+		require.Equal(t, traktor.Provider, ct.Provider)
+		require.Equal(t, "The Band", *ct.Artist)
+		require.Equal(t, "Debut", *ct.Album)
+		require.Equal(t, "Darkwave", *ct.Genre)
+		require.Equal(t, "Warm up", *ct.Comment)
+		require.Equal(t, "Mute", *ct.RecordLabel)
+		require.Equal(t, "Jane Doe", *ct.Remixer)
+		require.Equal(t, int64(12000), *ct.Bpm100)
+		require.Equal(t, "8A", *ct.Key)
+		require.Equal(t, int64(80), *ct.Rating)
+		require.Equal(t, int64(11), *ct.PlayCount)
+		require.Equal(t, int64(1993), *ct.Year)
+		require.Equal(t, int64(1), *ct.TrackNumber)
+		require.Equal(t, int64(4), *ct.Duration)
+		require.Equal(t, int64(320), *ct.Bitrate)
+		require.Equal(t, int64(len("audio")), *ct.FileSize, "the size is the file's, not Traktor's rounded one")
+		require.Equal(t, time.Date(2016, 8, 9, 0, 0, 0, 0, time.UTC), ct.AddedAt.UTC())
+		require.Equal(t, time.Date(1993, 4, 12, 0, 0, 0, 0, time.UTC), ct.ReleasedAt.UTC())
+		require.NotNil(t, ct.ObservedAt)
+		require.JSONEq(t, `{"location":"Macintosh HD/:Users/:dj/:Music/:The Band/:Debut/:01 Opening & Closing.mp3"}`, *ct.ExternalIds)
+		require.Equal(t, ct.Bpm100, track.Bpm100)
+		require.Equal(t, ct.Key, track.Key)
+		require.Equal(t, ct.Rating, track.Rating)
+		require.Equal(t, ct.Duration, track.Duration)
+		require.Equal(t, ct.RecordLabel, track.RecordLabel)
+		require.Equal(t, ct.Year, track.Year)
+		require.NotNil(t, track.RemixerUuid)
+		require.NotNil(t, track.AlbumUuid)
+	})
+	t.Run("year only", func(t *testing.T) {
+		ct := lib.CatalogTracks[1]
+		require.Equal(t, int64(2001), *ct.Year)
+		require.Nil(t, ct.ReleasedAt, "Traktor writes January 1 for a year alone")
+		require.Equal(t, "4A", *ct.Key)
+		require.Equal(t, int64(20), *ct.Rating)
+	})
+	t.Run("paths", func(t *testing.T) {
+		require.Equal(t, "Music/The Band/Debut/01 Opening & Closing.mp3", *lib.Tracks[0].FilePath)
+		require.Equal(t, "01 Opening & Closing.mp3", *lib.Tracks[0].FileName)
+		require.Equal(t, "Music/Zoë/AC:DC Covers/Fête.mp3", *lib.Tracks[1].FilePath)
+		require.Equal(t, "Disk/Crates/disk.wav", *lib.Tracks[2].FilePath)
+		require.Equal(t, lib.Tracks[0].FilePath, lib.CatalogTracks[0].FilePath)
+		require.True(t, strings.HasPrefix(*lib.CatalogTracks[2].FileUri, "file:///"))
+		require.True(t, strings.HasSuffix(*lib.CatalogTracks[2].FileUri, "/Disk/Crates/disk.wav"))
+	})
+	t.Run("skipped", func(t *testing.T) {
+		titles := map[string][]string{}
+		for reason, entries := range skipped.Entries {
+			for _, e := range entries {
+				titles[reason] = append(titles[reason], e.Entry.Title)
+			}
+		}
+		require.Equal(t, map[string][]string{
+			traktor.SkipDuplicate: {"Opening again", "Twice"},
+			traktor.SkipMissing:   {"Gone"},
+			traktor.SkipOutside:   {"Elsewhere"},
+		}, titles)
+		require.Equal(t, filepath.Join(opts.Root, "Music", "gone.mp3"), skipped.Entries[traktor.SkipMissing][0].File)
+	})
+	t.Run("playlist tree", func(t *testing.T) {
+		names := map[string]string{}
+		for _, p := range lib.CatalogPlaylists {
+			names[p.Uuid] = p.Name
+		}
+		type node struct {
+			entries  int
+			kind     string
+			parent   string
+			position int64
+		}
+		got := map[string]node{}
+		for _, p := range lib.CatalogPlaylists {
+			n := node{kind: p.Kind, position: p.Position}
+			if p.ParentUuid != nil {
+				n.parent = names[*p.ParentUuid]
+			}
+			for _, e := range lib.CatalogPlaylistTracks {
+				if e.PlaylistUuid == p.Uuid {
+					n.entries++
+				}
+			}
+			got[p.Name] = n
+		}
+		require.Equal(t, map[string]node{
+			"Empty":       {kind: "playlist", position: 2},
+			"Friday":      {entries: 3, kind: "playlist", parent: "Sets", position: 1},
+			"Preparation": {entries: 1, kind: "playlist", position: 3},
+			"Sets":        {kind: "folder", position: 1},
+		}, got)
+	})
+	t.Run("playlist entries", func(t *testing.T) {
+		var friday string
+		for _, p := range lib.CatalogPlaylists {
+			if p.Name == "Friday" {
+				friday = p.Uuid
+			}
+		}
+		var tracks []string
+		for _, e := range lib.CatalogPlaylistTracks {
+			if e.PlaylistUuid == friday {
+				tracks = append(tracks, e.CatalogTrackUuid)
+			}
+		}
+		fete, opening := lib.CatalogTracks[1].Uuid, lib.CatalogTracks[0].Uuid
+		require.Equal(t, []string{fete, opening, fete}, tracks, "a duplicate's entry is its file's track")
+		require.Equal(t, []traktor.PlaylistEntry{
+			{Key: "Macintosh HD/:Users/:dj/:Music/:gone.mp3", Playlist: "Sets/Friday", Reason: traktor.SkipMissing},
+			{Key: "Macintosh HD/:Users/:dj/:Music/:never.mp3", Playlist: "Sets/Friday", Reason: traktor.SkipUnknown},
+			{Key: "Macintosh HD/:Users/:dj/:Downloads/:away.mp3", Playlist: "Sets/Lost", Reason: traktor.SkipOutside},
+		}, skipped.PlaylistEntries)
+		require.Equal(t, []string{"Sets/Lost"}, skipped.Playlists)
+		require.Equal(t, []string{"Sets/Fast"}, skipped.SmartPlaylists)
+	})
+	t.Run("cues", func(t *testing.T) {
+		require.Len(t, lib.Analyses, 2)
+		a := lib.Analyses[0]
+		require.Equal(t, lib.Tracks[0].Uuid, a.TrackUuid)
+		require.Equal(t, int64(1), a.Selected)
+		require.Equal(t, traktor.Provider, *a.Provider)
+		require.Equal(t, int64(12000), *a.Bpm100)
+		require.Equal(t, "8A", *a.Key)
+		src := new(traktor.Provider)
+		require.Equal(t, []cdb.Cue{
+			{AnalysisUuid: a.Uuid, CueIndex: 0, HotCue: new(int64(2)), Kind: new(traktor.CueHot), Source: src, TimeMs: new(int64(1000))},
+			{AnalysisUuid: a.Uuid, Comment: new("Drop"), CueIndex: 1, Kind: new(traktor.CueMemory), Source: src, TimeMs: new(int64(1500))},
+			{AnalysisUuid: a.Uuid, CueIndex: 2, Kind: new(traktor.CueFadeIn), Source: src, TimeMs: new(int64(100))},
+			{AnalysisUuid: a.Uuid, CueIndex: 3, HotCue: new(int64(5)), Kind: new(traktor.CueFadeOut), Source: src, TimeMs: new(int64(3000))},
+			{AnalysisUuid: a.Uuid, CueIndex: 4, HotCue: new(int64(3)), Kind: new(traktor.CueLoad), Source: src, TimeMs: new(int64(500))},
+			{AnalysisUuid: a.Uuid, Comment: new("Roll"), CueIndex: 5, HotCue: new(int64(9)), Kind: new(traktor.CueHot), LoopTimeMs: new(int64(2501)), Source: src, TimeMs: new(int64(2000))},
+		}, lib.Cues)
+	})
+	t.Run("beat grid", func(t *testing.T) {
+		require.Len(t, lib.BeatGrids, 1)
+		require.Equal(t, lib.Analyses[0].Uuid, lib.BeatGrids[0].AnalysisUuid)
+		beats, err := cdb.DecodeBeats(lib.BeatGrids[0].BeatsJson)
+		require.NoError(t, err)
+		require.Equal(t, []cdb.Beat{
+			{4, 12000, 250, 250000}, {1, 12000, 750, 750000}, {2, 12000, 1250, 1250000}, {3, 12000, 1750, 1750000},
+			{4, 12000, 2250, 2250000}, {1, 12000, 2750, 2750000}, {2, 12000, 3250, 3250000},
+		}, beats)
+	})
+	t.Run("key alone", func(t *testing.T) {
+		require.Equal(t, lib.Tracks[1].Uuid, lib.Analyses[1].TrackUuid, "a key alone makes an analysis")
+	})
+}
+
+func TestGrid(t *testing.T) {
+	t.Run("markers", func(t *testing.T) {
+		for _, tc := range []struct {
+			bpm     float64
+			markers []float64
+			name    string
+			seconds float64
+			want    []cdb.Beat
+		}{
+			{bpm: 120, markers: []float64{100.25}, name: "fractions", seconds: 1.2, want: []cdb.Beat{{1, 12000, 100, 100250}, {2, 12000, 600, 600250}, {3, 12000, 1100, 1100250}}},
+			{bpm: 60, markers: []float64{2500, 500}, name: "markers restart the grid", seconds: 4, want: []cdb.Beat{{1, 6000, 500, 500000}, {2, 6000, 1500, 1500000}, {1, 6000, 2500, 2500000}, {2, 6000, 3500, 3500000}}},
+			{bpm: 60, markers: []float64{-1500}, name: "marker before the start", seconds: 2, want: []cdb.Beat{{3, 6000, 500, 500000}, {4, 6000, 1500, 1500000}}},
+			{bpm: 60, markers: []float64{3500}, name: "beats before the marker", seconds: 4, want: []cdb.Beat{{2, 6000, 500, 500000}, {3, 6000, 1500, 1500000}, {4, 6000, 2500, 2500000}, {1, 6000, 3500, 3500000}}},
+			{markers: []float64{0}, name: "no tempo", seconds: 4},
+			{bpm: 120, name: "no marker", seconds: 4},
+			{bpm: 120, markers: []float64{0}, name: "no length"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				e := traktor.Entry{BPM: tc.bpm, Playtime: tc.seconds}
+				for _, m := range tc.markers {
+					e.Cues = append(e.Cues, traktor.Cue{HotCue: -1, Start: m, Type: traktor.CueTypeGrid})
+				}
+				lib, _ := one(t, e)
+				if tc.want == nil {
+					require.Empty(t, lib.BeatGrids)
+					return
+				}
+				require.Len(t, lib.BeatGrids, 1)
+				beats, err := cdb.DecodeBeats(lib.BeatGrids[0].BeatsJson)
+				require.NoError(t, err)
+				require.Equal(t, tc.want, beats)
+			})
+		}
+	})
+}
+
+func TestRanking(t *testing.T) {
+	t.Run("stars", func(t *testing.T) {
+		for _, tc := range []struct {
+			name    string
+			ranking int64
+			want    int64
+		}{
+			{name: "none", ranking: 0, want: 0},
+			{name: "one star", ranking: 51, want: 20},
+			{name: "two stars", ranking: 102, want: 40},
+			{name: "two and a half stars", ranking: 128, want: 50},
+			{name: "three stars", ranking: 153, want: 60},
+			{name: "four stars", ranking: 204, want: 80},
+			{name: "four and a half stars", ranking: 229, want: 90},
+			{name: "five stars", ranking: 255, want: 100},
+			{name: "beyond five stars", ranking: 300, want: 100},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, track := one(t, traktor.Entry{Ranking: tc.ranking})
+				if tc.want == 0 {
+					require.Nil(t, track.Rating)
+					return
+				}
+				require.Equal(t, tc.want, *track.Rating)
+			})
+		}
+	})
+}
+
+func TestKey(t *testing.T) {
+	t.Run("notations", func(t *testing.T) {
+		for _, tc := range []struct {
+			key     string
+			musical *int64
+			name    string
+			want    string
+		}{
+			{musical: new(int64(0)), name: "C", want: "8B"},
+			{musical: new(int64(1)), name: "Db", want: "3B"},
+			{musical: new(int64(7)), name: "G", want: "9B"},
+			{musical: new(int64(11)), name: "B", want: "1B"},
+			{musical: new(int64(12)), name: "Cm", want: "5A"},
+			{musical: new(int64(21)), name: "Am", want: "8A"},
+			{musical: new(int64(23)), name: "Bm", want: "10A"},
+			{key: "1m", musical: new(int64(24)), name: "number out of range", want: "8A"},
+			{key: "6d", name: "open key major", want: "1B"},
+			{key: "12m", name: "open key minor", want: "7A"},
+			{key: "11A", name: "camelot", want: "11A"},
+			{key: "F#m", name: "name", want: "11A"},
+			{key: "13m", name: "unknown"},
+			{name: "none"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, track := one(t, traktor.Entry{Key: tc.key, MusicalKey: tc.musical})
+				if tc.want == "" {
+					require.Nil(t, track.Key)
+					return
+				}
+				require.Equal(t, tc.want, *track.Key)
+			})
+		}
+	})
+}
+
+func TestImport(t *testing.T) {
+	t.Run("valid library", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		catalog, skipped, err := traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
+		require.NoError(t, err)
+		require.Equal(t, traktor.CatalogKind, catalog.Kind)
+		require.Len(t, skipped.Entries[traktor.SkipMissing], 1)
+		got, err := cdb.Load(t.Context(), db)
+		require.NoError(t, err)
+		require.Len(t, got.CatalogTracks, 3)
+		require.Len(t, got.CatalogPlaylists, 4)
+		require.Len(t, got.Cues, 6)
+		require.Len(t, got.BeatGrids, 1)
+	})
+	t.Run("already imported", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		opts := fixtureOptions(t)
+		_, _, err = traktor.Import(t.Context(), db, fixture, opts)
+		require.NoError(t, err)
+		_, _, err = traktor.Import(t.Context(), db, fixture, opts)
+		require.ErrorIs(t, err, traktor.ErrImported)
+	})
+	t.Run("library with other tracks", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		_, err = db.ExecContext(t.Context(), "INSERT INTO tracks (uuid) VALUES (?)", cdb.NewUUID())
+		require.NoError(t, err)
+		_, _, err = traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
+		require.ErrorIs(t, err, traktor.ErrHasTracks)
+	})
+	t.Run("no library folder", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		_, _, err = traktor.Import(t.Context(), db, fixture, traktor.Options{})
+		require.ErrorContains(t, err, "no library folder")
+	})
+	t.Run("missing collection", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		_, _, err = traktor.Import(t.Context(), db, filepath.Join(t.TempDir(), "collection.nml"), fixtureOptions(t))
+		require.ErrorIs(t, err, os.ErrNotExist)
+	})
+}
