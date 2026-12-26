@@ -11,15 +11,17 @@ Package `onelib` imports and exports rekordbox's device database, OneLibrary (`P
 | `genre`, `label`, `color`, `key` | Names on the track |
 | `image` and the artwork files | `artwork_files`: the image at index 0 and its `_m` thumbnail at index 1. A cover from an audio file is exported in both sizes, 80 and 240 pixels. |
 | `analysisDataFilePath` and the ANLZ files | A selected `rekordbox` analysis with the track's tempo and key, and its `.DAT`, `.EXT` and `.2EX` files in `analysis_files` |
-| `cue` | `cues` on that analysis: kind 0 is a `memory_cue`, any other kind a `hot_cue` with that kind in `hot_cue`. Times are stored in milliseconds. |
+| `cue`, or the cues in the ANLZ files of a track that has none there | `cues` on that analysis: kind 0 is a `memory_cue`, any other kind a `hot_cue` with that kind in `hot_cue`. Kinds are 1 to 3 for hot cues A to C and 5 to 9 for D to H, also when they come from ANLZ files, which count 1 to 8. Times are stored in milliseconds. rekordbox leaves the `cue` table empty and keeps cues in the ANLZ files, with their colors. |
 | `playlist`, `playlist_content` | `catalog_playlists`, `catalog_playlist_tracks` |
 
 ## What doesn't round-trip
 
+Cues that the ANLZ files already have aren't written to the `cue` table, so an import reads them from there again. If any cue of a track changed, all of them go in the table, and the ANLZ files stay as they were. Deleting all cues of a track doesn't last: a library that was imported before cues were read from ANLZ files looks the same, so its ANLZ files keep theirs and an import brings them back.
+
 OneLibrary → CDB → OneLibrary keeps every value CDB has a column for, and a second import of an export matches the first. Export drops the rest:
 
 - `content`: `masterDbId`, `analysedBits`, `contentLink`, the update counters and `artist_id_lyricist`. `dateCreated` is written as `dateAdded`.
-- `cue`: sub-millisecond times, frame and MPEG offsets, and `isActiveLoop`.
+- `cue`: colors other than `colorTableIndex`, sub-millisecond times, frame and MPEG offsets, and `isActiveLoop`.
 - `history`, `myTag`, `hotCueBankList` and their items, and `recommendedLike`.
 - `property` is regenerated.
 

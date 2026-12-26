@@ -7,6 +7,8 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"time"
 
 	cdb "github.com/DEADBA5E/CDB"
@@ -381,10 +383,17 @@ func (e *exporter) freeCover() string {
 	}
 }
 
+// ! cues leaves out those that the analysis files already have, as rekordbox does, so that an import reads them from
+// ! there with their colors.
 func (e *exporter) cues() {
 	var n int64
 	for _, t := range e.tracks {
-		for _, c := range e.cuesByAnalysis[e.selected[t.Uuid]] {
+		analysis := e.selected[t.Uuid]
+		cues := e.cuesByAnalysis[analysis]
+		if sameCues(cues, anlzCues(e.found(analysis))) {
+			continue
+		}
+		for _, c := range cues {
 			n++
 			var kind int64
 			if c.HotCue != nil {
@@ -412,6 +421,31 @@ func (e *exporter) cues() {
 			})
 		}
 	}
+}
+
+// ! found lists the analysis files that an import of the device will read for a track. Tracks may share a path, and then
+// ! the last one's files are on the device.
+func (e *exporter) found(analysis string) (out []cdb.AnalysisFile) {
+	var dat *string
+	for _, f := range e.analysisFiles[analysis] {
+		if f.Kind == "DAT" && f.Path != nil {
+			dat = f.Path
+		}
+	}
+	if dat == nil {
+		return nil
+	}
+	for ext, p := range anlzPaths(*dat) {
+		out = append(out, cdb.AnalysisFile{Data: e.files[p], Kind: ext})
+	}
+	return out
+}
+
+func sameCues(a, b []cdb.Cue) bool {
+	return slices.EqualFunc(a, b, func(x, y cdb.Cue) bool {
+		y.AnalysisUuid = x.AnalysisUuid
+		return reflect.DeepEqual(x, y)
+	})
 }
 
 func (e *exporter) playlists() {
