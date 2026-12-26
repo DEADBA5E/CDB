@@ -45,18 +45,36 @@ func checkNew(ctx context.Context, db *sql.DB, c cdb.Catalog, xml string) error 
 	if c.SourceUri == nil {
 		return nil
 	}
-	var exists bool
-	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM catalogs WHERE source_uri=?)", *c.SourceUri).Scan(&exists); err != nil {
+	path, id, _ := strings.Cut(*c.SourceUri, "#")
+	rows, err := db.QueryContext(ctx, "SELECT kind, source_uri FROM catalogs WHERE source_uri IS NOT NULL")
+	if err != nil {
 		return errors.Wrap(err, "itunes")
 	}
-	if !exists {
+	defer rows.Close()
+	var imported bool
+	for rows.Next() && !imported {
+		var kind, uri string
+		if err := rows.Scan(&kind, &uri); err != nil {
+			return errors.Wrap(err, "itunes")
+		}
+		p, i, _ := strings.Cut(uri, "#")
+		imported = p == path || kind == CatalogKind && id != "" && i == id
+	}
+	if err := rows.Err(); err != nil {
+		return errors.Wrap(err, "itunes")
+	}
+	if !imported {
 		return nil
 	}
+	return errors.Newf("itunes: %s was %w into %s", xml, ErrImported, libraryFile(ctx, db))
+}
+
+func libraryFile(ctx context.Context, db *sql.DB) string {
 	var file string
 	if err := db.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name='main'").Scan(&file); err != nil || file == "" {
-		file = "this library"
+		return "this library"
 	}
-	return errors.Newf("itunes: %s was %w into %s", xml, ErrImported, file)
+	return file
 }
 
 type importer struct {
@@ -78,7 +96,7 @@ func ToCDB(l Library) (cdb.Library, error) {
 		observed:      timestamp(l.Date),
 	}
 	if l.Path != "" {
-		im.catalog.SourceUri = new(fileURI(l.Path))
+		im.catalog.SourceUri = new(sourceURI(l.Path, l.PersistentID))
 	}
 	im.lib.Catalogs = []cdb.Catalog{im.catalog}
 	for _, t := range l.Tracks {
@@ -350,10 +368,12 @@ func orEmpty(s *string) string {
 	return *s
 }
 
-func fileURI(p string) string {
+// ! sourceURI names the XML file, and the library in it by its persistent ID as the fragment, so a copy
+// ! or link of the same export is known as imported.
+func sourceURI(p, persistentID string) string {
 	p = filepath.ToSlash(p)
 	if !strings.HasPrefix(p, "/") {
 		p = "/" + p
 	}
-	return (&url.URL{Path: p, Scheme: "file"}).String()
+	return (&url.URL{Fragment: persistentID, Path: p, Scheme: "file"}).String()
 }

@@ -2,6 +2,7 @@ package itunes_test
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -474,6 +475,7 @@ func TestImport(t *testing.T) {
 		require.Len(t, lib.CatalogTracks, 3)
 		require.Len(t, lib.CatalogPlaylists, 5)
 		require.Len(t, lib.CatalogPlaylistTracks, 4)
+		require.True(t, strings.HasSuffix(*catalog.SourceUri, "/library.xml#BB59FC1E826B9422"), *catalog.SourceUri)
 		for _, ct := range lib.CatalogTracks {
 			require.Equal(t, catalog.Uuid, ct.CatalogUuid)
 		}
@@ -489,6 +491,28 @@ func TestImport(t *testing.T) {
 		require.ErrorIs(t, err, itunes.ErrImported)
 		require.ErrorContains(t, err, "library.xml was already imported into ")
 		require.ErrorContains(t, err, "main.cdb")
+	})
+	t.Run("copy or link of an imported library", func(t *testing.T) {
+		data, err := os.ReadFile(fixture)
+		require.NoError(t, err)
+		abs, err := filepath.Abs(fixture)
+		require.NoError(t, err)
+		dir := t.TempDir()
+		copied, linked := filepath.Join(dir, "copy.xml"), filepath.Join(dir, "link.xml")
+		require.NoError(t, os.WriteFile(copied, data, 0o644))
+		require.NoError(t, os.Symlink(abs, linked))
+		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
+		require.NoError(t, err)
+		t.Cleanup(func() { db.Close() })
+		_, _, err = itunes.Import(t.Context(), db, fixture)
+		require.NoError(t, err)
+		for _, file := range []string{copied, linked} {
+			_, _, err = itunes.Import(t.Context(), db, file)
+			require.ErrorIs(t, err, itunes.ErrImported, file)
+		}
+		var catalogs int
+		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM catalogs").Scan(&catalogs))
+		require.Equal(t, 2, catalogs)
 	})
 	t.Run("windows source", func(t *testing.T) {
 		lib, err := itunes.ToCDB(itunes.Library{Path: "C:/Users/dj/Music/iTunes/iTunes Library.xml"})
