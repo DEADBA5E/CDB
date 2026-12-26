@@ -2,6 +2,7 @@ package itunes
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/xml"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/cockroachdb/errors"
@@ -51,7 +53,10 @@ func (d dict) array(k string) []any {
 	return v
 }
 
-const maxDepth = 256
+const (
+	maxDepth  = 256
+	maxRefLen = 32
+)
 
 type missing struct{}
 
@@ -63,7 +68,8 @@ type plistDecoder struct {
 }
 
 // ! decodePlist reads values it can't parse, such as an empty integer or a date without a zone, as
-// ! absent, and characters XML can't hold as U+FFFD. It reports how many it changed.
+// ! absent, and characters XML can't hold, written out or as references, as U+FFFD. It reports how
+// ! many it changed.
 func decodePlist(ctx context.Context, r io.Reader) (any, int, error) {
 	clean := &cleanReader{in: bufio.NewReader(r)}
 	p := &plistDecoder{ctx: ctx, xml: xml.NewDecoder(clean)}
@@ -108,7 +114,7 @@ func (c *cleanReader) Read(b []byte) (int, error) {
 			}
 			return 0, err
 		}
-		if r == utf8.RuneError && size == 1 || !xmlChar(r) {
+		if r == utf8.RuneError && size == 1 || !xmlChar(r) || r == '&' && c.skipBadRef() {
 			r = utf8.RuneError
 			c.replaced++
 		}
@@ -118,6 +124,26 @@ func (c *cleanReader) Read(b []byte) (int, error) {
 		n += m
 	}
 	return n, nil
+}
+
+// ! skipBadRef drops a character reference to a character XML can't hold, such as &#11;, which would
+// ! fail the whole document. It reads after the & that was just read.
+func (c *cleanReader) skipBadRef() bool {
+	ref, _ := c.in.Peek(maxRefLen)
+	end := bytes.IndexByte(ref, ';')
+	if end < 2 || ref[0] != '#' {
+		return false
+	}
+	digits, base := ref[1:end], 10
+	if digits[0] == 'x' {
+		digits, base = digits[1:], 16
+	}
+	n, err := strconv.ParseUint(string(digits), base, 64)
+	if errors.Is(err, strconv.ErrSyntax) || err == nil && n <= unicode.MaxRune && xmlChar(rune(n)) {
+		return false
+	}
+	_, err = c.in.Discard(end + 1)
+	return err == nil
 }
 
 func xmlChar(r rune) bool {

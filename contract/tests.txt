@@ -128,8 +128,11 @@ github.com/DEADBA5E/CDB/itunes
       control character
       date without zone
       empty integer
+      hexadecimal reference to a control character
       integer out of range
       invalid utf-8
+      reference out of range
+      reference to a control character
     errors
       element in text
       missing value

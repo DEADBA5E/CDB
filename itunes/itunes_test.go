@@ -251,10 +251,11 @@ func TestRead(t *testing.T) {
 		require.Empty(t, l.Tracks[1].SkipReason())
 	})
 	t.Run("coerced values", func(t *testing.T) {
-		l := decode(t, "<key>1</key><dict><key>Track ID</key><integer>1</integer><key>Name</key><string>a\x01b</string><key>Artist</key><string>c\xffd</string><key>Year</key><integer></integer><key>Size</key><integer>99999999999999999999</integer><key>Date Added</key><date>2016-05-02T22:25:44</date></dict>", "")
-		require.Equal(t, 5, l.Coerced)
+		l := decode(t, "<key>1</key><dict><key>Track ID</key><integer>1</integer><key>Name</key><string>a\x01b</string><key>Artist</key><string>c\xffd</string><key>Comments</key><string>e&#11;f</string><key>Year</key><integer></integer><key>Size</key><integer>99999999999999999999</integer><key>Date Added</key><date>2016-05-02T22:25:44</date></dict>", "")
+		require.Equal(t, 6, l.Coerced)
 		require.Equal(t, "a\uFFFDb", l.Tracks[0].Name)
 		require.Equal(t, "c\uFFFDd", l.Tracks[0].Artist)
+		require.Equal(t, "e\uFFFDf", l.Tracks[0].Comments)
 		require.Zero(t, l.Tracks[0].Year)
 		require.Zero(t, l.Tracks[0].Size)
 		require.True(t, l.Tracks[0].DateAdded.IsZero())
