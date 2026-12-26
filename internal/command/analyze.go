@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 const (
 	analyzer        = "deadbea7"
 	analyzerInstall = "go install github.com/DEADBA5E/DEADBEA7/cmd/deadbea7@latest"
+	maxLine         = 1 << 20
 	progressEvery   = 5 * time.Second
 )
 
@@ -106,6 +108,7 @@ func (t tool) analyze(ctx context.Context, library string, reachable bool) error
 	abs, _ := filepath.Abs(library)
 	var shown time.Time
 	lines := bufio.NewScanner(stdout)
+	lines.Buffer(nil, maxLine)
 	for lines.Scan() {
 		line := lines.Text()
 		m := analyzed.FindStringSubmatch(line)
@@ -117,7 +120,8 @@ func (t tool) analyze(ctx context.Context, library string, reachable bool) error
 			shown = time.Now()
 		}
 	}
-	err = errors.CombineErrors(lines.Err(), cmd.Wait())
+	_, drainErr := io.Copy(io.Discard, stdout)
+	err = errors.CombineErrors(errors.CombineErrors(lines.Err(), drainErr), cmd.Wait())
 	if ee := (*exec.ExitError)(nil); errors.As(err, &ee) && ee.ExitCode() > 0 {
 		return cli.ErrReported
 	}

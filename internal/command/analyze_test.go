@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/stretchr/testify/require"
@@ -19,6 +20,13 @@ func TestMain(m *testing.M) {
 	switch os.Getenv(envFake) {
 	case "1":
 		os.Exit(fakeAnalyzer(os.Args[1:]))
+	case "long":
+		fmt.Println(os.Args[3])
+		fmt.Println("  go 1/1 track 1")
+		fmt.Println(strings.Repeat("a", 200<<10))
+		fmt.Println(strings.Repeat("b", 2<<20))
+		fmt.Println("  go: 1 analyzed, 0 failed, 0 up to date")
+		os.Exit(0)
 	case "killed":
 		p, _ := os.FindProcess(os.Getpid())
 		_ = p.Kill()
@@ -137,6 +145,28 @@ func TestImportAnalyze(t *testing.T) {
 		require.Zero(t, code)
 		require.NotContains(t, stdout, "analyzing")
 		require.Contains(t, stderr, "no track files under")
+	})
+
+	t.Run("long lines", func(t *testing.T) {
+		fakePath(t)
+		t.Setenv(envFake, "long")
+		music := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(music, "a.mp3"), []byte("not audio"), 0o644))
+		done := make(chan struct{})
+		var code int
+		var stdout, stderr string
+		go func() {
+			defer close(done)
+			code, stdout, stderr = run(t, "import", "-analyze", music)
+		}()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatal("cdb import -analyze hangs on a long line from deadbea7")
+		}
+		require.Equal(t, 1, code)
+		require.Contains(t, stdout, "\n"+strings.Repeat("a", 200<<10)+"\n")
+		require.Contains(t, stderr, "token too long")
 	})
 
 	t.Run("folder", func(t *testing.T) {

@@ -129,6 +129,7 @@ github.com/DEADBA5E/CDB/internal/command
     files elsewhere
     folder
     killed
+    long lines
     rejects
     without deadbea7
   TestImportSkipped
