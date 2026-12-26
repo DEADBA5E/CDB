@@ -27,8 +27,8 @@ next to a link to its media folder.
 
 A .nml comes in the same way, with its track paths relative to the folder of the library.
 Its paths are those of the machine that wrote it; use -map to say where the files are now.
-Tracks whose file is missing or outside that folder are left out, and so are playlists
-left with none of their tracks.
+Tracks whose file is missing or outside that folder come in without one. An import that
+finds none of its files saves nothing, so it can run again with other maps.
 
 With -analyze, the import is saved first, so the library can be used at once, and then
 "deadbea7 analyze -fill" adds what is missing track by track, replacing nothing. Run the
@@ -40,4 +40,4 @@ same command again to continue an analysis that was stopped.
                   the volume's name, as in "My Disk/Music". A path no -map matches is
                   looked for as written, then below /Volumes/VOLUME
   -o LIBRARY.cdb  library to import into, instead of the one SRC belongs to
-  -v              list the tracks and playlists an XML or .nml import skips
+  -v              list what an XML or .nml import skips, or imports without a file

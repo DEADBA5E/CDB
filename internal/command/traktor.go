@@ -13,10 +13,13 @@ import (
 )
 
 var traktorSkips = []struct{ many, one, reason string }{
-	{many: "missing files", one: "missing file", reason: traktor.SkipMissing},
-	{many: "files outside the library folder", one: "file outside the library folder", reason: traktor.SkipOutside},
 	{many: "duplicates", one: "duplicate", reason: traktor.SkipDuplicate},
 	{many: "entries with no file", one: "entry with no file", reason: traktor.SkipNoLocation},
+}
+
+var traktorNoFile = []struct{ many, one, reason string }{
+	{many: "missing files", one: "missing file", reason: traktor.FileMissing},
+	{many: "files outside the library folder", one: "file outside the library folder", reason: traktor.FileOutside},
 }
 
 func isNML(path string) bool { return strings.EqualFold(filepath.Ext(path), ".nml") }
@@ -34,40 +37,52 @@ func (t tool) traktor(ctx context.Context, nml, out string, maps []traktor.Map, 
 	}, func() { t.traktorSkipped(skipped, verbose) })
 }
 
-func (t tool) traktorSkipped(s traktor.Skipped, list bool) {
-	var counts []string
-	var details strings.Builder
-	add := func(one, many string, items []string) {
-		if len(items) == 0 {
-			return
-		}
-		noun := many
-		if len(items) == 1 {
-			noun = one
-		}
-		counts = append(counts, fmt.Sprintf("%d %s", len(items), noun))
-		fmt.Fprintf(&details, "  %s:\n    %s\n", many, strings.Join(items, "\n    "))
+// ! tally counts items by kind for a one-line summary, and lists them for -v.
+type tally struct {
+	counts  []string
+	details strings.Builder
+}
+
+func (t *tally) add(one, many string, items []string) {
+	if len(items) == 0 {
+		return
 	}
-	for _, r := range traktorSkips {
+	noun := many
+	if len(items) == 1 {
+		noun = one
+	}
+	t.counts = append(t.counts, fmt.Sprintf("%d %s", len(items), noun))
+	fmt.Fprintf(&t.details, "  %s:\n    %s\n", many, strings.Join(items, "\n    "))
+}
+
+func (t *tally) entries(kinds []struct{ many, one, reason string }, byReason map[string][]traktor.SkippedEntry) {
+	for _, k := range kinds {
 		var items []string
-		for _, e := range s.Entries[r.reason] {
+		for _, e := range byReason[k.reason] {
 			items = append(items, describeEntry(e))
 		}
-		add(r.one, r.many, items)
+		t.add(k.one, k.many, items)
 	}
-	add("smart playlist", "smart playlists", s.SmartPlaylists)
-	add("playlist left with none of its tracks", "playlists left with none of their tracks", s.Playlists)
+}
+
+func (t tool) traktorSkipped(s traktor.Skipped, list bool) {
+	var noFile, skipped tally
+	noFile.entries(traktorNoFile, s.NoFile)
+	skipped.entries(traktorSkips, s.Entries)
+	skipped.add("smart playlist", "smart playlists", s.SmartPlaylists)
 	var entries []string
 	for _, e := range s.PlaylistEntries {
 		entries = append(entries, fmt.Sprintf("%s: %s (%s)", e.Playlist, e.Key, e.Reason))
 	}
-	add("playlist entry", "playlist entries", entries)
-	if len(counts) == 0 {
-		return
+	skipped.add("playlist entry", "playlist entries", entries)
+	if len(noFile.counts) > 0 {
+		fmt.Fprintf(t.out, "  imported without a file: %s\n", strings.Join(noFile.counts, ", "))
 	}
-	fmt.Fprintf(t.out, "  skipped %s\n", strings.Join(counts, ", "))
+	if len(skipped.counts) > 0 {
+		fmt.Fprintf(t.out, "  skipped %s\n", strings.Join(skipped.counts, ", "))
+	}
 	if list {
-		fmt.Fprint(t.out, details.String())
+		fmt.Fprint(t.out, noFile.details.String()+skipped.details.String())
 	}
 }
 

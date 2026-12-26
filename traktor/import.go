@@ -22,10 +22,13 @@ import (
 
 const (
 	SkipDuplicate  = "duplicate"
-	SkipMissing    = "missing"
 	SkipNoLocation = "no_location"
-	SkipOutside    = "outside"
 	SkipUnknown    = "unknown"
+)
+
+const (
+	FileMissing = "missing"
+	FileOutside = "outside"
 )
 
 const (
@@ -46,12 +49,13 @@ var (
 )
 
 // ! Skipped is what an import leaves out: entries keyed by skip reason, the playlist entries whose
-// ! track it left out or that name no entry, playlists left with none of their entries, and smart
-// ! playlists. Playlists are named by their path, such as Sets/Friday.
+// ! track it left out or that name no entry, and smart playlists by name. It also lists the entries
+// ! it imported without a file, keyed by FileMissing or FileOutside. Playlist entries name their
+// ! playlist by its path, such as Sets/Friday.
 type Skipped struct {
 	Entries         map[string][]SkippedEntry
+	NoFile          map[string][]SkippedEntry
 	PlaylistEntries []PlaylistEntry
-	Playlists       []string
 	SmartPlaylists  []string
 }
 
@@ -69,6 +73,8 @@ type PlaylistEntry struct {
 
 // ! Import saves the collection file into db, which must have no tracks yet, as a new catalog, and
 // ! reports what it left out. It reads only the collection, and looks up its files without opening them.
+// ! An entry whose file is missing or outside the library folder comes in without a file, as the
+// ! iTunes import brings in a track stored elsewhere.
 func Import(ctx context.Context, db *sql.DB, file string, opts Options) (cdb.Catalog, Skipped, error) {
 	if err := cdb.CheckWritable(ctx, db); err != nil {
 		return cdb.Catalog{}, Skipped{}, errors.Wrap(err, "traktor")
@@ -127,8 +133,10 @@ func checkEmpty(ctx context.Context, db *sql.DB, nml string) error {
 // ! checkFiles refuses a collection none of whose files was found in the library folder, which comes
 // ! from maps that don't say where the files are now; the import can then run again with others.
 func checkFiles(lib cdb.Library, nml string, opts Options) error {
-	if len(lib.CatalogTracks) > 0 {
-		return nil
+	for _, t := range lib.Tracks {
+		if t.FilePath != nil {
+			return nil
+		}
 	}
 	root, _ := filepath.Abs(opts.Root)
 	return errors.Newf("traktor: %w for any entry of %s in %s; use -map to say where its files are now", ErrNoFiles, nml, root)
@@ -155,8 +163,8 @@ type importer struct {
 	skipped  Skipped
 }
 
-// ! ToCDB turns the collection into a catalog. It looks up each entry's file to leave out the ones that
-// ! are missing, and saves nothing.
+// ! ToCDB turns the collection into a catalog. It looks up each entry's file to tell the ones that are
+// ! missing, and saves nothing.
 func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skipped, error) {
 	opts, err := opts.absolute()
 	if err != nil {
@@ -172,7 +180,7 @@ func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skippe
 		observed: timestamp(c.Modified),
 		opts:     opts,
 		reasons:  map[string]string{},
-		skipped:  Skipped{Entries: map[string][]SkippedEntry{}},
+		skipped:  Skipped{Entries: map[string][]SkippedEntry{}, NoFile: map[string][]SkippedEntry{}},
 	}
 	if c.Path != "" {
 		im.catalog.SourceUri = new(fileURI(c.Path))
@@ -246,15 +254,16 @@ func (im *importer) entry(e Entry) error {
 		im.skip(e, file, SkipDuplicate)
 		return nil
 	}
-	rel, ok := relPath(im.opts.Root, file)
-	if !ok {
-		im.skip(e, file, SkipOutside)
-		return nil
-	}
-	size, ok := regularFile(file)
-	if !ok {
-		im.skip(e, file, SkipMissing)
-		return nil
+	written := e.Location.written()
+	ctPath, size := written, (*int64)(nil)
+	rel, inside := relPath(im.opts.Root, file)
+	switch n, found := regularFile(file); {
+	case !inside:
+		im.skipped.NoFile[FileOutside] = append(im.skipped.NoFile[FileOutside], SkippedEntry{Entry: e, File: file})
+	case !found:
+		im.skipped.NoFile[FileMissing] = append(im.skipped.NoFile[FileMissing], SkippedEntry{Entry: e, File: file})
+	default:
+		ctPath, size = rel, &n
 	}
 	ids, err := json.Marshal(map[string]string{"location": e.Location.Key()})
 	if err != nil {
@@ -271,10 +280,10 @@ func (im *importer) entry(e Entry) error {
 		Comment:     text(e.Comment),
 		Duration:    duration(e.Playtime),
 		ExternalIds: new(string(ids)),
-		FileName:    new(path.Base(rel)),
-		FilePath:    &rel,
-		FileSize:    &size,
-		FileUri:     new(fileURI(e.Location.written())),
+		FileName:    new(path.Base(ctPath)),
+		FilePath:    &ctPath,
+		FileSize:    size,
+		FileUri:     new(fileURI(written)),
 		Genre:       text(e.Genre),
 		Key:         camelot,
 		ObservedAt:  im.observed,
@@ -291,14 +300,12 @@ func (im *importer) entry(e Entry) error {
 	}
 	track := cdb.Track{
 		AddedAt:     ct.AddedAt,
-		AlbumUuid:   im.album(ct.Album, path.Dir(rel)),
+		AlbumUuid:   im.album(ct.Album, path.Dir(written)),
 		ArtistUuid:  im.artist(ct.Artist),
 		Bitrate:     ct.Bitrate,
 		Bpm100:      ct.Bpm100,
 		Comment:     ct.Comment,
 		Duration:    ct.Duration,
-		FileName:    ct.FileName,
-		FilePath:    ct.FilePath,
 		FileSize:    ct.FileSize,
 		Genre:       ct.Genre,
 		Key:         ct.Key,
@@ -311,6 +318,9 @@ func (im *importer) entry(e Entry) error {
 		TrackNumber: ct.TrackNumber,
 		Uuid:        cdb.NewUUID(),
 		Year:        ct.Year,
+	}
+	if size != nil {
+		track.FileName, track.FilePath = ct.FileName, ct.FilePath
 	}
 	ct.TrackUuid = track.Uuid
 	im.lib.Tracks = append(im.lib.Tracks, track)
@@ -513,7 +523,8 @@ func (im *importer) artist(name *string) *string {
 	return &uuid
 }
 
-// ! album groups tracks by album name and folder, since Traktor keeps no album artist.
+// ! album groups tracks by album name and the folder the collection names, since Traktor keeps no
+// ! album artist.
 func (im *importer) album(name *string, dir string) *string {
 	if name == nil {
 		return nil
@@ -552,10 +563,6 @@ func (im *importer) playlists(nodes []Node, parent *string, folder string) {
 				continue
 			}
 			entries = append(entries, cdb.CatalogPlaylistTrack{CatalogTrackUuid: ct, CatalogUuid: im.catalog.Uuid, PlaylistUuid: cp.Uuid, Position: int64(len(entries) + 1)})
-		}
-		if len(n.Keys) > 0 && len(entries) == 0 {
-			im.skipped.Playlists = append(im.skipped.Playlists, name)
-			continue
 		}
 		position++
 		cp.Position = position

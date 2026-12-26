@@ -33,7 +33,7 @@ func (t tool) importer() cli.Command {
 	var maps mapFlags
 	fl.Var(&maps, "map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\". A path no -map matches is\nlooked for as written, then below /Volumes/VOLUME")
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
-	verbose := fl.Bool("v", false, "list the tracks and playlists an XML or .nml import skips")
+	verbose := fl.Bool("v", false, "list what an XML or .nml import skips, or imports without a file")
 	return cli.Command{
 		About: `Bring a library up to date with its music folder and the .m3u playlists in it, or import
 an iTunes or Music.app library from its XML export, or a Traktor collection from its .nml,
@@ -48,8 +48,8 @@ next to a link to its media folder.
 
 A .nml comes in the same way, with its track paths relative to the folder of the library.
 Its paths are those of the machine that wrote it; use -map to say where the files are now.
-Tracks whose file is missing or outside that folder are left out, and so are playlists
-left with none of their tracks.
+Tracks whose file is missing or outside that folder come in without one. An import that
+finds none of its files saves nothing, so it can run again with other maps.
 
 With -analyze, the import is saved first, so the library can be used at once, and then
 "deadbea7 analyze -fill" adds what is missing track by track, replacing nothing. Run the

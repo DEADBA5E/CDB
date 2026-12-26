@@ -285,8 +285,8 @@ func TestToCDB(t *testing.T) {
 		for _, ct := range lib.CatalogTracks {
 			titles = append(titles, *ct.Title)
 		}
-		require.Equal(t, []string{"Opening & Closing", "Fête", "On the disk"}, titles)
-		require.Len(t, lib.Tracks, 3)
+		require.Equal(t, []string{"Opening & Closing", "Fête", "Gone", "On the disk", "Elsewhere"}, titles, "entries whose file is missing or elsewhere come in too")
+		require.Len(t, lib.Tracks, 5)
 	})
 	t.Run("fields", func(t *testing.T) {
 		ct, track := lib.CatalogTracks[0], lib.Tracks[0]
@@ -332,24 +332,39 @@ func TestToCDB(t *testing.T) {
 		require.Equal(t, "Music/The Band/Debut/01 Opening & Closing.mp3", *lib.Tracks[0].FilePath)
 		require.Equal(t, "01 Opening & Closing.mp3", *lib.Tracks[0].FileName)
 		require.Equal(t, "Music/Zoë/AC:DC Covers/Fête.mp3", *lib.Tracks[1].FilePath)
-		require.Equal(t, "Disk/Crates/disk.wav", *lib.Tracks[2].FilePath)
+		require.Equal(t, "Disk/Crates/disk.wav", *lib.Tracks[3].FilePath)
 		require.Equal(t, lib.Tracks[0].FilePath, lib.CatalogTracks[0].FilePath)
 		require.Equal(t, "file:///Users/dj/Music/The%20Band/Debut/01%20Opening%20&%20Closing.mp3", *lib.CatalogTracks[0].FileUri, "the location the collection names, before the maps")
-		require.Equal(t, "file:///Crates/disk.wav", *lib.CatalogTracks[2].FileUri)
+		require.Equal(t, "file:///Crates/disk.wav", *lib.CatalogTracks[3].FileUri)
+	})
+	t.Run("without a file", func(t *testing.T) {
+		for i, title := range map[int]string{2: "Gone", 4: "Elsewhere"} {
+			ct, track := lib.CatalogTracks[i], lib.Tracks[i]
+			require.Equal(t, title, *ct.Title)
+			require.Nil(t, track.FilePath)
+			require.Nil(t, track.FileName)
+			require.Nil(t, track.FileSize)
+			require.Nil(t, ct.FileSize)
+		}
+		require.Equal(t, "/Users/dj/Music/gone.mp3", *lib.CatalogTracks[2].FilePath, "the catalog keeps the path the collection names")
+		require.Equal(t, "gone.mp3", *lib.CatalogTracks[2].FileName)
+		require.Equal(t, "file:///Users/dj/Music/gone.mp3", *lib.CatalogTracks[2].FileUri)
+		require.Equal(t, int64(12800), *lib.Tracks[2].Bpm100)
+		require.Equal(t, lib.Tracks[2].Uuid, lib.Analyses[2].TrackUuid, "its analysis comes in too")
 	})
 	t.Run("skipped", func(t *testing.T) {
-		titles := map[string][]string{}
-		for reason, entries := range skipped.Entries {
-			for _, e := range entries {
-				titles[reason] = append(titles[reason], e.Entry.Title)
+		titles := func(entries map[string][]traktor.SkippedEntry) map[string][]string {
+			out := map[string][]string{}
+			for reason, entries := range entries {
+				for _, e := range entries {
+					out[reason] = append(out[reason], e.Entry.Title)
+				}
 			}
+			return out
 		}
-		require.Equal(t, map[string][]string{
-			traktor.SkipDuplicate: {"Opening again", "Twice"},
-			traktor.SkipMissing:   {"Gone"},
-			traktor.SkipOutside:   {"Elsewhere"},
-		}, titles)
-		require.Equal(t, filepath.Join(opts.Root, "Music", "gone.mp3"), skipped.Entries[traktor.SkipMissing][0].File)
+		require.Equal(t, map[string][]string{traktor.SkipDuplicate: {"Opening again", "Twice"}}, titles(skipped.Entries))
+		require.Equal(t, map[string][]string{traktor.FileMissing: {"Gone"}, traktor.FileOutside: {"Elsewhere"}}, titles(skipped.NoFile))
+		require.Equal(t, filepath.Join(opts.Root, "Music", "gone.mp3"), skipped.NoFile[traktor.FileMissing][0].File)
 	})
 	t.Run("playlist tree", func(t *testing.T) {
 		names := map[string]string{}
@@ -377,7 +392,8 @@ func TestToCDB(t *testing.T) {
 		}
 		require.Equal(t, map[string]node{
 			"Empty":       {kind: "playlist", position: 2},
-			"Friday":      {entries: 3, kind: "playlist", parent: "Sets", position: 1},
+			"Friday":      {entries: 4, kind: "playlist", parent: "Sets", position: 1},
+			"Lost":        {entries: 1, kind: "playlist", parent: "Sets", position: 2},
 			"Preparation": {entries: 1, kind: "playlist", position: 3},
 			"Sets":        {kind: "folder", position: 1},
 			"_LOOPS":      {kind: "playlist", position: 4},
@@ -397,18 +413,15 @@ func TestToCDB(t *testing.T) {
 				tracks = append(tracks, e.CatalogTrackUuid)
 			}
 		}
-		fete, opening := lib.CatalogTracks[1].Uuid, lib.CatalogTracks[0].Uuid
-		require.Equal(t, []string{fete, opening, fete}, tracks, "a duplicate's entry is its file's track")
+		fete, opening, gone := lib.CatalogTracks[1].Uuid, lib.CatalogTracks[0].Uuid, lib.CatalogTracks[2].Uuid
+		require.Equal(t, []string{fete, gone, opening, fete}, tracks, "a duplicate's entry is its file's track, and a missing file's entry stays")
 		require.Equal(t, []traktor.PlaylistEntry{
-			{Key: "Macintosh HD/:Users/:dj/:Music/:gone.mp3", Playlist: "Sets/Friday", Reason: traktor.SkipMissing},
 			{Key: "Macintosh HD/:Users/:dj/:Music/:never.mp3", Playlist: "Sets/Friday", Reason: traktor.SkipUnknown},
-			{Key: "Macintosh HD/:Users/:dj/:Downloads/:away.mp3", Playlist: "Sets/Lost", Reason: traktor.SkipOutside},
 		}, skipped.PlaylistEntries)
-		require.Equal(t, []string{"Sets/Lost"}, skipped.Playlists)
 		require.Equal(t, []string{"Sets/Fast"}, skipped.SmartPlaylists)
 	})
 	t.Run("cues", func(t *testing.T) {
-		require.Len(t, lib.Analyses, 2)
+		require.Len(t, lib.Analyses, 3)
 		a := lib.Analyses[0]
 		require.Equal(t, lib.Tracks[0].Uuid, a.TrackUuid)
 		require.Equal(t, int64(1), a.Selected)
@@ -660,6 +673,7 @@ func TestLibraryFolder(t *testing.T) {
 		e := traktor.Entry{Location: traktor.Location{Dir: "/:Zoe\u0308/:", File: "a.mp3", Volume: "HD"}, Title: "A"}
 		lib, skipped := toCDB(t, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: filepath.Join(root, "lib"), Old: "/"}}, Root: filepath.Join(root, "LIB")})
 		require.Empty(t, skipped.Entries)
+		require.Empty(t, skipped.NoFile)
 		require.Len(t, lib.Tracks, 1)
 		require.Equal(t, "Zoe\u0308/a.mp3", *lib.Tracks[0].FilePath, "the path below the folder is kept as written")
 	})
@@ -673,11 +687,11 @@ func TestImport(t *testing.T) {
 		catalog, skipped, err := traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
 		require.NoError(t, err)
 		require.Equal(t, traktor.CatalogKind, catalog.Kind)
-		require.Len(t, skipped.Entries[traktor.SkipMissing], 1)
+		require.Len(t, skipped.NoFile[traktor.FileMissing], 1)
 		got, err := cdb.Load(t.Context(), db)
 		require.NoError(t, err)
-		require.Len(t, got.CatalogTracks, 3)
-		require.Len(t, got.CatalogPlaylists, 6)
+		require.Len(t, got.CatalogTracks, 5)
+		require.Len(t, got.CatalogPlaylists, 7)
 		require.Len(t, got.Cues, 7)
 		require.Len(t, got.BeatGrids, 1)
 	})
@@ -712,7 +726,7 @@ func TestImport(t *testing.T) {
 		require.True(t, strings.HasSuffix(*catalog.SourceUri, filepath.ToSlash(copied)), *catalog.SourceUri)
 		var tracks int
 		require.NoError(t, second.QueryRowContext(t.Context(), "SELECT count(*) FROM tracks").Scan(&tracks))
-		require.Equal(t, 3, tracks)
+		require.Equal(t, 5, tracks)
 	})
 	t.Run("no file found", func(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())

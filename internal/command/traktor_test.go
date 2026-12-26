@@ -50,14 +50,14 @@ func TestImportTraktor(t *testing.T) {
 		_, lib, maps := library(t)
 		code, stdout, stderr := run(t, append([]string{"import", "-o", lib, fixture}, maps...)...)
 		require.Zero(t, code, stderr)
-		require.Contains(t, stdout, lib+"\n  2 tracks and 5 playlists imported from "+fixture+"\n")
-		require.Contains(t, stdout, "  skipped 2 missing files, 1 file outside the library folder, 2 duplicates, 1 smart playlist, 2 playlists left with none of their tracks, 4 playlist entries\n")
+		require.Contains(t, stdout, lib+"\n  5 tracks and 7 playlists imported from "+fixture+"\n")
+		require.Contains(t, stdout, "  imported without a file: 2 missing files, 1 file outside the library folder\n  skipped 2 duplicates, 1 smart playlist, 1 playlist entry\n")
 		require.NotContains(t, stdout, "  missing files:")
 		db, err := cdb.OpenReadOnly(t.Context(), lib)
 		require.NoError(t, err)
 		defer db.Close()
 		var paths []string
-		rows, err := db.QueryContext(t.Context(), "SELECT file_path FROM tracks ORDER BY file_path")
+		rows, err := db.QueryContext(t.Context(), "SELECT file_path FROM tracks WHERE file_path IS NOT NULL ORDER BY file_path")
 		require.NoError(t, err)
 		defer rows.Close()
 		for rows.Next() {
@@ -76,7 +76,7 @@ func TestImportTraktor(t *testing.T) {
 		code, stdout, stderr := run(t, append([]string{"import", "-v", "-o", lib, fixture}, maps...)...)
 		require.Zero(t, code, stderr)
 		require.Contains(t, stdout, "  missing files:\n    Nobody - Gone ("+filepath.Join(folder, "Music", "gone.mp3")+")\n    On the disk ("+filepath.Join(folder, "Disk", "Crates", "disk.wav")+")\n")
-		require.Contains(t, stdout, "  playlists left with none of their tracks:\n    Sets/Lost\n    Preparation\n")
+		require.Contains(t, stdout, "  files outside the library folder:\n    Elsewhere ("+filepath.FromSlash("/Users/dj/Downloads/away.mp3")+")\n")
 		require.Contains(t, stdout, "    Sets/Friday: Macintosh HD/:Users/:dj/:Music/:never.mp3 (unknown)\n")
 	})
 
@@ -89,7 +89,7 @@ func TestImportTraktor(t *testing.T) {
 		require.NoFileExists(t, lib)
 		code, stdout, stderr := run(t, append([]string{"import", "-o", lib, fixture}, maps...)...)
 		require.Zero(t, code, stderr)
-		require.Contains(t, stdout, "2 tracks and 5 playlists imported")
+		require.Contains(t, stdout, "5 tracks and 7 playlists imported")
 	})
 
 	t.Run("runs again", func(t *testing.T) {
@@ -107,12 +107,12 @@ func TestImportTraktor(t *testing.T) {
 		_, lib, maps := library(t)
 		code, stdout, stderr := run(t, append([]string{"import", "-analyze", "-o", lib, fixture}, maps...)...)
 		require.Equal(t, 1, code)
-		require.Contains(t, stdout, "2 tracks and 5 playlists imported")
-		require.Contains(t, stdout, "  analyzing: 2 of 2 tracks\n")
+		require.Contains(t, stdout, "5 tracks and 7 playlists imported")
+		require.Contains(t, stdout, "  analyzing: 5 of 5 tracks\n")
 		require.Equal(t, "deadbea7: track 1: broken\n", stderr)
 		code, stdout, _ = run(t, append([]string{"import", "-analyze", "-o", lib, fixture}, maps...)...)
 		require.Equal(t, 1, code)
 		require.Contains(t, stdout, "already imported from "+fixture)
-		require.Contains(t, stdout, "  analyzing: 2 of 2 tracks\n")
+		require.Contains(t, stdout, "  analyzing: 5 of 5 tracks\n")
 	})
 }
