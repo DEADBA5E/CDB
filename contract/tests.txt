@@ -159,6 +159,7 @@ github.com/DEADBA5E/CDB/itunes_test
     audiobooks playlist
     coerced values
     header
+    not a library
     paths
       bad percent escape
       beside music folder in other case

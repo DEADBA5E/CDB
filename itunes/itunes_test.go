@@ -250,6 +250,15 @@ func TestRead(t *testing.T) {
 		require.Equal(t, itunes.SkipAudiobook, l.Tracks[0].SkipReason())
 		require.Empty(t, l.Tracks[1].SkipReason())
 	})
+	t.Run("not a library", func(t *testing.T) {
+		for _, doc := range []string{`<plist><dict/></plist>`, `<plist><dict><key>Tracks</key><array/></dict></plist>`, `<plist><array/></plist>`} {
+			_, err := itunes.Read(t.Context(), strings.NewReader(doc))
+			require.Error(t, err, doc)
+		}
+		l, err := itunes.Read(t.Context(), strings.NewReader(`<plist><dict><key>Tracks</key><dict/></dict></plist>`))
+		require.NoError(t, err)
+		require.Empty(t, l.Tracks)
+	})
 	t.Run("coerced values", func(t *testing.T) {
 		l := decode(t, "<key>1</key><dict><key>Track ID</key><integer>1</integer><key>Name</key><string>a\x01b</string><key>Artist</key><string>c\xffd</string><key>Comments</key><string>e&#11;f</string><key>Year</key><integer></integer><key>Size</key><integer>99999999999999999999</integer><key>Date Added</key><date>2016-05-02T22:25:44</date></dict>", "")
 		require.Equal(t, 6, l.Coerced)
