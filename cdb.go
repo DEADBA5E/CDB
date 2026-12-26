@@ -28,7 +28,13 @@ var memoryID atomic.Uint64
 // ! Open opens a library, making it if there is none. One of version 1 opens read-only, with the names
 // ! and columns of the current version.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
-	return open(ctx, path, "rwc", Migrate)
+	return open(ctx, path, "rwc", func(ctx context.Context, db *sql.DB) error {
+		if err := Migrate(ctx, db); err != nil {
+			return err
+		}
+		addOptionalIndexes(ctx, db)
+		return nil
+	})
 }
 
 func OpenReadOnly(ctx context.Context, path string) (*sql.DB, error) {
@@ -112,7 +118,13 @@ func headerVersion(path string) int64 {
 // ! OpenQuickWrite is OpenQuick for changing a library that already exists. Its transactions take the
 // ! write lock when they begin, so what they read can't change before they write. It rejects version 1.
 func OpenQuickWrite(ctx context.Context, path string) (*sql.DB, error) {
-	return open(ctx, path, "rw", validateQuick)
+	return open(ctx, path, "rw", func(ctx context.Context, db *sql.DB) error {
+		if err := validateQuick(ctx, db); err != nil {
+			return err
+		}
+		addOptionalIndexes(ctx, db)
+		return nil
+	})
 }
 
 func validateQuick(ctx context.Context, db *sql.DB) error {

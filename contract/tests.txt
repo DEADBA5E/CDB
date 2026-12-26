@@ -221,7 +221,9 @@ github.com/DEADBA5E/CDB_test
     new
       file
       memory
+    optional index while another writes
     rejects
+      changed optional index
       dropped column
       dropped index
       empty child index
@@ -234,6 +236,11 @@ github.com/DEADBA5E/CDB_test
       version 1
       version 3
       version 999
+    without an optional index
+      quick
+      quick write
+      read-only
+      write
   TestQueries
     one analysis
     quick open
