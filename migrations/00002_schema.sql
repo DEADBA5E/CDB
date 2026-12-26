@@ -194,6 +194,7 @@ CREATE TABLE waveforms ( -- Waveforms of an analysis.
   waveform_id INTEGER NOT NULL, -- Identifies the waveform within the analysis.
   PRIMARY KEY (analysis_uuid, waveform_id)
 );
+CREATE INDEX waveforms_kind ON waveforms(kind, analysis_uuid, waveform_id);
 
 CREATE TABLE catalog_tracks ( -- A source's own view of a track. Several can resolve to one canonical track.
   added_at DATETIME, -- Source catalog timestamp for when the track was added.

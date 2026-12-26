@@ -249,6 +249,22 @@ github.com/DEADBA5E/CDB/onelib_test
       b2.jpg
       b2_m.jpg
     tracks
+  TestCues
+    export [slow]
+      all deleted, or imported before cues were
+      another folder
+      changed
+      no DAT file
+      no path
+      unchanged
+    read
+      all kinds
+      another file
+      broken header
+      cut short
+      only the old sections
+    the cue table goes first
+    two tracks with the same files [slow]
   TestImport
     version 1 library
   TestNative
@@ -339,7 +355,9 @@ github.com/DEADBA5E/CDB_test
     new
       file
       memory
+    optional index while another writes
     rejects
+      changed optional index
       dropped column
       dropped index
       empty child index
@@ -352,6 +370,11 @@ github.com/DEADBA5E/CDB_test
       version 1
       version 3
       version 999
+    without an optional index
+      quick
+      quick write
+      read-only
+      write
   TestQueries
     one analysis
     quick open
