@@ -1,0 +1,24 @@
+{
+  "base": "6ec9baec56c437926a082782c27201fd2ab4e0cf",
+  "commit": "4e4d10e9e730bacec28f11be2f83647a0f433b72",
+  "cost_usd": 0.3017907,
+  "findings": [
+    {
+      "file": "shape.go",
+      "line": 87,
+      "message": "The deferred busy_timeout restore reuses the caller's ctx and ignores its error. If ctx is cancelled or times out while the index is built, the restore probably fails too (I couldn't read the driver source to confirm). Open still succeeds because errors are swallowed, so the pool keeps a connection with busy_timeout=0 and later writes on it fail at once with SQLITE_BUSY instead of waiting 5 seconds. Restore with context.WithoutCancel(ctx), and discard the connection or fail the open if that errors.",
+      "severity": "advice"
+    },
+    {
+      "file": "4198a31",
+      "line": 0,
+      "message": "The message says version 2 files written before this \"are rejected until it is created\", but the next commit, 4e4d10e, makes them open. Read together as release notes, the two contradict each other and wrongly tell users to create the index by hand. Drop that paragraph or squash the commits.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Version 2 libraries without the waveforms_kind index now open, and write opens add the index opportunistically without waiting for another writer. The change looks sound apart from a narrow context-cancellation problem when restoring the busy timeout. This is from reading the code; I did not run the tests.",
+  "tree": "9dbbeb479a2f6af9474931f1a9a2dd73d89f3e3e",
+  "version": 1
+}
