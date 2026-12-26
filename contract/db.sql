@@ -23,6 +23,7 @@ CREATE INDEX tracks_artist_uuid ON tracks(artist_uuid);
 CREATE INDEX tracks_composer_uuid ON tracks(composer_uuid);
 CREATE INDEX tracks_original_artist_uuid ON tracks(original_artist_uuid);
 CREATE INDEX tracks_remixer_uuid ON tracks(remixer_uuid);
+CREATE INDEX waveforms_kind ON waveforms(kind, analysis_uuid, waveform_id);
 CREATE TABLE activities ( -- History of the operations tools ran on the library, such as an import or an analysis.
   applied_at DATETIME, -- When the operation was applied.
   artifact_uri TEXT, -- File or folder the operation wrote outside the library, when there is one.
