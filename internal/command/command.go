@@ -11,6 +11,7 @@ import (
 	"github.com/DEADBA5E/CDB/cli"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/source"
+	"github.com/DEADBA5E/CDB/traktor"
 	"github.com/cockroachdb/errors"
 )
 
@@ -21,7 +22,7 @@ func New(stdout, stderr io.Writer) cli.Tool {
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
 		Commands: []cli.Command{tool{err: stderr, out: stdout}.importer()},
 		Name:     "cdb",
-		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, or an iTunes XML export\n(default: the current folder).",
+		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, or a\nTraktor collection .nml (default: the current folder).",
 		Usage:    "[SRC]",
 	}
 }
@@ -29,11 +30,18 @@ func New(stdout, stderr io.Writer) cli.Tool {
 func (t tool) importer() cli.Command {
 	fl := cli.NewFlags("import")
 	analyze := fl.Bool("analyze", false, "then add the waveforms and analyses the library lacks, with deadbea7")
+	var maps []traktor.Map
+	fl.Func("map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\"", func(s string) error {
+		m, err := traktor.ParseMap(s)
+		maps = append(maps, m)
+		return err
+	})
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
-	verbose := fl.Bool("v", false, "list the tracks and smart playlists an XML import skips")
+	verbose := fl.Bool("v", false, "list the tracks and playlists an XML or .nml import skips")
 	return cli.Command{
 		About: `Bring a library up to date with its music folder and the .m3u playlists in it, or import
-an iTunes or Music.app library from its XML export into the library named by -o.
+an iTunes or Music.app library from its XML export, or a Traktor collection from its .nml,
+into the library named by -o.
 
 A .cdb is updated in place. A folder uses the library in it or in a folder above it that
 covers it, or else gets a new main.cdb. An audio file outside a library gets a sidecar
@@ -41,6 +49,11 @@ next to it, such as track.flac.cdb. Tracks whose file is gone are kept, and so a
 playlists made in the library. An XML export comes in once, into a library with no other
 tracks. Its track paths are relative to its iTunes folder, so keep the library there or
 next to a link to its media folder.
+
+A .nml comes in the same way, with its track paths relative to the folder of the library.
+Its paths are those of the machine that wrote it; use -map to say where the files are now.
+Tracks whose file is missing or outside that folder are left out, and so are playlists
+left with none of their tracks.
 
 With -analyze, the import is saved first, so the library can be used at once, and then
 "deadbea7 analyze -fill" adds what is missing track by track, replacing nothing. Run the
@@ -52,6 +65,15 @@ same command again to continue an analysis that was stopped.`,
 			if *out != "" && !source.IsLibrary(*out) {
 				return cli.UsageError("import: -o %s is not a .cdb", *out)
 			}
+			if len(args) == 1 && isNML(args[0]) {
+				if *out == "" {
+					return cli.UsageError("import: a .nml collection needs -o LIBRARY.cdb")
+				}
+				return t.traktor(ctx, args[0], *out, maps, *analyze, *verbose)
+			}
+			if len(maps) > 0 {
+				return cli.UsageError("import: -map is only for a .nml collection")
+			}
 			if len(args) == 1 && isXML(args[0]) {
 				if *out == "" {
 					return cli.UsageError("import: an XML export needs -o LIBRARY.cdb")
@@ -60,7 +82,7 @@ same command again to continue an analysis that was stopped.`,
 			}
 			return t.sync(ctx, args, *out, *analyze)
 		},
-		Summary: "Bring a library up to date with its music folder or an iTunes library",
+		Summary: "Bring a library up to date with its music folder, or an iTunes or Traktor library",
 	}
 }
 

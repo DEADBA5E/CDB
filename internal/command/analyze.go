@@ -3,6 +3,7 @@ package command
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"fmt"
 	"io"
 	"os"
@@ -30,15 +31,25 @@ var analyzed = regexp.MustCompile(`^\s+\S+ (\d+)/(\d+) `)
 func isXML(path string) bool { return strings.EqualFold(filepath.Ext(path), ".xml") }
 
 func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool) error {
+	var skipped itunes.Skipped
+	return t.importFile(ctx, xml, out, analyze, itunes.ErrImported, func(db *sql.DB) (c cdb.Catalog, err error) {
+		c, skipped, err = itunes.Import(ctx, db, xml)
+		return c, err
+	}, func() { t.skipped(skipped, verbose) })
+}
+
+// ! importFile saves a library export into out as a new catalog with imp, and then reports what it
+// ! skipped and analyzes the library. A library made for an import that fails is removed.
+func (t tool) importFile(ctx context.Context, src, out string, analyze bool, imported error, imp func(*sql.DB) (cdb.Catalog, error), report func()) error {
 	_, statErr := os.Stat(out)
 	db, err := cdb.Open(ctx, out)
 	if err != nil {
 		return err
 	}
-	catalog, skipped, err := itunes.Import(ctx, db, xml)
+	catalog, err := imp(db)
 	switch {
-	case errors.Is(err, itunes.ErrImported) && analyze:
-		fmt.Fprintf(t.out, "%s\n  already imported from %s\n", out, xml)
+	case errors.Is(err, imported) && analyze:
+		fmt.Fprintf(t.out, "%s\n  already imported from %s\n", out, src)
 	case err != nil:
 		err = errors.CombineErrors(err, db.Close())
 		if os.IsNotExist(statErr) {
@@ -52,8 +63,8 @@ func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool
 		if err != nil {
 			return errors.CombineErrors(err, db.Close())
 		}
-		fmt.Fprintf(t.out, "%s\n  %d tracks and %d playlists imported from %s\n", out, tracks, playlists, xml)
-		t.skipped(skipped, verbose)
+		fmt.Fprintf(t.out, "%s\n  %d tracks and %d playlists imported from %s\n", out, tracks, playlists, src)
+		report()
 	}
 	reachable, err := filesUnder(ctx, db, filepath.Dir(out))
 	if err = errors.CombineErrors(err, db.Close()); err != nil || !analyze {

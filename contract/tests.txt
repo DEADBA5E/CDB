@@ -137,6 +137,16 @@ github.com/DEADBA5E/CDB/internal/command
     nothing skipped
     summary
     verbose
+  TestImportTraktor
+    imports
+    no maps
+    rejects
+      map for a folder
+      map without equals
+      map without old
+      missing collection
+      no library
+    verbose
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced
