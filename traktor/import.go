@@ -14,6 +14,7 @@ import (
 	"time"
 
 	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/internal/names"
 	"github.com/cockroachdb/errors"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
@@ -208,12 +209,12 @@ func catalogName(file string) string {
 func (im *importer) skip(e Entry, file, reason string) {
 	im.skipped.Entries[reason] = append(im.skipped.Entries[reason], SkippedEntry{Entry: e, File: file})
 	if reason != SkipDuplicate {
-		im.reasons[nameKey(e.Location.Key())] = reason
+		im.reasons[names.Key(e.Location.Key())] = reason
 	}
 }
 
 func (im *importer) entry(e Entry) error {
-	key := nameKey(e.Location.Key())
+	key := names.Key(e.Location.Key())
 	file := im.opts.Resolve(e.Location)
 	if _, ok := im.keys[key]; ok || im.reasons[key] != "" {
 		im.skip(e, file, SkipDuplicate)
@@ -223,7 +224,7 @@ func (im *importer) entry(e Entry) error {
 		im.skip(e, file, SkipNoLocation)
 		return nil
 	}
-	if ct, ok := im.files[nameKey(file)]; ok {
+	if ct, ok := im.files[names.Key(file)]; ok {
 		im.keys[key] = ct
 		im.skip(e, file, SkipDuplicate)
 		return nil
@@ -256,7 +257,7 @@ func (im *importer) entry(e Entry) error {
 		FileName:    new(path.Base(rel)),
 		FilePath:    &rel,
 		FileSize:    &size,
-		FileUri:     new(fileURI(file)),
+		FileUri:     new(fileURI(e.Location.written())),
 		Genre:       text(e.Genre),
 		Key:         camelot,
 		ObservedAt:  im.observed,
@@ -297,7 +298,7 @@ func (im *importer) entry(e Entry) error {
 	ct.TrackUuid = track.Uuid
 	im.lib.Tracks = append(im.lib.Tracks, track)
 	im.lib.CatalogTracks = append(im.lib.CatalogTracks, ct)
-	im.keys[key], im.files[nameKey(file)] = ct.Uuid, ct.Uuid
+	im.keys[key], im.files[names.Key(file)] = ct.Uuid, ct.Uuid
 	return im.analysis(e, track)
 }
 
@@ -495,9 +496,9 @@ func (im *importer) playlists(nodes []Node, parent *string, folder string) {
 		cp := cdb.CatalogPlaylist{CatalogUuid: im.catalog.Uuid, Kind: n.Kind, Name: n.Name, ParentUuid: parent, Uuid: cdb.NewUUID()}
 		var entries []cdb.CatalogPlaylistTrack
 		for _, key := range n.Keys {
-			ct, ok := im.keys[nameKey(key)]
+			ct, ok := im.keys[names.Key(key)]
 			if !ok {
-				reason, ok := im.reasons[nameKey(key)]
+				reason, ok := im.reasons[names.Key(key)]
 				if !ok {
 					reason = SkipUnknown
 				}

@@ -31,7 +31,7 @@ func (t tool) importer() cli.Command {
 	fl := cli.NewFlags("import")
 	analyze := fl.Bool("analyze", false, "then add the waveforms and analyses the library lacks, with deadbea7")
 	var maps []traktor.Map
-	fl.Func("map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\"", func(s string) error {
+	fl.Func("map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\". A path no -map matches is\nlooked for as written, then below /Volumes/VOLUME", func(s string) error {
 		m, err := traktor.ParseMap(s)
 		maps = append(maps, m)
 		return err

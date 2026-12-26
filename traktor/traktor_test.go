@@ -214,9 +214,33 @@ func TestResolve(t *testing.T) {
 			{loc: music, maps: []traktor.Map{{New: "/x", Old: "My Disk"}}, name: "other volume", want: "/Users/dj/Music/a.mp3"},
 			{loc: disk, maps: []traktor.Map{{New: "/x", Old: "/"}}, name: "any volume", want: "/x/Crates/b.mp3"},
 			{loc: traktor.Location{Dir: "/:Users/:", Volume: "HD"}, maps: []traktor.Map{{New: "/x", Old: "/"}}, name: "no file"},
+			{loc: traktor.Location{Dir: "/:Users/:dj/:", File: "a.mp3", Volume: "C:"}, name: "windows drive", want: "C:/Users/dj/a.mp3"},
+			{loc: traktor.Location{Dir: "/:Users/:dj/:", File: "a.mp3", Volume: "C:"}, maps: []traktor.Map{{New: "/x", Old: "C:/Users"}}, name: "windows drive map", want: "/x/dj/a.mp3"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				require.Equal(t, filepath.FromSlash(tc.want), traktor.Options{Maps: tc.maps}.Resolve(tc.loc))
+			})
+		}
+	})
+}
+
+func TestResolveVolumes(t *testing.T) {
+	root := t.TempDir()
+	t.Cleanup(traktor.SetVolumes(filepath.Join(root, "Volumes")))
+	touch(t, root, "Volumes/BIG CAT/Music/x.mp3", "Volumes/BIG CAT/Music/both.mp3", "Music/both.mp3")
+	written := filepath.ToSlash(root)
+	t.Run("paths", func(t *testing.T) {
+		for _, tc := range []struct {
+			loc  traktor.Location
+			name string
+			want string
+		}{
+			{loc: traktor.Location{Dir: "/:Music/:", File: "x.mp3", Volume: "BIG CAT"}, name: "on its volume", want: filepath.Join(root, "Volumes", "BIG CAT", "Music", "x.mp3")},
+			{loc: traktor.Location{Dir: "/:Music/:", File: "gone.mp3", Volume: "BIG CAT"}, name: "nowhere", want: filepath.FromSlash("/Music/gone.mp3")},
+			{loc: traktor.Location{Dir: strings.ReplaceAll(written, "/", "/:") + "/:Music/:", File: "both.mp3", Volume: "BIG CAT"}, name: "as written first", want: filepath.Join(root, "Music", "both.mp3")},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				require.Equal(t, tc.want, traktor.Options{}.Resolve(tc.loc))
 			})
 		}
 	})
@@ -287,8 +311,8 @@ func TestToCDB(t *testing.T) {
 		require.Equal(t, "Music/Zoë/AC:DC Covers/Fête.mp3", *lib.Tracks[1].FilePath)
 		require.Equal(t, "Disk/Crates/disk.wav", *lib.Tracks[2].FilePath)
 		require.Equal(t, lib.Tracks[0].FilePath, lib.CatalogTracks[0].FilePath)
-		require.True(t, strings.HasPrefix(*lib.CatalogTracks[2].FileUri, "file:///"))
-		require.True(t, strings.HasSuffix(*lib.CatalogTracks[2].FileUri, "/Disk/Crates/disk.wav"))
+		require.Equal(t, "file:///Users/dj/Music/The%20Band/Debut/01%20Opening%20&%20Closing.mp3", *lib.CatalogTracks[0].FileUri, "the location the collection names, before the maps")
+		require.Equal(t, "file:///Crates/disk.wav", *lib.CatalogTracks[2].FileUri)
 	})
 	t.Run("skipped", func(t *testing.T) {
 		titles := map[string][]string{}
@@ -493,6 +517,18 @@ func TestKey(t *testing.T) {
 	})
 }
 
+func TestLibraryFolder(t *testing.T) {
+	t.Run("case and normalization", func(t *testing.T) {
+		root := t.TempDir()
+		touch(t, root, "lib/Zoe\u0308/a.mp3")
+		e := traktor.Entry{Location: traktor.Location{Dir: "/:Zoe\u0308/:", File: "a.mp3", Volume: "HD"}, Title: "A"}
+		lib, skipped := toCDB(t, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: filepath.Join(root, "lib"), Old: "/"}}, Root: filepath.Join(root, "LIB")})
+		require.Empty(t, skipped.Entries)
+		require.Len(t, lib.Tracks, 1)
+		require.Equal(t, "Zoe\u0308/a.mp3", *lib.Tracks[0].FilePath, "the path below the folder is kept as written")
+	})
+}
+
 func TestImport(t *testing.T) {
 	t.Run("valid library", func(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())
@@ -541,5 +577,19 @@ func TestImport(t *testing.T) {
 		defer db.Close()
 		_, _, err = traktor.Import(t.Context(), db, filepath.Join(t.TempDir(), "collection.nml"), fixtureOptions(t))
 		require.ErrorIs(t, err, os.ErrNotExist)
+	})
+	t.Run("windows source", func(t *testing.T) {
+		root := t.TempDir()
+		touch(t, root, "a.mp3")
+		c := traktor.Collection{
+			Entries: []traktor.Entry{{Location: traktor.Location{Dir: "/:Users/:dj/:Music/:", File: "a.mp3", Volume: "C:"}}},
+			Path:    "C:/Users/dj/Documents/Native Instruments/Traktor 3.4.0/collection.nml",
+		}
+		lib, _ := toCDB(t, c, traktor.Options{Maps: []traktor.Map{{New: root, Old: "C:/Users/dj/Music"}}, Root: root})
+		require.Equal(t, "file:///C:/Users/dj/Documents/Native%20Instruments/Traktor%203.4.0/collection.nml", *lib.Catalogs[0].SourceUri)
+		require.Equal(t, "Traktor 3.4.0", *lib.Catalogs[0].Name)
+		require.Len(t, lib.CatalogTracks, 1)
+		require.Equal(t, "file:///C:/Users/dj/Music/a.mp3", *lib.CatalogTracks[0].FileUri)
+		require.Equal(t, "a.mp3", *lib.Tracks[0].FilePath)
 	})
 }

@@ -37,6 +37,7 @@ same command again to continue an analysis that was stopped.
   -analyze        then add the waveforms and analyses the library lacks, with deadbea7
   -map OLD=NEW    find a .nml's files below OLD in NEW instead; the first -map that matches
                   wins. An OLD that starts with / matches any volume, else it starts with
-                  the volume's name, as in "My Disk/Music"
+                  the volume's name, as in "My Disk/Music". A path no -map matches is
+                  looked for as written, then below /Volumes/VOLUME
   -o LIBRARY.cdb  library to import into, instead of the one SRC belongs to
   -v              list the tracks and playlists an XML or .nml import skips

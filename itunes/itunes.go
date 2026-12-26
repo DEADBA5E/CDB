@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DEADBA5E/CDB/internal/names"
 	"github.com/cockroachdb/errors"
-	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -161,8 +161,8 @@ func Read(ctx context.Context, r io.Reader) (Library, error) {
 	libraryFolder := l.Root()
 	for i, t := range l.Tracks {
 		l.Tracks[i].Audiobook = t.Audiobook || audiobooks[t.ID]
-		if rel, ok := below(libraryFolder, t.cleanPath()); ok && strings.Contains(rel, "/") {
-			l.folders[nameKey(rel[:strings.Index(rel, "/")])] = true
+		if rel, ok := names.Below(libraryFolder, t.cleanPath()); ok && strings.Contains(rel, "/") {
+			l.folders[names.Key(rel[:strings.Index(rel, "/")])] = true
 		}
 	}
 	return l, nil
@@ -298,13 +298,13 @@ func (l Library) RelPath(t Track) string {
 	if root == "" || p == "" {
 		return ""
 	}
-	if rel, ok := below(root, p); ok {
+	if rel, ok := names.Below(root, p); ok {
 		return rel
 	}
 	segments := strings.Split(p, "/")
 	match := -1
 	for i := 0; i+2 < len(segments); i++ {
-		if sameName(segments[i], path.Base(root)) && l.topFolder(segments[i+1]) {
+		if names.Same(segments[i], path.Base(root)) && l.topFolder(segments[i+1]) {
 			if match >= 0 {
 				return ""
 			}
@@ -321,34 +321,7 @@ func (l Library) RelPath(t Track) string {
 }
 
 func (l Library) topFolder(name string) bool {
-	return sameName(name, path.Base(l.musicFolder())) || l.folders[nameKey(name)]
-}
-
-// ! below matches names after normalizing them to NFC and folding case, and returns the rest of p
-// ! as written, so it still names the file on filesystems that don't normalize.
-func below(root, p string) (string, bool) {
-	if root == "" || p == "" {
-		return "", false
-	}
-	rs, ps := strings.Split(strings.TrimSuffix(root, "/"), "/"), strings.Split(p, "/")
-	if len(ps) <= len(rs) {
-		return "", false
-	}
-	for i, r := range rs {
-		if !sameName(r, ps[i]) {
-			return "", false
-		}
-	}
-	rel := strings.Join(ps[len(rs):], "/")
-	return rel, fs.ValidPath(rel)
-}
-
-func sameName(a, b string) bool {
-	return a == b || strings.EqualFold(norm.NFC.String(a), norm.NFC.String(b))
-}
-
-func nameKey(name string) string {
-	return strings.ToLower(norm.NFC.String(name))
+	return names.Same(name, path.Base(l.musicFolder())) || l.folders[names.Key(name)]
 }
 
 func clean(p string) string {

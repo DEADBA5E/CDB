@@ -147,6 +147,20 @@ github.com/DEADBA5E/CDB/internal/command
       missing collection
       no library
     verbose
+github.com/DEADBA5E/CDB/internal/names_test
+  TestBelow
+    paths
+      below
+      case
+      no root
+      normal forms
+      outside
+      rest as written
+      root itself
+      trailing slash
+      up and out
+  TestKey
+    same names
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced
@@ -338,6 +352,7 @@ github.com/DEADBA5E/CDB/traktor_test
     missing collection
     no library folder
     valid library
+    windows source
   TestKey
     notations
       Am
@@ -354,6 +369,8 @@ github.com/DEADBA5E/CDB/traktor_test
       open key major
       open key minor
       unknown
+  TestLibraryFolder
+    case and normalization
   TestLocation
     key
     paths
@@ -406,6 +423,13 @@ github.com/DEADBA5E/CDB/traktor_test
       volume and folder
       whole names only
       whole path
+      windows drive
+      windows drive map
+  TestResolveVolumes
+    paths
+      as written first
+      nowhere
+      on its volume
   TestToCDB
     beat grid
     catalog
