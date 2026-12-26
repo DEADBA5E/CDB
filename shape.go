@@ -39,6 +39,59 @@ var baseShape = sync.OnceValues(func() (shape, error) {
 	return readShape(context.Background(), db)
 })
 
+// ! optionalIndexes only speed up queries. A version 2 file written before one was added opens
+// ! without it, and gains it when opened to write.
+var optionalIndexes = map[string]bool{"waveforms_kind": true}
+
+var optionalIndexStatements = sync.OnceValues(func() ([]string, error) {
+	db, err := openMemory()
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	if err := up(context.Background(), db); err != nil {
+		return nil, err
+	}
+	var out []string
+	err = queryEach(context.Background(), db, "SELECT name, sql FROM sqlite_schema WHERE type='index' AND sql IS NOT NULL ORDER BY name", func(rows *sql.Rows) error {
+		var name, statement string
+		if err := rows.Scan(&name, &statement); err != nil {
+			return err
+		}
+		if optionalIndexes[name] {
+			out = append(out, strings.Replace(statement, "CREATE INDEX ", "CREATE INDEX IF NOT EXISTS ", 1))
+		}
+		return nil
+	})
+	return out, err
+})
+
+// ! addOptionalIndexes never fails an open: without an index a library is only slower. It doesn't wait
+// ! for another writer, and leaves the index for a later open instead.
+func addOptionalIndexes(ctx context.Context, db *sql.DB) {
+	if version, err := userVersion(ctx, db); err != nil || version == v1Version {
+		return
+	}
+	statements, err := optionalIndexStatements()
+	if err != nil {
+		return
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "PRAGMA busy_timeout=0"); err != nil {
+		return
+	}
+	defer conn.ExecContext(ctx, "PRAGMA busy_timeout=5000")
+	for _, statement := range statements {
+		if _, err := conn.ExecContext(ctx, statement); err != nil {
+			return
+		}
+	}
+}
+
 var v1Shape = sync.OnceValues(func() (shape, error) {
 	var s shape
 	err := json.Unmarshal(v1ShapeJSON, &s)
@@ -121,7 +174,11 @@ func validateShape(ctx context.Context, db DBTX) error {
 			return errors.Errorf("unsupported cdb foreign keys for %s", name)
 		}
 		for index, required := range want.Indexes {
-			if got.Indexes[index] != required {
+			actual, ok := got.Indexes[index]
+			if !ok && version != v1Version && optionalIndexes[index] {
+				continue
+			}
+			if actual != required {
 				return errors.Errorf("unsupported cdb index %s", index)
 			}
 		}

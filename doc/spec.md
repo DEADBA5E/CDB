@@ -10,7 +10,7 @@ CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and sou
 
 This specification is version 2. A CDB file records its schema version in SQLite `PRAGMA user_version`, and `user_version` equals the last applied [Goose](https://github.com/pressly/goose) migration in `goose_db_version`.
 
-Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql). It is pre-release and may still change in place; there is no migration path for pre-release files. After 1.0, applied migrations are immutable: later versions append forward migrations and must preserve the populated [baseline fixture](../testdata/baseline/data.sql). Readers and writers reject files whose version, columns, foreign keys or indexes don't match a version they support, without changing them.
+Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql). It is pre-release and may still change in place; there is no migration path for pre-release files. After 1.0, applied migrations are immutable: later versions append forward migrations and must preserve the populated [baseline fixture](../testdata/baseline/data.sql). Readers and writers reject files whose version, columns, foreign keys or indexes don't match a version they support, without changing them. The exception is `waveforms_kind`, which only speeds up reads: a version 2 file written before it was added opens without it, and a writer adds it when it opens the file.
 
 ### Version 1
 
