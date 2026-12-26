@@ -120,6 +120,107 @@ github.com/DEADBA5E/CDB/internal/command
     version 1 library
       library
       named library
+github.com/DEADBA5E/CDB/itunes
+  TestPlist
+    coerced
+      bad data
+      bad real
+      control character
+      date without zone
+      empty integer
+      hexadecimal reference to a control character
+      integer out of range
+      invalid utf-8
+      reference out of range
+      reference to a control character
+    errors
+      element in text
+      missing value
+      nested too deep
+      not a plist
+      truncated
+      unknown element
+      value as key
+    values
+github.com/DEADBA5E/CDB/itunes_test
+  TestArtists
+    case and normalization
+  TestImport
+    already imported
+    copy or link of an imported library
+    library with other tracks
+    valid library
+    windows source
+  TestPlaylistKeys
+    cycle
+    missing ids
+    repeated ids
+  TestRead
+    audiobooks playlist
+    coerced values
+    header
+    not a library
+    paths
+      bad percent escape
+      beside music folder in other case
+      decomposed accent
+      doubled slash
+      escapes library folder
+      in music folder
+      library folder moved
+      library folder moved with its own top folder
+      library folder name alone
+      library folder name ambiguous
+      library folder name as file
+      music folder in other normal form
+      network share
+      outside library folder
+      url
+      windows drive
+    playlists
+    roots
+      drive root
+      filesystem root
+      library on a share
+      library on a volume
+      no music folder
+      share root
+      volume root
+      volumes folder
+    skip
+      app
+      audio
+      audiobook
+      disabled audio
+      itunes u
+      podcast
+      remote
+      url
+      video
+      wav outside library
+    skip by kind and location
+      audio-only mp4
+      network share
+      no location
+      video mp4
+      web location
+    track fields
+    tracks by id
+  TestSkipped
+    smart playlists
+    tracks by reason
+  TestToCDB
+    artists and albums
+    catalog
+    computed rating
+    entry positions
+    fields
+    local audio only
+    outside library folder
+    parents first
+    paths
+    playlist tree
+    tracks without an id
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt

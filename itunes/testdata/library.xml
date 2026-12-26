@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple Computer//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Major Version</key><integer>1</integer>
+	<key>Application Version</key><string>12.3.3.17</string>
+	<key>Date</key><date>2016-05-02T22:25:44Z</date>
+	<key>Show Content Ratings</key><true/>
+	<key>Library Persistent ID</key><string>BB59FC1E826B9422</string>
+	<key>Tracks</key>
+	<dict>
+		<key>200</key>
+		<dict>
+			<key>Track ID</key><integer>200</integer>
+			<key>Name</key><string>Second Song</string>
+			<key>Artist</key><string>Various</string>
+			<key>Album Artist</key><string>The Band</string>
+			<key>Album</key><string>Debut</string>
+			<key>Total Time</key><integer>179400</integer>
+			<key>Rating</key><integer>60</integer>
+			<key>Rating Computed</key><true/>
+			<key>Disabled</key><true/>
+			<key>Persistent ID</key><string>00000000000000C8</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file://localhost/Users/DJ/music/Unmanaged/02%20Second%20Song.m4a</string>
+		</dict>
+		<key>100</key>
+		<dict>
+			<key>Track ID</key><integer>100</integer>
+			<key>Name</key><string>Opening &amp; Closing</string>
+			<key>Artist</key><string>The Band</string>
+			<key>Album Artist</key><string>The Band</string>
+			<key>Composer</key><string>Jane Doe</string>
+			<key>Album</key><string>Debut</string>
+			<key>Genre</key><string>Darkwave</string>
+			<key>Grouping</key><string>Openers</string>
+			<key>Kind</key><string>MPEG audio file</string>
+			<key>Size</key><integer>8424701</integer>
+			<key>Total Time</key><integer>411600</integer>
+			<key>Disc Number</key><integer>1</integer>
+			<key>Track Number</key><integer>1</integer>
+			<key>Year</key><integer>1993</integer>
+			<key>BPM</key><integer>128</integer>
+			<key>Date Added</key><date>2006-03-09T01:40:59Z</date>
+			<key>Bit Rate</key><integer>320</integer>
+			<key>Sample Rate</key><integer>44100</integer>
+			<key>Comments</key><string>Warm up</string>
+			<key>Play Count</key><integer>124</integer>
+			<key>Release Date</key><date>1993-04-12T07:00:00Z</date>
+			<key>Rating</key><integer>80</integer>
+			<key>Volume Adjustment</key><real>-12.5</real>
+			<key>Persistent ID</key><string>0000000000000064</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Music/The%20Band/Debut/01%20Opening%20%26%20Closing.mp3</string>
+		</dict>
+		<key>300</key>
+		<dict>
+			<key>Track ID</key><integer>300</integer>
+			<key>Name</key><string>Store Purchase</string>
+			<key>Kind</key><string>Purchased AAC audio file</string>
+			<key>Persistent ID</key><string>000000000000012C</string>
+			<key>Track Type</key><string>Remote</string>
+		</dict>
+		<key>301</key>
+		<dict>
+			<key>Track ID</key><integer>301</integer>
+			<key>Name</key><string>Radio Stream</string>
+			<key>Persistent ID</key><string>000000000000012D</string>
+			<key>Track Type</key><string>URL</string>
+			<key>Location</key><string>http://example.com/stream.mp3</string>
+		</dict>
+		<key>302</key>
+		<dict>
+			<key>Track ID</key><integer>302</integer>
+			<key>Name</key><string>Clip</string>
+			<key>Has Video</key><true/>
+			<key>Music Video</key><true/>
+			<key>Persistent ID</key><string>000000000000012E</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Music/Clip.m4a</string>
+		</dict>
+		<key>303</key>
+		<dict>
+			<key>Track ID</key><integer>303</integer>
+			<key>Name</key><string>Episode 1</string>
+			<key>Podcast</key><true/>
+			<key>Persistent ID</key><string>000000000000012F</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Podcasts/Episode%201.mp3</string>
+		</dict>
+		<key>304</key>
+		<dict>
+			<key>Track ID</key><integer>304</integer>
+			<key>Name</key><string>A Long Book</string>
+			<key>Persistent ID</key><string>0000000000000130</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Audiobooks/A%20Long%20Book.m4b</string>
+		</dict>
+		<key>305</key>
+		<dict>
+			<key>Track ID</key><integer>305</integer>
+			<key>Name</key><string>Some App</string>
+			<key>Persistent ID</key><string>0000000000000131</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Mobile%20Applications/Some%20App.ipa</string>
+		</dict>
+		<key>306</key>
+		<dict>
+			<key>Track ID</key><integer>306</integer>
+			<key>Name</key><string>Lecture</string>
+			<key>iTunesU</key><true/>
+			<key>Persistent ID</key><string>0000000000000132</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/iTunes%20U/Lecture.mp3</string>
+		</dict>
+		<key>400</key>
+		<dict>
+			<key>Track ID</key><integer>400</integer>
+			<key>Name</key><string>Elsewhere</string>
+			<key>Album</key><string>Loose</string>
+			<key>Persistent ID</key><string>0000000000000190</string>
+			<key>Track Type</key><string>File</string>
+			<key>Location</key><string>file:///Volumes/Other/Elsewhere.wav</string>
+		</dict>
+	</dict>
+	<key>Playlists</key>
+	<array>
+		<dict>
+			<key>Name</key><string>Library</string>
+			<key>Playlist Persistent ID</key><string>A000000000000001</string>
+			<key>Master</key><true/>
+			<key>Visible</key><false/>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>100</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>200</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Music</string>
+			<key>Playlist Persistent ID</key><string>A000000000000002</string>
+			<key>Distinguished Kind</key><integer>4</integer>
+			<key>Music</key><true/>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>100</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Hidden</string>
+			<key>Playlist Persistent ID</key><string>A000000000000003</string>
+			<key>Visible</key><false/>
+			<key>Playlist Items</key>
+			<array>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Party Shuffle</string>
+			<key>Playlist Persistent ID</key><string>A000000000000004</string>
+			<key>Party Shuffle</key><true/>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>100</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Sets</string>
+			<key>Playlist Persistent ID</key><string>F000000000000001</string>
+			<key>Folder</key><true/>
+			<key>Smart Info</key>
+			<data>
+			AQEAAwAAAAIAAAAZ
+			AAAAAA==
+			</data>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>100</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>200</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>400</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Warm Up</string>
+			<key>Playlist Persistent ID</key><string>B000000000000001</string>
+			<key>Parent Persistent ID</key><string>F000000000000001</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>300</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>200</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>302</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>100</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>200</integer>
+				</dict>
+				<dict>
+					<key>Track ID</key><integer>999</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Late</string>
+			<key>Playlist Persistent ID</key><string>B000000000000002</string>
+			<key>Parent Persistent ID</key><string>F000000000000002</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>400</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Night</string>
+			<key>Playlist Persistent ID</key><string>F000000000000002</string>
+			<key>Parent Persistent ID</key><string>F000000000000001</string>
+			<key>Folder</key><true/>
+		</dict>
+		<dict>
+			<key>Name</key><string>Top Rated</string>
+			<key>Playlist Persistent ID</key><string>B000000000000003</string>
+			<key>Smart Info</key>
+			<data>
+			AQEAAwAAAAIAAAAZ
+			AAAAAA==
+			</data>
+			<key>Smart Criteria</key>
+			<data>
+			AQEAAwAAAAIAAAAZ
+			AAAAAA==
+			</data>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>100</integer>
+				</dict>
+			</array>
+		</dict>
+		<dict>
+			<key>Name</key><string>Podcasts Only</string>
+			<key>Playlist Persistent ID</key><string>B000000000000004</string>
+			<key>Playlist Items</key>
+			<array>
+				<dict>
+					<key>Track ID</key><integer>303</integer>
+				</dict>
+			</array>
+		</dict>
+	</array>
+	<key>Music Folder</key><string>file://localhost/Users/dj/Music/iTunes%20Media/</string>
+</dict>
+</plist>
