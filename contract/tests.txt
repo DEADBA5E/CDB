@@ -105,6 +105,9 @@ github.com/DEADBA5E/CDB/internal/artwork_test
     too many pixels
     transparent
 github.com/DEADBA5E/CDB/internal/command
+  TestFilesUnder
+    none there
+    only the last 30 there
   TestImport
     imports
       folder

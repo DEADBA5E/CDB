@@ -149,3 +149,32 @@ func TestImportAnalyze(t *testing.T) {
 		require.Contains(t, stdout, "  analyzing: 1 of 1 tracks\n")
 	})
 }
+
+func TestFilesUnder(t *testing.T) {
+	root := t.TempDir()
+	var lib cdb.Library
+	for i := range 150 {
+		path := fmt.Sprintf("Music/%03d.mp3", i)
+		lib.Tracks = append(lib.Tracks, cdb.Track{FilePath: &path, Uuid: cdb.NewUUID()})
+	}
+	db, err := cdb.OpenMemory(t.Context())
+	require.NoError(t, err)
+	t.Cleanup(func() { db.Close() })
+	require.NoError(t, cdb.Save(t.Context(), db, lib))
+
+	t.Run("none there", func(t *testing.T) {
+		found, err := filesUnder(t.Context(), db, root)
+		require.NoError(t, err)
+		require.False(t, found)
+	})
+
+	t.Run("only the last 30 there", func(t *testing.T) {
+		require.NoError(t, os.MkdirAll(filepath.Join(root, "Music"), 0o755))
+		for _, track := range lib.Tracks[120:] {
+			require.NoError(t, os.WriteFile(filepath.Join(root, filepath.FromSlash(*track.FilePath)), nil, 0o644))
+		}
+		found, err := filesUnder(t.Context(), db, root)
+		require.NoError(t, err)
+		require.True(t, found)
+	})
+}

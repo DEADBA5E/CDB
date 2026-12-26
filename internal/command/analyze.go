@@ -60,10 +60,10 @@ func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool
 	return t.analyze(ctx, out, reachable)
 }
 
-// ! filesUnder samples the tracks' files, so a library whose track paths lead nowhere is found before
-// ! analyzing every track fails.
+// ! filesUnder looks for one track file that exists, so a library whose track paths lead nowhere is
+// ! found before analyzing every track fails.
 func filesUnder(ctx context.Context, db cdb.DBTX, root string) (bool, error) {
-	rows, err := db.QueryContext(ctx, "SELECT file_path FROM tracks WHERE file_path IS NOT NULL ORDER BY rowid LIMIT 100")
+	rows, err := db.QueryContext(ctx, "SELECT file_path FROM tracks WHERE file_path IS NOT NULL ORDER BY rowid")
 	if err != nil {
 		return false, err
 	}
