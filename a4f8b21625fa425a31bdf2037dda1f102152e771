@@ -1,0 +1,36 @@
+{
+  "base": "6ec9baec56c437926a082782c27201fd2ab4e0cf",
+  "commit": "6ac6ef27c66c95a6b00bd499493169ef0577d104",
+  "cost_usd": 0.3700193,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 393,
+      "message": "If a user deletes all of a track's cues, sameCues is false but the loop writes no rows, and the unchanged ANLZ files are still exported. The next import sees no table rows and brings every deleted cue back. This contradicts the doc's claim that changed cues go in the table, and it is neither tested nor listed as a limitation.",
+      "severity": "blocking"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 393,
+      "message": "The comparison uses all stored analysis files, but contents() skips files with no Path and sets analysisDataFilePath only when there is a DAT file. A track with only an .EXT file (which import accepts, and TestCues uses) exports with no cue rows and a null analysis path, so re-importing loses its cues. Skip the table only when the exported row will lead back to those files.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/anlz.go",
+      "line": 75,
+      "message": "Deduplication compares only list type, slot and time, so a memory cue and a memory loop that start at the same time collapse into one and the other is silently dropped. Include the loop end in the comparison; true duplicates across the DAT and EXT files would still match.",
+      "severity": "advice"
+    },
+    {
+      "file": "migrations/00002_schema.sql",
+      "line": 154,
+      "message": "The schema comment (and the generated doc/spec.md) still says `hot_cue` is the \"slot, where 1 is A\", which implies D is 4. Imports now store D to H as 5 to 9, so a tool that follows the spec would label them E to I. Document the numbering here, since doc/spec.md is the canonical format reference.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Imports cues from ANLZ files when a track has no rows in the cue table, and leaves unchanged cues out of the exported table. The parser is bounds-safe, but the export shortcut can restore deleted cues or lose cues in some edge cases.",
+  "tree": "a4f8b21625fa425a31bdf2037dda1f102152e771",
+  "version": 1
+}
