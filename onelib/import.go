@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"io/fs"
+	"iter"
 	"os"
 	"path"
 	"path/filepath"
@@ -244,9 +245,7 @@ func (im *importer) analysis(trackUUID, dat string, bpm *int64, key *string) str
 	if dat == "" {
 		return a.Uuid
 	}
-	base := strings.TrimSuffix(dat, path.Ext(dat))
-	for _, ext := range anlzExts {
-		p := base + "." + ext
+	for ext, p := range anlzPaths(dat) {
 		data := readFile(im.files, p)
 		if data == nil {
 			continue
@@ -254,6 +253,16 @@ func (im *importer) analysis(trackUUID, dat string, bpm *int64, key *string) str
 		im.lib.AnalysisFiles = append(im.lib.AnalysisFiles, cdb.AnalysisFile{AnalysisUuid: a.Uuid, Data: data, Kind: ext, Path: &p, Sha256: sha(data)})
 	}
 	return a.Uuid
+}
+
+func anlzPaths(dat string) iter.Seq2[string, string] {
+	return func(yield func(ext, file string) bool) {
+		for _, ext := range anlzExts {
+			if !yield(ext, strings.TrimSuffix(dat, path.Ext(dat))+"."+ext) {
+				return
+			}
+		}
+	}
 }
 
 func (im *importer) artwork(trackUUID, p string) {
@@ -305,6 +314,19 @@ func (im *importer) cues(t Tables) error {
 		}
 		im.cueIndex[analysis]++
 		im.lib.Cues = append(im.lib.Cues, c)
+	}
+	files := map[string][]cdb.AnalysisFile{}
+	for _, f := range im.lib.AnalysisFiles {
+		files[f.AnalysisUuid] = append(files[f.AnalysisUuid], f)
+	}
+	for _, a := range im.lib.Analyses {
+		if im.cueIndex[a.Uuid] > 0 {
+			continue
+		}
+		for _, c := range anlzCues(files[a.Uuid]) {
+			c.AnalysisUuid = a.Uuid
+			im.lib.Cues = append(im.lib.Cues, c)
+		}
 	}
 	return nil
 }

@@ -131,6 +131,22 @@ github.com/DEADBA5E/CDB/onelib_test
       b2.jpg
       b2_m.jpg
     tracks
+  TestCues
+    export [slow]
+      all deleted, or imported before cues were
+      another folder
+      changed
+      no DAT file
+      no path
+      unchanged
+    read
+      all kinds
+      another file
+      broken header
+      cut short
+      only the old sections
+    the cue table goes first
+    two tracks with the same files [slow]
   TestImport
     version 1 library
   TestNative
