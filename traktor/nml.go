@@ -33,14 +33,11 @@ const (
 	NodeSmartlist = "smartlist"
 )
 
-// ! builtInLists are the playlists Traktor makes for itself at the top of the tree.
-var builtInLists = []string{"_LOOPS", "_RECORDINGS"}
-
 type Collection struct {
 	Entries  []Entry
 	Modified time.Time
 	Path     string
-	// ! Playlists are the nodes under Traktor's $ROOT folder, without its built-in playlists.
+	// ! Playlists are the nodes under Traktor's $ROOT folder, _LOOPS and _RECORDINGS included.
 	Playlists []Node
 	Version   string
 }
@@ -203,9 +200,7 @@ func Read(ctx context.Context, r io.Reader) (Collection, error) {
 	}
 	if doc.Root != nil {
 		for _, n := range doc.Root.Subnodes {
-			if !isBuiltIn(n) {
-				c.Playlists = append(c.Playlists, node(n))
-			}
+			c.Playlists = append(c.Playlists, node(n))
 		}
 	}
 	return c, nil
@@ -224,15 +219,6 @@ func root(d *xml.Decoder) (xml.StartElement, error) {
 			return start, nil
 		}
 	}
-}
-
-func isBuiltIn(n xmlNode) bool {
-	for _, name := range builtInLists {
-		if n.Type == "PLAYLIST" && n.Name == name {
-			return true
-		}
-	}
-	return false
 }
 
 func entry(e xmlEntry) Entry {

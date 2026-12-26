@@ -49,7 +49,7 @@ func TestImportTraktor(t *testing.T) {
 		_, lib, maps := library(t)
 		code, stdout, stderr := run(t, append([]string{"import", "-o", lib, fixture}, maps...)...)
 		require.Zero(t, code, stderr)
-		require.Contains(t, stdout, lib+"\n  2 tracks and 3 playlists imported from "+fixture+"\n")
+		require.Contains(t, stdout, lib+"\n  2 tracks and 5 playlists imported from "+fixture+"\n")
 		require.Contains(t, stdout, "  skipped 2 missing files, 1 file outside the library folder, 2 duplicates, 1 smart playlist, 2 playlists left with none of their tracks, 4 playlist entries\n")
 		require.NotContains(t, stdout, "  missing files:")
 		db, err := cdb.OpenReadOnly(t.Context(), lib)
@@ -83,7 +83,7 @@ func TestImportTraktor(t *testing.T) {
 		_, lib, _ := library(t)
 		code, stdout, stderr := run(t, "import", "-o", lib, fixture)
 		require.Zero(t, code, stderr)
-		require.Contains(t, stdout, "0 tracks and 2 playlists imported")
+		require.Contains(t, stdout, "0 tracks and 4 playlists imported")
 		require.Contains(t, stdout, "5 files outside the library folder")
 	})
 }

@@ -115,7 +115,7 @@ func TestRead(t *testing.T) {
 		for _, n := range c.Playlists {
 			names = append(names, n.Name)
 		}
-		require.Equal(t, []string{"Sets", "Empty", "Preparation"}, names, "Traktor's _LOOPS and _RECORDINGS are left out")
+		require.Equal(t, []string{"Sets", "Empty", "Preparation", "_LOOPS", "_RECORDINGS"}, names, "Traktor's own _LOOPS and _RECORDINGS are kept like any playlist")
 		sets := c.Playlists[0]
 		require.Equal(t, traktor.NodeFolder, sets.Kind)
 		require.Len(t, sets.Children, 3)
@@ -333,6 +333,8 @@ func TestToCDB(t *testing.T) {
 			"Friday":      {entries: 3, kind: "playlist", parent: "Sets", position: 1},
 			"Preparation": {entries: 1, kind: "playlist", position: 3},
 			"Sets":        {kind: "folder", position: 1},
+			"_LOOPS":      {kind: "playlist", position: 4},
+			"_RECORDINGS": {kind: "playlist", position: 5},
 		}, got)
 	})
 	t.Run("playlist entries", func(t *testing.T) {
@@ -503,7 +505,7 @@ func TestImport(t *testing.T) {
 		got, err := cdb.Load(t.Context(), db)
 		require.NoError(t, err)
 		require.Len(t, got.CatalogTracks, 3)
-		require.Len(t, got.CatalogPlaylists, 4)
+		require.Len(t, got.CatalogPlaylists, 6)
 		require.Len(t, got.Cues, 6)
 		require.Len(t, got.BeatGrids, 1)
 	})
