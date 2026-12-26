@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/xml"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/DEADBA5E/CDB/internal/xmlclean"
 	"github.com/cockroachdb/errors"
 )
 
@@ -34,6 +36,8 @@ const (
 )
 
 type Collection struct {
+	// ! Coerced counts the values Read couldn't parse and left out, and the characters it replaced.
+	Coerced  int
 	Entries  []Entry
 	Modified time.Time
 	Path     string
@@ -183,7 +187,8 @@ func ReadFile(ctx context.Context, file string) (Collection, error) {
 
 func Read(ctx context.Context, r io.Reader) (Collection, error) {
 	var doc xmlNML
-	d := xml.NewDecoder(r)
+	clean := xmlclean.NewReader(r)
+	d := xml.NewDecoder(clean)
 	start, err := root(d)
 	if err != nil {
 		return Collection{}, err
@@ -195,9 +200,11 @@ func Read(ctx context.Context, r io.Reader) (Collection, error) {
 		return Collection{}, err
 	}
 	c := Collection{Version: doc.Version}
+	var p parser
 	for _, e := range doc.Entries {
-		c.Entries = append(c.Entries, entry(e))
+		c.Entries = append(c.Entries, p.entry(e))
 	}
+	c.Coerced = p.coerced + clean.Replaced()
 	if doc.Root != nil {
 		for _, n := range doc.Root.Subnodes {
 			c.Playlists = append(c.Playlists, node(n))
@@ -221,41 +228,44 @@ func root(d *xml.Decoder) (xml.StartElement, error) {
 	}
 }
 
-func entry(e xmlEntry) Entry {
+// ! parser reads values it can't parse, such as a tempo of NaN, as absent, and counts them.
+type parser struct{ coerced int }
+
+func (p *parser) entry(e xmlEntry) Entry {
 	out := Entry{
 		Album:       e.Album.Title,
 		Artist:      e.Artist,
-		BPM:         float(e.Tempo.BPM),
-		Bitrate:     integer(e.Info.Bitrate),
+		BPM:         p.float(e.Tempo.BPM),
+		Bitrate:     p.integer(e.Info.Bitrate),
 		Comment:     e.Info.Comment,
 		Genre:       e.Info.Genre,
-		ImportDate:  date(e.Info.ImportDate),
+		ImportDate:  p.date(e.Info.ImportDate),
 		Key:         e.Info.Key,
 		Label:       e.Info.Label,
-		LastPlayed:  date(e.Info.LastPlayed),
+		LastPlayed:  p.date(e.Info.LastPlayed),
 		Location:    e.Location,
-		PlayCount:   integer(e.Info.PlayCount),
-		Playtime:    float(e.Info.PlaytimeF),
-		Ranking:     integer(e.Info.Ranking),
-		ReleaseDate: date(e.Info.Release),
+		PlayCount:   p.integer(e.Info.PlayCount),
+		Playtime:    p.float(e.Info.PlaytimeF),
+		Ranking:     p.integer(e.Info.Ranking),
+		ReleaseDate: p.date(e.Info.Release),
 		Remixer:     e.Info.Remixer,
 		Title:       e.Title,
-		TrackNumber: integer(e.Album.Track),
+		TrackNumber: p.integer(e.Album.Track),
 	}
 	if out.Playtime == 0 {
-		out.Playtime = float(e.Info.Playtime)
+		out.Playtime = p.float(e.Info.Playtime)
 	}
 	if e.Key != nil {
-		if v, err := strconv.ParseInt(strings.TrimSpace(e.Key.Value), 10, 64); err == nil {
+		if v, ok := p.optional(e.Key.Value); ok {
 			out.MusicalKey = &v
 		}
 	}
 	for _, c := range e.Cues {
-		hot := int64(-1)
-		if v, err := strconv.ParseInt(strings.TrimSpace(c.HotCue), 10, 64); err == nil {
-			hot = v
+		hot, ok := p.optional(c.HotCue)
+		if !ok {
+			hot = -1
 		}
-		out.Cues = append(out.Cues, Cue{HotCue: hot, Len: float(c.Len), Name: c.Name, Start: float(c.Start), Type: integer(c.Type)})
+		out.Cues = append(out.Cues, Cue{HotCue: hot, Len: p.float(c.Len), Name: c.Name, Start: p.float(c.Start), Type: p.integer(c.Type)})
 	}
 	return out
 }
@@ -278,26 +288,48 @@ func node(n xmlNode) Node {
 	return out
 }
 
-func float(s string) float64 {
-	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
-	if err != nil {
+func (p *parser) float(s string) float64 {
+	if s = strings.TrimSpace(s); s == "" {
+		return 0
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		p.coerced++
 		return 0
 	}
 	return f
 }
 
-func integer(s string) int64 {
-	n, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
-	if err != nil {
-		return int64(float(s))
+func (p *parser) integer(s string) int64 {
+	if s = strings.TrimSpace(s); s == "" {
+		return 0
 	}
-	return n
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		return n
+	}
+	f, err := strconv.ParseFloat(s, 64)
+	if err != nil || !(math.Abs(f) < math.MaxInt64) {
+		p.coerced++
+		return 0
+	}
+	return int64(f)
+}
+
+// ! optional is false for an integer that is absent or that it couldn't parse.
+func (p *parser) optional(s string) (int64, bool) {
+	coerced := p.coerced
+	n := p.integer(s)
+	return n, strings.TrimSpace(s) != "" && p.coerced == coerced
 }
 
 // ! date reads Traktor's dates, such as 2016/8/9.
-func date(s string) time.Time {
-	t, err := time.Parse("2006/1/2", strings.TrimSpace(s))
+func (p *parser) date(s string) time.Time {
+	if s = strings.TrimSpace(s); s == "" {
+		return time.Time{}
+	}
+	t, err := time.Parse("2006/1/2", s)
 	if err != nil {
+		p.coerced++
 		return time.Time{}
 	}
 	return t

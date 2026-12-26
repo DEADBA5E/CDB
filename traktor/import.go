@@ -248,11 +248,11 @@ func (im *importer) entry(e Entry) error {
 		AddedAt:     timestamp(e.ImportDate),
 		Album:       text(e.Album),
 		Artist:      text(e.Artist),
-		Bitrate:     positive((e.Bitrate + 500) / 1000),
+		Bitrate:     bitrate(e),
 		Bpm100:      bpm,
 		CatalogUuid: im.catalog.Uuid,
 		Comment:     text(e.Comment),
-		Duration:    positive(int64(math.Round(e.Playtime))),
+		Duration:    duration(e.Playtime),
 		ExternalIds: new(string(ids)),
 		FileName:    new(path.Base(rel)),
 		FilePath:    &rel,
@@ -327,7 +327,7 @@ func (im *importer) analysis(e Entry, track cdb.Track) error {
 func cues(e Entry) []cdb.Cue {
 	var out []cdb.Cue
 	for _, c := range e.Cues {
-		if c.Type == CueTypeGrid {
+		if c.Type == CueTypeGrid && c.HotCue < 0 || !finite(c.Start) {
 			continue
 		}
 		cue := cdb.Cue{CueIndex: int64(len(out)), Kind: new(CueMemory), Source: new(Provider), TimeMs: new(ms(c.Start))}
@@ -345,7 +345,7 @@ func cues(e Entry) []cdb.Cue {
 		case CueTypeLoad:
 			cue.Kind = new(CueLoad)
 		case CueTypeLoop:
-			if c.Len > 0 {
+			if c.Len > 0 && finite(c.Len) {
 				cue.LoopTimeMs = new(ms(c.Start + c.Len))
 			}
 		}
@@ -354,6 +354,7 @@ func cues(e Entry) []cdb.Cue {
 	return out
 }
 
+// ! A grid marker on a hot cue slot is that hot cue as well as a downbeat of the grid.
 // ! hotCueSlot numbers Traktor's hot cues 1 to 8 as the other tools for CDB number hot cues A to H: 1 to 3,
 // ! then 5 to 9.
 func hotCueSlot(i int64) int64 {
@@ -368,12 +369,12 @@ func hotCueSlot(i int64) int64 {
 func grid(e Entry) []cdb.Beat {
 	var markers []float64
 	for _, c := range e.Cues {
-		if c.Type == CueTypeGrid {
+		if c.Type == CueTypeGrid && finite(c.Start) {
 			markers = append(markers, c.Start)
 		}
 	}
 	bpm := bpm100(e.BPM)
-	if len(markers) == 0 || bpm == nil || *bpm > math.MaxUint16 || e.Playtime <= 0 {
+	if len(markers) == 0 || bpm == nil || *bpm > math.MaxUint16 || duration(e.Playtime) == nil {
 		return nil
 	}
 	slices.Sort(markers)
@@ -445,12 +446,40 @@ func rating(ranking int64) *int64 {
 	return positive((min(ranking, 255)*100 + 127) / 255)
 }
 
+// ! lossy are the formats whose bitrate can't be above a CD's 1411 kbps. Traktor writes 2822 kbps
+// ! for many AAC files.
+var lossy = []string{".aac", ".m4a", ".mp3", ".ogg", ".opus"}
+
+const cdKbps = 1411
+
+func bitrate(e Entry) *int64 {
+	kbps := positive((e.Bitrate + 500) / 1000)
+	if kbps != nil && *kbps > cdKbps && slices.Contains(lossy, strings.ToLower(path.Ext(e.Location.File))) {
+		return nil
+	}
+	return kbps
+}
+
 func bpm100(bpm float64) *int64 {
+	if !finite(bpm) || bpm*100 > math.MaxInt32 {
+		return nil
+	}
 	return positive(int64(math.Round(bpm * 100)))
 }
 
+func duration(seconds float64) *int64 {
+	if !finite(seconds) || seconds > math.MaxInt32 {
+		return nil
+	}
+	return positive(int64(math.Round(seconds)))
+}
+
+func finite(f float64) bool {
+	return !math.IsNaN(f) && !math.IsInf(f, 0)
+}
+
 func ms(t float64) int64 {
-	return max(0, int64(math.Round(t)))
+	return max(0, int64(math.Round(min(t, math.MaxInt32))))
 }
 
 func (im *importer) artist(name *string) *string {

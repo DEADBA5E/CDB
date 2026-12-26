@@ -11,7 +11,8 @@ var rekordboxKeys = []string{
 // ! unsorted: index is the semitone above A, spelled as rekordbox shows it
 var roots = []string{"A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab"}
 
-var aliases = map[string]string{"A#": "Bb", "C#": "Db", "D#": "Eb", "G#": "Ab", "Gb": "F#"}
+// ! letters are the semitones of the natural notes above A.
+var letters = map[byte]int{'a': 0, 'b': 2, 'c': 3, 'd': 5, 'e': 7, 'f': 8, 'g': 10}
 
 func KeyFromRekordboxCode(code int) (string, bool) {
 	if code < 0 || code >= len(rekordboxKeys) {
@@ -29,25 +30,36 @@ func RekordboxKeyCode(camelot string) (int, bool) {
 	return 0, false
 }
 
+// ! KeyFromName reads a key in Camelot, such as 8A, or by name in any case: a note, a sharp or flat,
+// ! and m, min or minor, or nothing, maj or major, such as Am, G#min, Dbmaj or C.
 func KeyFromName(name string) (string, bool) {
 	name = strings.TrimSpace(name)
 	if code, ok := RekordboxKeyCode(name); ok {
 		return rekordboxKeys[code], true
 	}
-	minor := strings.HasSuffix(name, "m")
-	root := strings.TrimSuffix(name, "m")
-	if a, ok := aliases[root]; ok {
-		root = a
+	s := strings.NewReplacer("\u266f", "#", "\u266d", "b").Replace(strings.ToLower(strings.Join(strings.Fields(name), "")))
+	if s == "" {
+		return "", false
 	}
-	for i, r := range roots {
-		if r == root {
-			if minor {
-				i += 12
-			}
-			return KeyFromRekordboxCode(i)
-		}
+	semitone, ok := letters[s[0]]
+	if !ok {
+		return "", false
 	}
-	return "", false
+	switch s = s[1:]; {
+	case strings.HasPrefix(s, "#"):
+		semitone, s = semitone+1, s[1:]
+	case strings.HasPrefix(s, "b"):
+		semitone, s = semitone-1, s[1:]
+	}
+	code := (semitone + 12) % 12
+	switch s {
+	case "", "maj", "major":
+	case "m", "min", "minor":
+		code += 12
+	default:
+		return "", false
+	}
+	return KeyFromRekordboxCode(code)
 }
 
 func KeyName(camelot string) (string, bool) {

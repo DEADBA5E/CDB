@@ -337,6 +337,16 @@ github.com/DEADBA5E/CDB/source
     symlinked-sidecar
     unplugged
 github.com/DEADBA5E/CDB/traktor_test
+  TestArtists
+    case and normalization
+  TestBitrate
+    formats
+      aac
+      aac at an impossible rate
+      lossless
+      lossy at a cd's rate
+      mp3 at an impossible rate
+      pcm
   TestGrid
     markers
       beats before the marker
@@ -346,6 +356,11 @@ github.com/DEADBA5E/CDB/traktor_test
       no length
       no marker
       no tempo
+  TestGridMarkers
+    hot cue slots
+      grid only
+      slot A
+      slot D
   TestImport
     already imported
     library with other tracks
@@ -363,11 +378,18 @@ github.com/DEADBA5E/CDB/traktor_test
       Db
       G
       camelot
+      flat major
+      lower case
+      major by name
+      minor by name
       name
       none
       number out of range
       open key major
       open key minor
+      sharp m
+      sharp major
+      sharp minor
       unknown
   TestLibraryFolder
     case and normalization
@@ -380,6 +402,14 @@ github.com/DEADBA5E/CDB/traktor_test
       slash in a name
       unicode
       volume root
+  TestNotANumber
+    tempo and length
+      huge
+      infinite
+      nan
+      negative
+      negative infinity
+      zero
   TestParseMap
     maps
       equals in new
@@ -402,6 +432,7 @@ github.com/DEADBA5E/CDB/traktor_test
       two and a half stars
       two stars
   TestRead
+    coerced values
     cues
     entry fields
     header
@@ -468,9 +499,31 @@ github.com/DEADBA5E/CDB_test
     from name
       12b
       8A
+      A#maj
+      Am
+      Amin
+      B
+      B#m
       Bb
+      C#m
+      Cb
+      Cmaj
+      Dbmaj
       Dm
+      E minor
+      F major
       F#m
+      F♯m
+      G#min
+      Gb
+      am
+      bbm
+    not a key
+      #m
+      13A
+      Am7
+      Cmajor7
+      H
   TestMovePlaylistTrack
     no such entry
     order

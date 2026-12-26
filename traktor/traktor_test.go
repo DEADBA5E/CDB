@@ -1,8 +1,10 @@
 package traktor_test
 
 import (
+	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -125,6 +127,26 @@ func TestRead(t *testing.T) {
 		require.Equal(t, "Macintosh HD/:Users/:dj/:Music/:Zoë/:AC/DC Covers/:Fête.mp3", friday.Keys[0])
 		require.Len(t, friday.Keys, 5)
 		require.Empty(t, c.Playlists[1].Keys)
+	})
+	t.Run("coerced values", func(t *testing.T) {
+		doc := "<NML VERSION=\"19\"><COLLECTION><ENTRY TITLE=\"a\x01b\" ARTIST=\"c&#1;d\"><LOCATION DIR=\"/:\" FILE=\"a.mp3\" VOLUME=\"HD\"></LOCATION>" +
+			"<INFO COMMENT=\"e\xfff\" PLAYCOUNT=\"many\" PLAYTIME_FLOAT=\"NaN\" IMPORT_DATE=\"yesterday\" RANKING=\"\"></INFO><TEMPO BPM=\"+Inf\"></TEMPO><MUSICAL_KEY VALUE=\"x\"></MUSICAL_KEY>" +
+			"<CUE_V2 TYPE=\"0\" START=\"1e999\" HOTCUE=\"one\"></CUE_V2></ENTRY></COLLECTION></NML>"
+		c, err := traktor.Read(t.Context(), strings.NewReader(doc))
+		require.NoError(t, err)
+		require.Equal(t, 10, c.Coerced)
+		e := c.Entries[0]
+		require.Equal(t, "a\uFFFDb", e.Title)
+		require.Equal(t, "c\uFFFDd", e.Artist)
+		require.Equal(t, "e\uFFFDf", e.Comment)
+		require.Nil(t, e.MusicalKey)
+		require.Zero(t, e.PlayCount)
+		require.Zero(t, e.Playtime)
+		require.Zero(t, e.BPM)
+		require.True(t, e.ImportDate.IsZero())
+		require.Equal(t, []traktor.Cue{{HotCue: -1}}, e.Cues)
+		_, track := one(t, e)
+		require.Equal(t, "a\uFFFDb", *track.Title)
 	})
 	t.Run("not a collection", func(t *testing.T) {
 		for _, doc := range []string{"", "<plist><dict/></plist>", "<NML><COLLECTION>"} {
@@ -394,12 +416,13 @@ func TestToCDB(t *testing.T) {
 		require.Equal(t, "8A", *a.Key)
 		src := new(traktor.Provider)
 		require.Equal(t, []cdb.Cue{
-			{AnalysisUuid: a.Uuid, CueIndex: 0, HotCue: new(int64(2)), Kind: new(traktor.CueHot), Source: src, TimeMs: new(int64(1000))},
-			{AnalysisUuid: a.Uuid, Comment: new("Drop"), CueIndex: 1, Kind: new(traktor.CueMemory), Source: src, TimeMs: new(int64(1500))},
-			{AnalysisUuid: a.Uuid, CueIndex: 2, Kind: new(traktor.CueFadeIn), Source: src, TimeMs: new(int64(100))},
-			{AnalysisUuid: a.Uuid, CueIndex: 3, HotCue: new(int64(5)), Kind: new(traktor.CueFadeOut), Source: src, TimeMs: new(int64(3000))},
-			{AnalysisUuid: a.Uuid, CueIndex: 4, HotCue: new(int64(3)), Kind: new(traktor.CueLoad), Source: src, TimeMs: new(int64(500))},
-			{AnalysisUuid: a.Uuid, Comment: new("Roll"), CueIndex: 5, HotCue: new(int64(9)), Kind: new(traktor.CueHot), LoopTimeMs: new(int64(2501)), Source: src, TimeMs: new(int64(2000))},
+			{AnalysisUuid: a.Uuid, Comment: new("AutoGrid"), CueIndex: 0, HotCue: new(int64(1)), Kind: new(traktor.CueHot), Source: src, TimeMs: new(int64(750))},
+			{AnalysisUuid: a.Uuid, CueIndex: 1, HotCue: new(int64(2)), Kind: new(traktor.CueHot), Source: src, TimeMs: new(int64(1000))},
+			{AnalysisUuid: a.Uuid, Comment: new("Drop"), CueIndex: 2, Kind: new(traktor.CueMemory), Source: src, TimeMs: new(int64(1500))},
+			{AnalysisUuid: a.Uuid, CueIndex: 3, Kind: new(traktor.CueFadeIn), Source: src, TimeMs: new(int64(100))},
+			{AnalysisUuid: a.Uuid, CueIndex: 4, HotCue: new(int64(5)), Kind: new(traktor.CueFadeOut), Source: src, TimeMs: new(int64(3000))},
+			{AnalysisUuid: a.Uuid, CueIndex: 5, HotCue: new(int64(3)), Kind: new(traktor.CueLoad), Source: src, TimeMs: new(int64(500))},
+			{AnalysisUuid: a.Uuid, Comment: new("Roll"), CueIndex: 6, HotCue: new(int64(9)), Kind: new(traktor.CueHot), LoopTimeMs: new(int64(2501)), Source: src, TimeMs: new(int64(2000))},
 		}, lib.Cues)
 	})
 	t.Run("beat grid", func(t *testing.T) {
@@ -453,6 +476,111 @@ func TestGrid(t *testing.T) {
 	})
 }
 
+func TestGridMarkers(t *testing.T) {
+	t.Run("hot cue slots", func(t *testing.T) {
+		for _, tc := range []struct {
+			hot  int64
+			name string
+			want *int64
+		}{
+			{hot: -1, name: "grid only"},
+			{hot: 0, name: "slot A", want: new(int64(1))},
+			{hot: 3, name: "slot D", want: new(int64(5))},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				lib, _ := one(t, traktor.Entry{BPM: 120, Cues: []traktor.Cue{{HotCue: tc.hot, Name: "Beat Marker", Start: 250, Type: traktor.CueTypeGrid}}, Playtime: 2})
+				require.Len(t, lib.BeatGrids, 1, "a grid marker always feeds the grid")
+				if tc.want == nil {
+					require.Empty(t, lib.Cues)
+					return
+				}
+				require.Len(t, lib.Cues, 1)
+				require.Equal(t, tc.want, lib.Cues[0].HotCue)
+				require.Equal(t, traktor.CueHot, *lib.Cues[0].Kind)
+				require.Equal(t, int64(250), *lib.Cues[0].TimeMs)
+				require.Equal(t, "Beat Marker", *lib.Cues[0].Comment)
+			})
+		}
+	})
+}
+
+func TestBitrate(t *testing.T) {
+	t.Run("formats", func(t *testing.T) {
+		for _, tc := range []struct {
+			bitrate int64
+			file    string
+			name    string
+			want    int64
+		}{
+			{bitrate: 2822400, file: "a.m4a", name: "aac at an impossible rate"},
+			{bitrate: 2822400, file: "a.MP3", name: "mp3 at an impossible rate"},
+			{bitrate: 1411200, file: "a.ogg", name: "lossy at a cd's rate", want: 1411},
+			{bitrate: 256000, file: "a.m4a", name: "aac", want: 256},
+			{bitrate: 2822400, file: "a.wav", name: "pcm", want: 2822},
+			{bitrate: 4608000, file: "a.flac", name: "lossless", want: 4608},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				root := t.TempDir()
+				touch(t, root, tc.file)
+				e := traktor.Entry{Bitrate: tc.bitrate, Location: traktor.Location{Dir: "/:", File: tc.file, Volume: "HD"}}
+				lib, _ := toCDB(t, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+				if tc.want == 0 {
+					require.Nil(t, lib.Tracks[0].Bitrate)
+					return
+				}
+				require.Equal(t, tc.want, *lib.Tracks[0].Bitrate)
+			})
+		}
+	})
+}
+
+func TestNotANumber(t *testing.T) {
+	t.Run("tempo and length", func(t *testing.T) {
+		for _, tc := range []struct {
+			bpm      float64
+			name     string
+			playtime float64
+		}{
+			{bpm: math.NaN(), name: "nan", playtime: math.NaN()},
+			{bpm: math.Inf(1), name: "infinite", playtime: math.Inf(1)},
+			{bpm: math.Inf(-1), name: "negative infinity", playtime: math.Inf(-1)},
+			{name: "zero"},
+			{bpm: -120, name: "negative", playtime: -4},
+			{bpm: 1e300, name: "huge", playtime: 1e300},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				cues := []traktor.Cue{{HotCue: -1, Start: 0, Type: traktor.CueTypeGrid}, {HotCue: 0, Len: math.NaN(), Start: math.NaN(), Type: traktor.CueTypeLoop}}
+				lib, track := one(t, traktor.Entry{BPM: tc.bpm, Cues: cues, Playtime: tc.playtime})
+				require.Nil(t, track.Bpm100)
+				require.Nil(t, track.Duration)
+				require.Empty(t, lib.BeatGrids)
+				require.Empty(t, lib.Cues)
+			})
+		}
+	})
+}
+
+func TestArtists(t *testing.T) {
+	t.Run("case and normalization", func(t *testing.T) {
+		root := t.TempDir()
+		var c traktor.Collection
+		for i, artist := range []string{"Vive La F\u00eate", "Vive La Fe\u0302te", "SCOOTER", "Scooter"} {
+			file := strconv.Itoa(i) + ".mp3"
+			touch(t, root, file)
+			c.Entries = append(c.Entries, traktor.Entry{Artist: artist, Location: traktor.Location{Dir: "/:", File: file, Volume: "HD"}})
+		}
+		lib, _ := toCDB(t, c, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+		var names []string
+		for _, a := range lib.Artists {
+			names = append(names, *a.Name)
+		}
+		require.Equal(t, []string{"Vive La F\u00eate", "SCOOTER"}, names)
+		require.Equal(t, lib.Tracks[0].ArtistUuid, lib.Tracks[1].ArtistUuid)
+		require.Equal(t, lib.Tracks[2].ArtistUuid, lib.Tracks[3].ArtistUuid)
+		require.Equal(t, "Vive La Fe\u0302te", *lib.CatalogTracks[1].Artist, "the catalog keeps each entry's own spelling")
+	})
+}
+
 func TestRanking(t *testing.T) {
 	t.Run("stars", func(t *testing.T) {
 		for _, tc := range []struct {
@@ -502,6 +630,13 @@ func TestKey(t *testing.T) {
 			{key: "12m", name: "open key minor", want: "7A"},
 			{key: "11A", name: "camelot", want: "11A"},
 			{key: "F#m", name: "name", want: "11A"},
+			{key: "Amin", name: "minor by name", want: "8A"},
+			{key: "Cmaj", name: "major by name", want: "8B"},
+			{key: "G#min", name: "sharp minor", want: "1A"},
+			{key: "A#maj", name: "sharp major", want: "6B"},
+			{key: "am", name: "lower case", want: "8A"},
+			{key: "C#m", name: "sharp m", want: "12A"},
+			{key: "Dbmaj", name: "flat major", want: "3B"},
 			{key: "13m", name: "unknown"},
 			{name: "none"},
 		} {
@@ -542,7 +677,7 @@ func TestImport(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, got.CatalogTracks, 3)
 		require.Len(t, got.CatalogPlaylists, 6)
-		require.Len(t, got.Cues, 6)
+		require.Len(t, got.Cues, 7)
 		require.Len(t, got.BeatGrids, 1)
 	})
 	t.Run("already imported", func(t *testing.T) {
