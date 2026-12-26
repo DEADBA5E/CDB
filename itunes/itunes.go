@@ -224,6 +224,31 @@ func playlist(d dict) Playlist {
 	return p
 }
 
+// ! Skipped is what an import leaves out: tracks keyed by SkipReason, and smart playlists.
+type Skipped struct {
+	SmartPlaylists []Playlist
+	Tracks         map[string][]Track
+}
+
+func (l Library) Skipped() Skipped {
+	s := Skipped{Tracks: map[string][]Track{}}
+	for _, t := range l.Tracks {
+		if reason := t.SkipReason(); reason != "" {
+			s.Tracks[reason] = append(s.Tracks[reason], t)
+		}
+	}
+	for _, p := range l.Playlists {
+		if !p.BuiltIn && p.smartList() {
+			s.SmartPlaylists = append(s.SmartPlaylists, p)
+		}
+	}
+	return s
+}
+
+// ! A smart playlist is a rule CDB can't store, so it is left out rather than frozen as a list. iTunes marks
+// ! folders smart as well, and those stay.
+func (p Playlist) smartList() bool { return p.Smart && !p.Folder }
+
 func (t Track) FilePath() string {
 	return locationPath(t.Location)
 }

@@ -386,6 +386,30 @@ func TestToCDB(t *testing.T) {
 
 }
 
+func TestSkipped(t *testing.T) {
+	s := read(t).Skipped()
+	t.Run("tracks by reason", func(t *testing.T) {
+		names := map[string][]string{}
+		for reason, tracks := range s.Tracks {
+			for _, tr := range tracks {
+				names[reason] = append(names[reason], tr.Name)
+			}
+		}
+		require.Equal(t, map[string][]string{
+			itunes.SkipAudiobook: {"A Long Book"},
+			itunes.SkipITunesU:   {"Lecture"},
+			itunes.SkipNotAudio:  {"Some App"},
+			itunes.SkipPodcast:   {"Episode 1"},
+			itunes.SkipRemote:    {"Store Purchase", "Radio Stream"},
+			itunes.SkipVideo:     {"Clip"},
+		}, names)
+	})
+	t.Run("smart playlists", func(t *testing.T) {
+		require.Len(t, s.SmartPlaylists, 1, "smart folders and built-in playlists don't count")
+		require.Equal(t, "Top Rated", s.SmartPlaylists[0].Name)
+	})
+}
+
 func TestPlaylistKeys(t *testing.T) {
 	tracks := []itunes.Track{song(1), song(2)}
 	t.Run("missing ids", func(t *testing.T) {
@@ -441,8 +465,9 @@ func TestImport(t *testing.T) {
 		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
 		require.NoError(t, err)
 		t.Cleanup(func() { db.Close() })
-		catalog, err := itunes.Import(t.Context(), db, fixture)
+		catalog, skipped, err := itunes.Import(t.Context(), db, fixture)
 		require.NoError(t, err)
+		require.Equal(t, read(t).Skipped(), skipped)
 		lib, err := cdb.Load(t.Context(), db)
 		require.NoError(t, err)
 		require.Len(t, lib.Catalogs, 2)
@@ -458,9 +483,9 @@ func TestImport(t *testing.T) {
 		db, err := cdb.Open(t.Context(), file)
 		require.NoError(t, err)
 		t.Cleanup(func() { db.Close() })
-		_, err = itunes.Import(t.Context(), db, fixture)
+		_, _, err = itunes.Import(t.Context(), db, fixture)
 		require.NoError(t, err)
-		_, err = itunes.Import(t.Context(), db, fixture)
+		_, _, err = itunes.Import(t.Context(), db, fixture)
 		require.ErrorIs(t, err, itunes.ErrImported)
 		require.ErrorContains(t, err, "library.xml was already imported into ")
 		require.ErrorContains(t, err, "main.cdb")

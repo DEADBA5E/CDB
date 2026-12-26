@@ -19,25 +19,26 @@ import (
 
 var ErrImported = errors.New("already imported")
 
-func Import(ctx context.Context, db *sql.DB, file string) (cdb.Catalog, error) {
+// ! Import saves the library file into db as a new catalog, and reports what it left out.
+func Import(ctx context.Context, db *sql.DB, file string) (cdb.Catalog, Skipped, error) {
 	if err := cdb.CheckWritable(ctx, db); err != nil {
-		return cdb.Catalog{}, errors.Wrap(err, "itunes")
+		return cdb.Catalog{}, Skipped{}, errors.Wrap(err, "itunes")
 	}
 	l, err := ReadFile(ctx, file)
 	if err != nil {
-		return cdb.Catalog{}, err
+		return cdb.Catalog{}, Skipped{}, err
 	}
 	lib, err := ToCDB(l)
 	if err != nil {
-		return cdb.Catalog{}, err
+		return cdb.Catalog{}, Skipped{}, err
 	}
 	if err := checkNew(ctx, db, lib.Catalogs[0], l.Path); err != nil {
-		return cdb.Catalog{}, err
+		return cdb.Catalog{}, Skipped{}, err
 	}
 	if err := cdb.Save(ctx, db, lib); err != nil {
-		return cdb.Catalog{}, err
+		return cdb.Catalog{}, Skipped{}, err
 	}
-	return lib.Catalogs[0], nil
+	return lib.Catalogs[0], l.Skipped(), nil
 }
 
 func checkNew(ctx context.Context, db *sql.DB, c cdb.Catalog, xml string) error {
@@ -210,9 +211,7 @@ func (im *importer) playlists(lists []Playlist) {
 	folders := map[string]string{}
 	uuids := map[string]string{}
 	for i, p := range lists {
-		// ! A smart playlist is a rule CDB can't store, so it is left out rather than frozen as a list. iTunes marks
-		// ! folders smart as well, and those stay.
-		if p.BuiltIn || p.Smart && !p.Folder {
+		if p.BuiltIn || p.smartList() {
 			continue
 		}
 		uuids[keys[i]] = cdb.NewUUID()

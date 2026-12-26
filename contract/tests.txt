@@ -200,6 +200,9 @@ github.com/DEADBA5E/CDB/itunes_test
       web location
     track fields
     tracks by id
+  TestSkipped
+    smart playlists
+    tracks by reason
   TestToCDB
     artists and albums
     catalog
