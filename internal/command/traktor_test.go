@@ -1,6 +1,7 @@
 package command
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -80,10 +81,38 @@ func TestImportTraktor(t *testing.T) {
 	})
 
 	t.Run("no maps", func(t *testing.T) {
-		_, lib, _ := library(t)
-		code, stdout, stderr := run(t, "import", "-o", lib, fixture)
+		_, lib, maps := library(t)
+		code, _, stderr := run(t, "import", "-o", lib, fixture)
+		require.Equal(t, 1, code)
+		require.Contains(t, stderr, "no file found for any entry of "+fixture)
+		require.Contains(t, stderr, "use -map to say where its files are now")
+		require.NoFileExists(t, lib)
+		code, stdout, stderr := run(t, append([]string{"import", "-o", lib, fixture}, maps...)...)
 		require.Zero(t, code, stderr)
-		require.Contains(t, stdout, "0 tracks and 4 playlists imported")
-		require.Contains(t, stdout, "5 files outside the library folder")
+		require.Contains(t, stdout, "2 tracks and 5 playlists imported")
+	})
+
+	t.Run("runs again", func(t *testing.T) {
+		_, lib, maps := library(t)
+		var out, errs bytes.Buffer
+		tool := New(&out, &errs)
+		require.Zero(t, tool.Run(t.Context(), append([]string{"import", "-o", lib, fixture}, maps...), &out, &errs), errs.String())
+		music := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(music, "a.mp3"), []byte("not audio"), 0o644))
+		require.Zero(t, tool.Run(t.Context(), []string{"import", "-o", filepath.Join(t.TempDir(), "main.cdb"), music}, &out, &errs), "the -map of the first run is gone: %s", errs.String())
+	})
+
+	t.Run("analyze", func(t *testing.T) {
+		fakePath(t)
+		_, lib, maps := library(t)
+		code, stdout, stderr := run(t, append([]string{"import", "-analyze", "-o", lib, fixture}, maps...)...)
+		require.Equal(t, 1, code)
+		require.Contains(t, stdout, "2 tracks and 5 playlists imported")
+		require.Contains(t, stdout, "  analyzing: 2 of 2 tracks\n")
+		require.Equal(t, "deadbea7: track 1: broken\n", stderr)
+		code, stdout, _ = run(t, append([]string{"import", "-analyze", "-o", lib, fixture}, maps...)...)
+		require.Equal(t, 1, code)
+		require.Contains(t, stdout, "already imported from "+fixture)
+		require.Contains(t, stdout, "  analyzing: 2 of 2 tracks\n")
 	})
 }

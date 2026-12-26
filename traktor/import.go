@@ -42,6 +42,7 @@ const unnamed = "n.n."
 var (
 	ErrHasTracks = errors.New("already has tracks")
 	ErrImported  = errors.New("already imported")
+	ErrNoFiles   = errors.New("no file found")
 )
 
 // ! Skipped is what an import leaves out: entries keyed by skip reason, the playlist entries whose
@@ -76,7 +77,7 @@ func Import(ctx context.Context, db *sql.DB, file string, opts Options) (cdb.Cat
 	if err != nil {
 		return cdb.Catalog{}, Skipped{}, err
 	}
-	lib, skipped, err := ToCDB(c, opts)
+	lib, skipped, err := ToCDB(ctx, c, opts)
 	if err != nil {
 		return cdb.Catalog{}, Skipped{}, err
 	}
@@ -84,6 +85,9 @@ func Import(ctx context.Context, db *sql.DB, file string, opts Options) (cdb.Cat
 		return cdb.Catalog{}, Skipped{}, err
 	}
 	if err := checkEmpty(ctx, db, c.Path); err != nil {
+		return cdb.Catalog{}, Skipped{}, err
+	}
+	if err := checkFiles(lib, c.Path, opts); err != nil {
 		return cdb.Catalog{}, Skipped{}, err
 	}
 	if err := cdb.Save(ctx, db, lib); err != nil {
@@ -120,6 +124,16 @@ func checkEmpty(ctx context.Context, db *sql.DB, nml string) error {
 	return errors.Newf("traktor: %s %w from another source, which would be listed twice; import %s into a new library", libraryFile(ctx, db), ErrHasTracks, nml)
 }
 
+// ! checkFiles refuses a collection none of whose files was found in the library folder, which comes
+// ! from maps that don't say where the files are now; the import can then run again with others.
+func checkFiles(lib cdb.Library, nml string, opts Options) error {
+	if len(lib.CatalogTracks) > 0 {
+		return nil
+	}
+	root, _ := filepath.Abs(opts.Root)
+	return errors.Newf("traktor: %w for any entry of %s in %s; use -map to say where its files are now", ErrNoFiles, nml, root)
+}
+
 func libraryFile(ctx context.Context, db *sql.DB) string {
 	var file string
 	if err := db.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name='main'").Scan(&file); err != nil || file == "" {
@@ -143,7 +157,7 @@ type importer struct {
 
 // ! ToCDB turns the collection into a catalog. It looks up each entry's file to leave out the ones that
 // ! are missing, and saves nothing.
-func ToCDB(c Collection, opts Options) (cdb.Library, Skipped, error) {
+func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skipped, error) {
 	opts, err := opts.absolute()
 	if err != nil {
 		return cdb.Library{}, Skipped{}, err
@@ -165,6 +179,9 @@ func ToCDB(c Collection, opts Options) (cdb.Library, Skipped, error) {
 	}
 	im.lib.Catalogs = []cdb.Catalog{im.catalog}
 	for _, e := range c.Entries {
+		if err := ctx.Err(); err != nil {
+			return im.lib, im.skipped, err
+		}
 		if err := im.entry(e); err != nil {
 			return im.lib, im.skipped, err
 		}

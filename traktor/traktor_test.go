@@ -1,6 +1,7 @@
 package traktor_test
 
 import (
+	"context"
 	"math"
 	"os"
 	"path/filepath"
@@ -45,7 +46,7 @@ func fixtureOptions(t *testing.T) traktor.Options {
 
 func toCDB(t *testing.T, c traktor.Collection, opts traktor.Options) (cdb.Library, traktor.Skipped) {
 	t.Helper()
-	lib, skipped, err := traktor.ToCDB(c, opts)
+	lib, skipped, err := traktor.ToCDB(t.Context(), c, opts)
 	require.NoError(t, err)
 	db, err := cdb.OpenMemory(t.Context())
 	require.NoError(t, err)
@@ -689,6 +690,50 @@ func TestImport(t *testing.T) {
 		require.NoError(t, err)
 		_, _, err = traktor.Import(t.Context(), db, fixture, opts)
 		require.ErrorIs(t, err, traktor.ErrImported)
+	})
+	t.Run("copy into a second library", func(t *testing.T) {
+		data, err := os.ReadFile(fixture)
+		require.NoError(t, err)
+		copied := filepath.Join(t.TempDir(), "collection.nml")
+		require.NoError(t, os.WriteFile(copied, data, 0o644))
+		opts := fixtureOptions(t)
+		first, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer first.Close()
+		_, _, err = traktor.Import(t.Context(), first, fixture, opts)
+		require.NoError(t, err)
+		_, _, err = traktor.Import(t.Context(), first, copied, opts)
+		require.ErrorIs(t, err, traktor.ErrHasTracks)
+		second, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer second.Close()
+		catalog, _, err := traktor.Import(t.Context(), second, copied, opts)
+		require.NoError(t, err)
+		require.True(t, strings.HasSuffix(*catalog.SourceUri, filepath.ToSlash(copied)), *catalog.SourceUri)
+		var tracks int
+		require.NoError(t, second.QueryRowContext(t.Context(), "SELECT count(*) FROM tracks").Scan(&tracks))
+		require.Equal(t, 3, tracks)
+	})
+	t.Run("no file found", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		_, _, err = traktor.Import(t.Context(), db, fixture, traktor.Options{Root: t.TempDir()})
+		require.ErrorIs(t, err, traktor.ErrNoFiles)
+		require.ErrorContains(t, err, "use -map to say where its files are now")
+		var catalogs, tracks int
+		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT (SELECT count(*) FROM catalogs WHERE kind = ?), (SELECT count(*) FROM tracks)", traktor.CatalogKind).Scan(&catalogs, &tracks))
+		require.Zero(t, catalogs, "nothing is saved, so the import can run again")
+		require.Zero(t, tracks)
+		_, _, err = traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
+		require.NoError(t, err)
+	})
+	t.Run("canceled", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		lib, _, err := traktor.ToCDB(ctx, read(t), fixtureOptions(t))
+		require.ErrorIs(t, err, context.Canceled)
+		require.Empty(t, lib.Tracks)
 	})
 	t.Run("library with other tracks", func(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())

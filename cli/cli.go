@@ -88,6 +88,7 @@ func (t Tool) run(ctx context.Context, args []string, stdout io.Writer) (name st
 		return "", UsageError("unknown command %q", args[0])
 	}
 	c := t.Commands[i]
+	reset(c.Flags)
 	rest, err := parse(c.Flags, args[1:])
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(stdout, c.help(t.Name))
@@ -103,6 +104,20 @@ func (t Tool) run(ctx context.Context, args []string, stdout io.Writer) (name st
 		return args[0], UsageError("%s: want %s", args[0], c.Args)
 	}
 	return args[0], c.Run(ctx, rest)
+}
+
+// ! reset sets each flag back to its default, so a Tool run more than once starts every run from the
+// ! defaults. A flag whose value has a Reset method is reset with it; other values that can't be
+// ! read back, such as flag.Func's, are left alone.
+func reset(fl *flag.FlagSet) {
+	fl.VisitAll(func(f *flag.Flag) {
+		switch v := f.Value.(type) {
+		case interface{ Reset() }:
+			v.Reset()
+		case flag.Getter:
+			_ = v.Set(f.DefValue)
+		}
+	})
 }
 
 // ! Unlike flag.Parse, parse accepts flags after arguments, up to a "--".

@@ -30,12 +30,8 @@ func New(stdout, stderr io.Writer) cli.Tool {
 func (t tool) importer() cli.Command {
 	fl := cli.NewFlags("import")
 	analyze := fl.Bool("analyze", false, "then add the waveforms and analyses the library lacks, with deadbea7")
-	var maps []traktor.Map
-	fl.Func("map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\". A path no -map matches is\nlooked for as written, then below /Volumes/VOLUME", func(s string) error {
-		m, err := traktor.ParseMap(s)
-		maps = append(maps, m)
-		return err
-	})
+	var maps mapFlags
+	fl.Var(&maps, "map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\". A path no -map matches is\nlooked for as written, then below /Volumes/VOLUME")
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
 	verbose := fl.Bool("v", false, "list the tracks and playlists an XML or .nml import skips")
 	return cli.Command{
@@ -85,6 +81,22 @@ same command again to continue an analysis that was stopped.`,
 		Summary: "Bring a library up to date with its music folder, or an iTunes or Traktor library",
 	}
 }
+
+// ! mapFlags gathers every -map of one run.
+type mapFlags []traktor.Map
+
+func (m *mapFlags) Reset() { *m = nil }
+
+func (m *mapFlags) Set(s string) error {
+	mp, err := traktor.ParseMap(s)
+	if err != nil {
+		return err
+	}
+	*m = append(*m, mp)
+	return nil
+}
+
+func (m *mapFlags) String() string { return "" }
 
 func (t tool) sync(ctx context.Context, args []string, out string, analyze bool) error {
 	library, db, changes, err := open(ctx, args, out)
