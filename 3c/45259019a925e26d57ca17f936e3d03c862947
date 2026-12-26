@@ -1,0 +1,30 @@
+{
+  "base": "dd74521df3e94b0b74f5dc5fee3abd5593ca6519",
+  "commit": "11efa225f780262756c23796ceee6f3058a9dff5",
+  "cost_usd": 0.7844604,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 16,
+      "message": "Export calls cdb.Load, which reads every table in the library, including all artwork, ANLZ, waveform and catalog-file blobs from every catalog, just to export one catalog. On a real library this can hold gigabytes in memory; loading only the selected catalog's tracks and their files would avoid that.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 322,
+      "message": "This commit changes export to skip file blobs that are empty but present (`len(f.Data) \u003e 0`), but no test covers it. TestNative only covers a nil Data, which SQLite returns as NULL, so a regression to `f.Data != nil` would still pass. Add a case with `Data: []byte{}`.",
+      "severity": "advice"
+    },
+    {
+      "file": "keys.go",
+      "line": 32,
+      "message": "KeyFromName only accepts musical names such as 'Am'. If a device's key table holds alphanumeric names such as '8A', the import drops the key silently, because camelot() returns nil. Falling back to RekordboxKeyCode for names that are already Camelot would keep those keys.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The diff adds pure-Go OneLibrary import and export, sqlc-generated Load/Save for whole libraries, and Camelot key helpers. The latest commit also makes cdb.Time JSON decoding and OneLibrary schema reads return errors instead of panicking or silently skipping. I found no blocking problems; the advice below covers memory use, one untested path and key-name handling.",
+  "tree": "3c45259019a925e26d57ca17f936e3d03c862947",
+  "version": 1
+}

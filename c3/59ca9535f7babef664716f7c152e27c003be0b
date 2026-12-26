@@ -1,0 +1,36 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "4180069d6b7f57c12555c4dd9f24245b8d9a7d07",
+  "cost_usd": 0.5839141000000001,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 108,
+      "message": "When a sidecar's audio file is gone, sidecarOf returns false and track.flac.cdb is treated as an ordinary library. If it holds only the main catalog (e.g. metadata or analysis but no import), `unused` is true and Music becomes its directory, so `cdb import track.flac.cdb` imports the entire folder into a one-track sidecar. Sidecar-named files should never fall back to the containing folder; report the missing audio instead.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 228,
+      "message": "The moved check counts every catalog row, including tracks already missing before the move (file_uri NULL), which Sync deliberately keeps. ListTrackSummaries also repeats a track once per playlist entry. If at least half of these rows are gone files, importing a moved library fails with \"music folder ... is not there\", though folder's adopt/holds, which skips NULL file_uri, would accept it. An empty library (all == 0) that moves fails too. Count distinct catalog tracks with a file_uri.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 232,
+      "message": "This accepts a move when most paths exist, but folder.Sync adopts the old catalog only if most file sizes also match (importer.holds). If a folder was moved and most files retagged to a new size before import, Resolve returns the new folder but Sync adds a second folder catalog. Every later `cdb import` of that library then fails with \"imported from several folders\". Both should share one check, or Resolve should refuse what Sync will not adopt.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source_test.go",
+      "line": 91,
+      "message": "Every test passes Resolve a single source, so merging several arguments of one library into combined Scopes is untested. Source.Open, including its \"no library yet\" error, is also never called in this repository. Both are exported for other tools, so a regression would only show up downstream.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Moves the CLI into a shared cli package and adds source.Resolve, so cdb import finds or creates the library for a folder, audio file or .cdb. The structure is sound, but library resolution can import a whole folder into an orphaned sidecar, and it disagrees with folder.Sync about moved libraries.",
+  "tree": "c359ca9535f7babef664716f7c152e27c003be0b",
+  "version": 1
+}

@@ -1,0 +1,24 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "64a8ddf7cfa55cdd31e432079f6dddbc197b2272",
+  "cost_usd": 0.5714307,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 234,
+      "message": "Holds is true for any folder when the catalog has no tracks, so a library whose empty source folder is gone gets its own directory as root, and covering accepts it. After `cdb import -o ~/x.cdb ~/empty` and deleting ~/empty, `cdb import ~/Music` resolves to ~/x.cdb with Music set to ~, and imports all audio in the home folder. covering should skip this guessed root for an empty catalog, as it does for an unused library; only the case where the moved folder itself is named is tested.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 69,
+      "message": "Resolve looks at each argument independently and merges only identical library paths, so for a new folder `[music, music/sub]` returns two new libraries, music/main.cdb and music/sub/main.cdb. Tools that sync every source would import sub twice, although once music/main.cdb exists the same arguments resolve to one library. Check new arguments against the not-yet-created sources already in out.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Moves cdb onto a shared cli package and adds source.Resolve, which finds the library a folder, audio file or .cdb belongs to. It is mostly sound, but a library whose only folder catalog is empty and gone can claim every folder below it, so an import can scan the wrong tree into the wrong library.",
+  "tree": "10db60689ca21e2a10d5018aa03c3578c3f35d3c",
+  "version": 1
+}

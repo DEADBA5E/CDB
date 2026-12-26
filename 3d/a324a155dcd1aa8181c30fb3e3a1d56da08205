@@ -1,0 +1,30 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "9365097d8a69b048406b1fa087ed79989c1fd4ce",
+  "cost_usd": 0.9210736,
+  "findings": [
+    {
+      "file": "folder/folder.go",
+      "line": 335,
+      "message": "restore returns the old entries whenever an unedited playlist has any unresolved line, even if other lines resolve for the first time. If a playlist lists 10 tracks, 8 exist at the first import and a 9th arrives later, the 9th is imported but left out of the playlist until the 10th arrives or the .m3u is edited. Merge newly resolved lines into the old entries, and add a test for a partly completed playlist.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 119,
+      "message": "Same-named playlists whose lines are all unresolved never match their stored rows: l.entries is [\"\"] while the stored entries are empty or old UUIDs, and named \u003e 1 requires a shared entry. For example, two album folders each have a playlist.m3u listing files that were since renamed or converted. Every import then adds two more empty playlists, so the library grows without bound and Any() is always true.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 555,
+      "message": "A file first imported with an ALBUMARTIST tag but no ALBUM never gets an album when ALBUM is added later. The track has no album_uuid, so artistName(nil) is nil and never equals old.AlbumArtist, and the update is skipped. The catalog row then holds the new album, so later imports see no change and tracks.album_uuid stays NULL. When old.Album is nil, only require that the track has no album.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds `cdb import` and folder.Sync, which import a folder or one audio file and update the library on later imports. Not safe to merge yet: re-importing can leave resolved tracks out of a playlist, keep creating duplicate playlists, and drop an added album tag. I read the code and did not run the tests.",
+  "tree": "3da324a155dcd1aa8181c30fb3e3a1d56da08205",
+  "version": 1
+}

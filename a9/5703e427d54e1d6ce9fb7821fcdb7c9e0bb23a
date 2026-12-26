@@ -1,0 +1,24 @@
+{
+  "base": "dd74521df3e94b0b74f5dc5fee3abd5593ca6519",
+  "commit": "f4c6852a70e1a5b441c23cb5161d3affc979d640",
+  "cost_usd": 0.7018089000000001,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 411,
+      "message": "Export always writes classical key names through cdb.KeyName, so a device whose key table held Camelot names (8A) is re-exported as Am. This contradicts doc/onelib.md's claim that every value CDB has a column for round-trips. Either record the key spelling, for example in catalog external_ids, or list this under 'What doesn't round-trip'. Neither the wired fixture (Dm) nor TestNative covers this case.",
+      "severity": "advice"
+    },
+    {
+      "file": "f4c6852",
+      "line": 0,
+      "message": "The subject says Camelot key names are 'kept', but they are only kept on import; export rewrites them as classical names. Say that the names import as keys and export as classical names, so users with Camelot-display devices aren't misled.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range adds sqlc-generated models, cdb.Load and cdb.Save, Camelot key helpers, and a pure-Go OneLibrary import/export with SQLCipher. The final commit makes Camelot key names on a device import as keys. The change looks safe overall, with one round-trip gap for devices that show Camelot key names.",
+  "tree": "a95703e427d54e1d6ce9fb7821fcdb7c9e0bb23a",
+  "version": 1
+}

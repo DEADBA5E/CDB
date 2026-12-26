@@ -1,0 +1,30 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "b5fde407da0d247f94f2e7bc27c25b0d43ecfe68",
+  "cost_usd": 0.5325347,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 264,
+      "message": "`|| listed == 0` also changes adopt(), which takes over a gone catalog only when exactly one matches. If a library has an empty folder catalog and a populated one and both sources are gone (e.g. a renamed drive), importing the moved music now matches both, so neither is adopted and every track is imported again as a duplicate. Keep the empty-catalog rule in source.musicFolder, or prefer non-empty matches in adopt.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 264,
+      "message": "No folder test covers the changed Sync behavior: a gone, empty catalog is now adopted by any folder imported next. Only source.Resolve is tested with a moved empty library, so add folder.Sync cases for an empty catalog alone and alongside a populated one.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/command.go",
+      "line": 90,
+      "message": "The -o branch repeats the open, folder.Sync and close-on-error sequence that source.Source.Sync already implements, and drops the close error that Sync keeps. After validating the path, `source.Source{Library: out, Music: music}.Sync(ctx)` does the same with one code path.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "The change adds shared cli and source packages and moves cdb import onto them, with an optional source argument, library lookup and -o. The command and lookup paths look sound, but the relaxed Holds rule also changes folder.Sync and can break recognition of moved music in a library with several folders.",
+  "tree": "c9a7fcf247b97c3fd467519be6ffffd4fd3bd743",
+  "version": 1
+}

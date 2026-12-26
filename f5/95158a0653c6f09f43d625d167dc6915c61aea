@@ -1,0 +1,18 @@
+{
+  "base": "4181681ac8ef4198892c43ae18d2f455f05d0b32",
+  "commit": "853302633253995def50c6207a29709ca1252b33",
+  "cost_usd": 1.0220495,
+  "findings": [
+    {
+      "file": "cdb.go",
+      "line": 70,
+      "message": "On any error, such as a cancelled context or SQLITE_BUSY, and for any version, headerVersion opens and closes the database file with os.Open. On POSIX systems, closing any descriptor drops all of the process's fcntl locks on that file, including those of another connection mid-write, so another process can write at the same time and corrupt the library. Return cancellation and busy errors first, and read the header only for SQLITE_READONLY errors, where the interrupted write has no live writer.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Opens version 1 libraries read-only through temporary views, adds activity history to the version 2 schema, and rejects writes to version 1 early with a clear error. It is sound except that reading the file header directly can drop SQLite's file locks held elsewhere in the same process. This comes from reading the code; no tests were run.",
+  "tree": "f595158a0653c6f09f43d625d167dc6915c61aea",
+  "version": 1
+}

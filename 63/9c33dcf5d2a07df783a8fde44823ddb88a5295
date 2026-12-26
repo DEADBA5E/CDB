@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-24T22:20:48Z",
+  "by": "noah@mixable.net",
+  "commit": "ce08715a5ef9f0c28bf434c2d3cb8323717ba0b4",
+  "contract": "639c33dcf5d2a07df783a8fde44823ddb88a5295",
+  "from": "9f96bb186acbb0f02d72c86aa0c7bc1f0331e5ac",
+  "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTkAAAAgmOjMigXm42qyiG2aUUdFq2o8kM\n5P8w41LUUzZVOntSsAAAAMZ29kLWNvbnRyYWN0AAAAAAAAAAZzaGE1MTIAAABTAAAAC3Nz\naC1lZDI1NTE5AAAAQENMbzihskX1YOlsRWUNijJhXdnSP2atigo6iSDZYxoHXgjl+reoHi\nRioqhdJlRV47797Qy1+aqkI4FOhiUE7Q4=\n-----END SSH SIGNATURE-----\n"
+}

@@ -1,0 +1,18 @@
+{
+  "base": "4181681ac8ef4198892c43ae18d2f455f05d0b32",
+  "commit": "0380b7f07bacec082828e199983613e442fba96f",
+  "cost_usd": 1.0073894,
+  "findings": [
+    {
+      "file": "cdb.go",
+      "line": 70,
+      "message": "Any failure to read a file whose header says version 1 is reported as \"cdb schema 1 can't be read without changing it\", including SQLITE_BUSY while DEADCA7 is writing, a cancelled context or an I/O error. A user whose library is only locked is told it needs repair instead of to try again. Use this message only for the read-only/recovery error codes, return other errors as they are, and add a test for a locked version 1 library.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Opens version 1 libraries read-only through temporary views without touching the file, adds activity history to the version 2 schema, and makes writers refuse version 1 up front. I read the code but did not run the tests. I found no blocking problems, only one misleading error.",
+  "tree": "da2d34ebc1d465dbdc712b854d2273c5e09b1b8c",
+  "version": 1
+}

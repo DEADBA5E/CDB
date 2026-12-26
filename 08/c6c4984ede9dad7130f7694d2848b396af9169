@@ -1,0 +1,18 @@
+{
+  "base": "2add38d737cd9ba82699e5bad8fc7c6c0b9ab403",
+  "commit": "fc0576fba416900b3843879306790ed32e071796",
+  "cost_usd": 0.43834870000000004,
+  "findings": [
+    {
+      "file": "fc0576f",
+      "line": 0,
+      "message": "This commit and 3825dc6 fix problems that 9d5e5be and 41cbcd0 introduced in the same unreleased range. That's why 'again' and 'refuse to write' read as history rather than release notes. Folding these fixups into the commits they fix would leave notes that describe what v1 actually does.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range moves v1 to UUID keys and drops the app-only tables. It also generates a UUIDv7 for the main catalog in SQL, adds microseconds to beat grids and checks them on encode and decode, and restores the check for empty child indexes. The schema, invariants and tests are consistent, and the change looks safe.",
+  "tree": "08c6c4984ede9dad7130f7694d2848b396af9169",
+  "version": 1
+}
