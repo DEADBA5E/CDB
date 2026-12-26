@@ -105,6 +105,9 @@ github.com/DEADBA5E/CDB/internal/artwork_test
     too many pixels
     transparent
 github.com/DEADBA5E/CDB/internal/command
+  TestFilesUnder
+    none there
+    only the last 30 there
   TestImport
     imports
       folder
@@ -120,6 +123,20 @@ github.com/DEADBA5E/CDB/internal/command
     version 1 library
       library
       named library
+  TestImportAnalyze
+    analyzes after the import
+    continues
+    files elsewhere
+    folder
+    killed
+    library with other tracks
+    long lines
+    rejects
+    without deadbea7
+  TestImportSkipped
+    nothing skipped
+    summary
+    verbose
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced
