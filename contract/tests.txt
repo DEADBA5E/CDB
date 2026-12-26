@@ -120,6 +120,14 @@ github.com/DEADBA5E/CDB/internal/command
     version 1 library
       library
       named library
+  TestImportAnalyze
+    analyzes after the import
+    continues
+    files elsewhere
+    folder
+    killed
+    rejects
+    without deadbea7
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced

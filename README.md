@@ -15,6 +15,7 @@ Import a folder of music, then query it:
 ```sh
 go install github.com/DEADBA5E/CDB/cmd/cdb@latest
 cdb import ~/Music
+cdb import -analyze -o ~/Music/iTunes/main.cdb ~/Music/iTunes/"iTunes Library.xml"
 
 sqlite3 -header -column ~/Music/main.cdb "
   SELECT t.title, a.name AS artist, t.bpm_100 / 100.0 AS bpm, t.key
@@ -24,7 +25,7 @@ sqlite3 -header -column ~/Music/main.cdb "
 
 1. **Import.** `cdb` reads the tags and cover of every audio file and turns each `.m3u` file into a playlist. The audio itself stays where it is. Import again after adding, changing or moving files; your edits and playlists stay, and a playlist you reordered keeps its order until its `.m3u` file is edited.
 2. **Tracks and catalogs.** A *track* is one recording. A *catalog* is a place it came from, such as a music folder or a rekordbox USB drive (imported with the Go package `onelib`, not the `cdb` command). Two catalogs can hold the same track, each with its own playlists.
-3. **Analyses.** An *analysis* is what one tool worked out about a track: its tempo, key, beats, cues, phrases and waveforms. A track can have several, and one of them is the current one. `cdb` doesn't analyze audio; [deadbea7](https://github.com/DEADBA5E/BEA7) does.
+3. **Analyses.** An *analysis* is what one tool worked out about a track: its tempo, key, beats, cues, phrases and waveforms. A track can have several, and one of them is the current one. `cdb` doesn't analyze audio; [deadbea7](https://github.com/DEADBA5E/BEA7) does, and `cdb import -analyze` runs it after the import to add only what the library lacks.
 4. **Files.** A library such as `main.cdb` describes a whole collection. A sidecar such as `track.mp3.cdb` describes the one audio file next to it. Both have the same tables.
 
 [doc/spec.md](doc/spec.md) describes every table and column, and so does `.schema` in `sqlite3`.

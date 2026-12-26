@@ -21,21 +21,28 @@ func New(stdout, stderr io.Writer) cli.Tool {
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
 		Commands: []cli.Command{tool{err: stderr, out: stdout}.importer()},
 		Name:     "cdb",
-		Notes:    "SRC is a music folder, an audio file or a .cdb library or sidecar (default: the current\nfolder).",
+		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, or an iTunes XML export\n(default: the current folder).",
 		Usage:    "[SRC]",
 	}
 }
 
 func (t tool) importer() cli.Command {
 	fl := cli.NewFlags("import")
+	analyze := fl.Bool("analyze", false, "then add the waveforms and analyses the library lacks, with deadbea7")
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
 	return cli.Command{
-		About: `Bring a library up to date with its music folder and the .m3u playlists in it.
+		About: `Bring a library up to date with its music folder and the .m3u playlists in it, or import
+an iTunes or Music.app library from its XML export into the library named by -o.
 
 A .cdb is updated in place. A folder uses the library in it or in a folder above it that
 covers it, or else gets a new main.cdb. An audio file outside a library gets a sidecar
 next to it, such as track.flac.cdb. Tracks whose file is gone are kept, and so are
-playlists made in the library.`,
+playlists made in the library. An XML export comes in once; its track paths are relative
+to its iTunes folder, so keep the library there or next to a link to its media folder.
+
+With -analyze, the import is saved first, so the library can be used at once, and then
+"deadbea7 analyze -fill" adds what is missing track by track, replacing nothing. Run the
+same command again to continue an analysis that was stopped.`,
 		Args:    "[SRC]",
 		Flags:   fl,
 		MaxArgs: 1,
@@ -43,13 +50,19 @@ playlists made in the library.`,
 			if *out != "" && !source.IsLibrary(*out) {
 				return cli.UsageError("import: -o %s is not a .cdb", *out)
 			}
-			return t.sync(ctx, args, *out)
+			if len(args) == 1 && isXML(args[0]) {
+				if *out == "" {
+					return cli.UsageError("import: an XML export needs -o LIBRARY.cdb")
+				}
+				return t.itunes(ctx, args[0], *out, *analyze)
+			}
+			return t.sync(ctx, args, *out, *analyze)
 		},
-		Summary: "Bring a library up to date with its music folder",
+		Summary: "Bring a library up to date with its music folder or an iTunes library",
 	}
 }
 
-func (t tool) sync(ctx context.Context, args []string, out string) error {
+func (t tool) sync(ctx context.Context, args []string, out string, analyze bool) error {
 	library, db, changes, err := open(ctx, args, out)
 	if err != nil {
 		return err
@@ -61,7 +74,15 @@ func (t tool) sync(ctx context.Context, args []string, out string) error {
 		fmt.Fprintln(t.err, "cdb: skipped:", err)
 	}
 	fmt.Fprintf(t.out, "%s\n  %d files added, %d changed, %d moved, %d missing, %d unchanged; %d playlists updated\n", library, changes.Added, changes.Changed, changes.Moved, changes.Missing, changes.Unchanged, changes.Playlists)
-	if len(changes.Skipped) > 0 {
+	failed := len(changes.Skipped) > 0
+	if analyze {
+		err := t.analyze(ctx, library, true)
+		failed = failed || errors.Is(err, cli.ErrReported)
+		if err != nil && !errors.Is(err, cli.ErrReported) {
+			return err
+		}
+	}
+	if failed {
 		return cli.ErrReported
 	}
 	return nil
