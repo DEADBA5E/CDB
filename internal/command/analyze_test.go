@@ -95,6 +95,23 @@ func TestImportAnalyze(t *testing.T) {
 		require.Contains(t, stderr, "no such file")
 	})
 
+	t.Run("library with other tracks", func(t *testing.T) {
+		music := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(music, "a.mp3"), []byte("not audio"), 0o644))
+		other := filepath.Join(t.TempDir(), "main.cdb")
+		code, _, stderr := run(t, "import", "-o", other, music)
+		require.Zero(t, code, stderr)
+		code, _, stderr = run(t, "import", "-analyze", "-o", other, fixture)
+		require.Equal(t, 1, code)
+		require.Contains(t, stderr, other+" already has tracks from another source")
+		db, err := cdb.OpenReadOnly(t.Context(), other)
+		require.NoError(t, err)
+		defer db.Close()
+		var tracks int
+		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM tracks").Scan(&tracks))
+		require.Equal(t, 1, tracks)
+	})
+
 	t.Run("without deadbea7", func(t *testing.T) {
 		t.Setenv("PATH", t.TempDir())
 		other := filepath.Join(t.TempDir(), "main.cdb")

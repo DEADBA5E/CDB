@@ -38,8 +38,9 @@ an iTunes or Music.app library from its XML export into the library named by -o.
 A .cdb is updated in place. A folder uses the library in it or in a folder above it that
 covers it, or else gets a new main.cdb. An audio file outside a library gets a sidecar
 next to it, such as track.flac.cdb. Tracks whose file is gone are kept, and so are
-playlists made in the library. An XML export comes in once; its track paths are relative
-to its iTunes folder, so keep the library there or next to a link to its media folder.
+playlists made in the library. An XML export comes in once, into a library with no other
+tracks. Its track paths are relative to its iTunes folder, so keep the library there or
+next to a link to its media folder.
 
 With -analyze, the import is saved first, so the library can be used at once, and then
 "deadbea7 analyze -fill" adds what is missing track by track, replacing nothing. Run the
