@@ -30,6 +30,7 @@ func (t tool) importer() cli.Command {
 	fl := cli.NewFlags("import")
 	analyze := fl.Bool("analyze", false, "then add the waveforms and analyses the library lacks, with deadbea7")
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
+	verbose := fl.Bool("v", false, "list the tracks and smart playlists an XML import skips")
 	return cli.Command{
 		About: `Bring a library up to date with its music folder and the .m3u playlists in it, or import
 an iTunes or Music.app library from its XML export into the library named by -o.
@@ -54,7 +55,7 @@ same command again to continue an analysis that was stopped.`,
 				if *out == "" {
 					return cli.UsageError("import: an XML export needs -o LIBRARY.cdb")
 				}
-				return t.itunes(ctx, args[0], *out, *analyze)
+				return t.itunes(ctx, args[0], *out, *analyze, *verbose)
 			}
 			return t.sync(ctx, args, *out, *analyze)
 		},

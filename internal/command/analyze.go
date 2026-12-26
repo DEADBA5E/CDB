@@ -27,13 +27,13 @@ var analyzed = regexp.MustCompile(`^\s+\S+ (\d+)/(\d+) `)
 
 func isXML(path string) bool { return strings.EqualFold(filepath.Ext(path), ".xml") }
 
-func (t tool) itunes(ctx context.Context, xml, out string, analyze bool) error {
+func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool) error {
 	_, statErr := os.Stat(out)
 	db, err := cdb.Open(ctx, out)
 	if err != nil {
 		return err
 	}
-	catalog, _, err := itunes.Import(ctx, db, xml)
+	catalog, skipped, err := itunes.Import(ctx, db, xml)
 	switch {
 	case errors.Is(err, itunes.ErrImported) && analyze:
 		fmt.Fprintf(t.out, "%s\n  already imported from %s\n", out, xml)
@@ -51,6 +51,7 @@ func (t tool) itunes(ctx context.Context, xml, out string, analyze bool) error {
 			return errors.CombineErrors(err, db.Close())
 		}
 		fmt.Fprintf(t.out, "%s\n  %d tracks and %d playlists imported from %s\n", out, tracks, playlists, xml)
+		t.skipped(skipped, verbose)
 	}
 	reachable, err := filesUnder(ctx, db, filepath.Dir(out))
 	if err = errors.CombineErrors(err, db.Close()); err != nil || !analyze {

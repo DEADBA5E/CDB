@@ -128,6 +128,10 @@ github.com/DEADBA5E/CDB/internal/command
     killed
     rejects
     without deadbea7
+  TestImportSkipped
+    nothing skipped
+    summary
+    verbose
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced

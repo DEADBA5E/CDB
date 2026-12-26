@@ -29,3 +29,4 @@ same command again to continue an analysis that was stopped.
 
   -analyze        then add the waveforms and analyses the library lacks, with deadbea7
   -o LIBRARY.cdb  library to import into, instead of the one SRC belongs to
+  -v              list the tracks and smart playlists an XML import skips
