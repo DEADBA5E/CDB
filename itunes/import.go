@@ -204,7 +204,9 @@ func (im *importer) track(t Track, rel string) error {
 	ct.TrackUuid = track.Uuid
 	im.lib.Tracks = append(im.lib.Tracks, track)
 	im.lib.CatalogTracks = append(im.lib.CatalogTracks, ct)
-	im.catalogTracks[t.ID] = ct.Uuid
+	if t.ID != 0 {
+		im.catalogTracks[t.ID] = ct.Uuid
+	}
 	return nil
 }
 

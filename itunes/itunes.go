@@ -217,7 +217,7 @@ func playlist(d dict) Playlist {
 		p.BuiltIn = p.BuiltIn || d.bool(flag)
 	}
 	for _, v := range d.array("Playlist Items") {
-		if item, ok := v.(dict); ok {
+		if item, ok := v.(dict); ok && item.int("Track ID") != 0 {
 			p.Items = append(p.Items, item.int("Track ID"))
 		}
 	}

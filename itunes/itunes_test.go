@@ -386,6 +386,19 @@ func TestToCDB(t *testing.T) {
 		}
 	})
 
+	t.Run("tracks without an id", func(t *testing.T) {
+		const audio = `<key>Kind</key><string>MPEG audio file</string><key>Track Type</key><string>File</string>`
+		l := decode(t, `<key>a</key><dict>`+audio+`<key>Name</key><string>no id</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/a.mp3</string></dict>
+			<key>2</key><dict><key>Track ID</key><integer>2</integer>`+audio+`<key>Name</key><string>two</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/b.mp3</string></dict>`,
+			`<dict><key>Name</key><string>Audiobooks</string><key>Distinguished Kind</key><integer>5</integer><key>Playlist Items</key><array><dict/></array></dict>
+			<dict><key>Name</key><string>Set</string><key>Playlist Persistent ID</key><string>S</string><key>Playlist Items</key><array><dict/><dict><key>Track ID</key><integer>2</integer></dict><dict><key>Track ID</key><integer>0</integer></dict></array></dict>`)
+		require.Empty(t, l.Tracks[0].SkipReason())
+		lib := save(t, l)
+		require.Len(t, lib.CatalogTracks, 2)
+		require.Equal(t, tree{"Set": {entries: 1}}, playlistTree(lib))
+		require.Equal(t, lib.CatalogTracks[1].Uuid, lib.CatalogPlaylistTracks[0].CatalogTrackUuid)
+		require.Equal(t, "two", *lib.CatalogTracks[1].Title)
+	})
 }
 
 func TestSkipped(t *testing.T) {
