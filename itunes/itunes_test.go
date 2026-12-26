@@ -366,14 +366,13 @@ func TestToCDB(t *testing.T) {
 		require.Equal(t, map[string]node{
 			"Late":          {entries: []string{"Elsewhere"}, kind: "playlist", parent: "Night", position: 1},
 			"Night":         {kind: "folder", parent: "Sets", position: 2},
-			"Podcasts Only": {kind: "playlist", position: 3},
+			"Podcasts Only": {kind: "playlist", position: 2},
 			"Sets":          {kind: "folder", position: 1},
-			"Top Rated":     {entries: []string{"Opening & Closing"}, kind: "playlist", position: 2},
 			"Warm Up":       {entries: []string{"Second Song", "Opening & Closing", "Second Song"}, kind: "playlist", parent: "Sets", position: 1},
 		}, got)
 	})
 	t.Run("entry positions", func(t *testing.T) {
-		require.Equal(t, map[string][]int64{"Late": {1}, "Top Rated": {1}, "Warm Up": {1, 2, 3}}, positions)
+		require.Equal(t, map[string][]int64{"Late": {1}, "Warm Up": {1, 2, 3}}, positions)
 	})
 	t.Run("parents first", func(t *testing.T) {
 		seen := map[string]bool{}
@@ -448,8 +447,8 @@ func TestImport(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, lib.Catalogs, 2)
 		require.Len(t, lib.CatalogTracks, 3)
-		require.Len(t, lib.CatalogPlaylists, 6)
-		require.Len(t, lib.CatalogPlaylistTracks, 5)
+		require.Len(t, lib.CatalogPlaylists, 5)
+		require.Len(t, lib.CatalogPlaylistTracks, 4)
 		for _, ct := range lib.CatalogTracks {
 			require.Equal(t, catalog.Uuid, ct.CatalogUuid)
 		}

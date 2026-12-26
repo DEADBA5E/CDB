@@ -210,7 +210,9 @@ func (im *importer) playlists(lists []Playlist) {
 	folders := map[string]string{}
 	uuids := map[string]string{}
 	for i, p := range lists {
-		if p.BuiltIn {
+		// ! A smart playlist is a rule CDB can't store, so it is left out rather than frozen as a list. iTunes marks
+		// ! folders smart as well, and those stay.
+		if p.BuiltIn || p.Smart && !p.Folder {
 			continue
 		}
 		uuids[keys[i]] = cdb.NewUUID()
