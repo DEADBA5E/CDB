@@ -514,6 +514,21 @@ func TestImport(t *testing.T) {
 		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM catalogs").Scan(&catalogs))
 		require.Equal(t, 2, catalogs)
 	})
+	t.Run("library with other tracks", func(t *testing.T) {
+		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
+		require.NoError(t, err)
+		t.Cleanup(func() { db.Close() })
+		other, err := itunes.ToCDB(library([]itunes.Track{song(1)}))
+		require.NoError(t, err)
+		require.NoError(t, cdb.Save(t.Context(), db, other))
+		_, _, err = itunes.Import(t.Context(), db, fixture)
+		require.ErrorIs(t, err, itunes.ErrHasTracks)
+		require.ErrorContains(t, err, "main.cdb already has tracks from another source")
+		require.ErrorContains(t, err, "library.xml into a new library")
+		var tracks int
+		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM tracks").Scan(&tracks))
+		require.Equal(t, 1, tracks)
+	})
 	t.Run("windows source", func(t *testing.T) {
 		lib, err := itunes.ToCDB(itunes.Library{Path: "C:/Users/dj/Music/iTunes/iTunes Library.xml"})
 		require.NoError(t, err)

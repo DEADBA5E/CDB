@@ -17,9 +17,13 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-var ErrImported = errors.New("already imported")
+var (
+	ErrHasTracks = errors.New("already has tracks")
+	ErrImported  = errors.New("already imported")
+)
 
-// ! Import saves the library file into db as a new catalog, and reports what it left out.
+// ! Import saves the library file into db, which must have no tracks yet, as a new catalog, and reports
+// ! what it left out.
 func Import(ctx context.Context, db *sql.DB, file string) (cdb.Catalog, Skipped, error) {
 	if err := cdb.CheckWritable(ctx, db); err != nil {
 		return cdb.Catalog{}, Skipped{}, errors.Wrap(err, "itunes")
@@ -33,6 +37,9 @@ func Import(ctx context.Context, db *sql.DB, file string) (cdb.Catalog, Skipped,
 		return cdb.Catalog{}, Skipped{}, err
 	}
 	if err := checkNew(ctx, db, lib.Catalogs[0], l.Path); err != nil {
+		return cdb.Catalog{}, Skipped{}, err
+	}
+	if err := checkEmpty(ctx, db, l.Path); err != nil {
 		return cdb.Catalog{}, Skipped{}, err
 	}
 	if err := cdb.Save(ctx, db, lib); err != nil {
@@ -67,6 +74,19 @@ func checkNew(ctx context.Context, db *sql.DB, c cdb.Catalog, xml string) error 
 		return nil
 	}
 	return errors.Newf("itunes: %s was %w into %s", xml, ErrImported, libraryFile(ctx, db))
+}
+
+// ! checkEmpty refuses a library that has tracks from another source: an import makes a track for each
+// ! of its files, so a file the library already has would be listed twice.
+func checkEmpty(ctx context.Context, db *sql.DB, xml string) error {
+	var tracks bool
+	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM tracks)").Scan(&tracks); err != nil {
+		return errors.Wrap(err, "itunes")
+	}
+	if !tracks {
+		return nil
+	}
+	return errors.Newf("itunes: %s %w from another source, which would be listed twice; import %s into a new library", libraryFile(ctx, db), ErrHasTracks, xml)
 }
 
 func libraryFile(ctx context.Context, db *sql.DB) string {
