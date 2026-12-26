@@ -356,6 +356,26 @@ func TestQueries(t *testing.T) {
 		_, err = cdb.OpenQuick(t.Context(), path)
 		require.ErrorContains(t, err, "unsupported cdb schema 3")
 	})
+
+	t.Run("undo an activity", func(t *testing.T) {
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		q := cdb.New(db)
+		now := cdb.Now()
+		for _, id := range []string{"a", "b"} {
+			require.NoError(t, q.InsertActivity(t.Context(), cdb.InsertActivityParams{AppliedAt: &now, CreatedAt: now, DestJson: "{}", Operation: "update", SrcJson: "[]", Status: "applied", SummaryJson: "{}", Uuid: id}))
+		}
+		require.NoError(t, q.SetActivityStatus(t.Context(), cdb.SetActivityStatusParams{Status: "undone", UndoneAt: &now, Uuid: "b"}))
+		got, err := q.ListActivities(t.Context())
+		require.NoError(t, err)
+		require.Len(t, got, 2)
+		require.Equal(t, "applied", got[0].Status)
+		require.Nil(t, got[0].UndoneAt)
+		require.Equal(t, "undone", got[1].Status)
+		require.Equal(t, now, *got[1].UndoneAt)
+		require.Error(t, q.SetActivityStatus(t.Context(), cdb.SetActivityStatusParams{Status: "unknown", Uuid: "a"}))
+	})
 }
 
 func TestSetPlaylistTracks(t *testing.T) {

@@ -1747,6 +1747,21 @@ func (q *Queries) ListWaveforms(ctx context.Context) ([]Waveform, error) {
 	return items, nil
 }
 
+const setActivityStatus = `-- name: SetActivityStatus :exec
+UPDATE activities SET status = ?, undone_at = ? WHERE uuid = ?
+`
+
+type SetActivityStatusParams struct {
+	Status   string `json:"status"`
+	UndoneAt *Time  `json:"undone_at"`
+	Uuid     string `json:"uuid"`
+}
+
+func (q *Queries) SetActivityStatus(ctx context.Context, arg SetActivityStatusParams) error {
+	_, err := q.db.ExecContext(ctx, setActivityStatus, arg.Status, arg.UndoneAt, arg.Uuid)
+	return err
+}
+
 const setPlaylistTrack = `-- name: SetPlaylistTrack :exec
 UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?
 `
