@@ -40,6 +40,11 @@ func ReadFile(ctx context.Context, path string) (Tables, error) {
 	if err != nil {
 		return Tables{}, errors.Wrap(err, "onelib: read")
 	}
+	return Read(ctx, enc)
+}
+
+// ! Read is ReadFile for a database that is in memory, such as one from a player's drive.
+func Read(ctx context.Context, enc []byte) (Tables, error) {
 	plain, err := Decrypt(enc)
 	if err != nil {
 		return Tables{}, err

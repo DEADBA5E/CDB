@@ -60,7 +60,7 @@ CREATE TABLE tracks ( -- Canonical tracks, shared by every source that has them.
   album_uuid TEXT REFERENCES albums(uuid), -- Album for the track, when known.
   artist_uuid TEXT REFERENCES artists(uuid), -- Primary artist for the track, when known.
   bitrate INTEGER, -- Audio bitrate in kbps.
-  bpm_100 INTEGER, -- Tempo: BPM multiplied by 100.
+  bpm_100 INTEGER, -- Tempo from the file or its source: BPM multiplied by 100. Used when the selected analysis has none.
   color TEXT, -- Track color tag.
   comment TEXT, -- Freeform track comment tag.
   composer_uuid TEXT REFERENCES artists(uuid), -- Composer artist, when known.
@@ -74,7 +74,7 @@ CREATE TABLE tracks ( -- Canonical tracks, shared by every source that has them.
   "key" TEXT CHECK ("key" IS NULL OR "key" IN (
     '1A', '2A', '3A', '4A', '5A', '6A', '7A', '8A', '9A', '10A', '11A', '12A',
     '1B', '2B', '3B', '4B', '5B', '6B', '7B', '8B', '9B', '10B', '11B', '12B'
-  )), -- Musical key stored as a Camelot value.
+  )), -- Camelot key from the file or its source. Used when the selected analysis has none.
   mix_name TEXT, -- Mix, subtitle, or version tag.
   original_artist_uuid TEXT REFERENCES artists(uuid), -- Original artist, when known.
   play_count INTEGER, -- Source play count.
@@ -145,13 +145,13 @@ CREATE TABLE beats ( -- The beat grid of an analysis.
 CREATE TABLE cues ( -- Cues and loops of an analysis.
   analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid), -- Analysis the cue belongs to.
   color_blue INTEGER, -- Blue component of the cue color, 0 to 255.
-  color_code INTEGER, -- Provider color code for a hot cue, as in ANLZ PCO2.
+  color_code INTEGER, -- Color of a hot cue: its index in rekordbox's palette, from 1.
   color_green INTEGER, -- Green component of the cue color, 0 to 255.
-  color_id INTEGER, -- Provider color table index.
+  color_id INTEGER, -- Color of a memory cue: 1 to 8, as track colors.
   color_red INTEGER, -- Red component of the cue color, 0 to 255.
   comment TEXT, -- Cue name or comment.
   cue_index INTEGER NOT NULL, -- Order of the cue within the analysis, from 0.
-  hot_cue INTEGER, -- Hot cue slot, where 1 is A; null or 0 for a memory cue.
+  hot_cue INTEGER, -- 1 to 3 for hot cues A to C and 5 to 9 for D to H, as in rekordbox; null or 0 for a memory cue.
   kind TEXT, -- Cue type, such as hot_cue or memory_cue.
   list_type INTEGER, -- ANLZ cue list: 0 for memory cues, 1 for hot cues.
   loop_denominator INTEGER, -- Denominator of the loop length in beats.

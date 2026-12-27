@@ -30,9 +30,13 @@ const (
 	SkipPodcast    = "podcast"
 	SkipRemote     = "remote"
 	SkipVideo      = "video"
+	SkipVoiceMemo  = "voice_memo"
 )
 
-const audiobooksKind = 5
+const (
+	audiobooksKind = 5
+	voiceMemosKind = 17
+)
 
 var (
 	audioExts     = []string{".aac", ".aif", ".aifc", ".aiff", ".alac", ".caf", ".flac", ".m4a", ".m4p", ".mp2", ".mp3", ".ogg", ".wav"}
@@ -88,7 +92,9 @@ type Track struct {
 	TotalTime      int64
 	TrackNumber    int64
 	TrackType      string
-	Year           int64
+	// ! VoiceMemo is set for tracks iTunes lists in its Voice Memos playlist or tags with the Voice Memo genre.
+	VoiceMemo bool
+	Year      int64
 }
 
 type Playlist struct {
@@ -149,11 +155,14 @@ func Read(ctx context.Context, r io.Reader) (Library, error) {
 			l.Playlists = append(l.Playlists, playlist(d))
 		}
 	}
-	audiobooks := map[int64]bool{}
+	audiobooks, voiceMemos := map[int64]bool{}, map[int64]bool{}
 	for _, p := range l.Playlists {
-		if p.DistinguishedKind == audiobooksKind {
-			for _, id := range p.Items {
+		for _, id := range p.Items {
+			switch p.DistinguishedKind {
+			case audiobooksKind:
 				audiobooks[id] = true
+			case voiceMemosKind:
+				voiceMemos[id] = true
 			}
 		}
 	}
@@ -161,6 +170,7 @@ func Read(ctx context.Context, r io.Reader) (Library, error) {
 	libraryFolder := l.Root()
 	for i, t := range l.Tracks {
 		l.Tracks[i].Audiobook = t.Audiobook || audiobooks[t.ID]
+		l.Tracks[i].VoiceMemo = voiceMemos[t.ID] || strings.EqualFold(t.Genre, "Voice Memo")
 		if rel, ok := names.Below(libraryFolder, t.cleanPath()); ok && strings.Contains(rel, "/") {
 			l.folders[names.Key(rel[:strings.Index(rel, "/")])] = true
 		}
@@ -387,6 +397,8 @@ func (t Track) SkipReason() string {
 		return SkipPodcast
 	case t.ITunesU:
 		return SkipITunesU
+	case t.VoiceMemo:
+		return SkipVoiceMemo
 	case t.Audiobook || slices.Contains(audiobookExts, ext):
 		return SkipAudiobook
 	case t.HasVideo || t.Movie || t.MusicVideo || t.TVShow:

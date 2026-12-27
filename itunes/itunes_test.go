@@ -250,6 +250,15 @@ func TestRead(t *testing.T) {
 		require.Equal(t, itunes.SkipAudiobook, l.Tracks[0].SkipReason())
 		require.Empty(t, l.Tracks[1].SkipReason())
 	})
+	t.Run("voice memos", func(t *testing.T) {
+		l := decode(t, `<key>1</key><dict><key>Track ID</key><integer>1</integer><key>Kind</key><string>AAC audio file</string><key>Track Type</key><string>File</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Voice%20Memos/a.m4a</string></dict>
+			<key>2</key><dict><key>Track ID</key><integer>2</integer><key>Kind</key><string>AAC audio file</string><key>Genre</key><string>voice memo</string><key>Track Type</key><string>File</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/b.m4a</string></dict>
+			<key>3</key><dict><key>Track ID</key><integer>3</integer><key>Kind</key><string>AAC audio file</string><key>Genre</key><string>Techno</string><key>Track Type</key><string>File</string><key>Location</key><string>file:///Users/dj/Music/iTunes%20Media/Song.m4a</string></dict>`,
+			`<dict><key>Name</key><string>Voice Memos</string><key>Distinguished Kind</key><integer>17</integer><key>Playlist Items</key><array><dict><key>Track ID</key><integer>1</integer></dict></array></dict>`)
+		require.Equal(t, itunes.SkipVoiceMemo, l.Tracks[0].SkipReason(), "listed in the Voice Memos playlist")
+		require.Equal(t, itunes.SkipVoiceMemo, l.Tracks[1].SkipReason(), "tagged with the Voice Memo genre")
+		require.Empty(t, l.Tracks[2].SkipReason())
+	})
 	t.Run("not a library", func(t *testing.T) {
 		for _, doc := range []string{`<plist><dict/></plist>`, `<plist><dict><key>Tracks</key><array/></dict></plist>`, `<plist><array/></plist>`} {
 			_, err := itunes.Read(t.Context(), strings.NewReader(doc))
