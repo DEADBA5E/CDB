@@ -1,0 +1,18 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "7bda7652a79767e9c4d230c2cdd0a0b60c393fd6",
+  "cost_usd": 1.8458487,
+  "findings": [
+    {
+      "file": "internal/command/migrate.go",
+      "line": 20,
+      "message": "The help says CDB 0.6 or earlier can't open an upgraded file, but Migrate leaves goose_db_version at 2 and user_version at 2. The Open in the base commit checks only those and the tables it knows, so it should accept a 2.0 file upgraded to 2.1 and write to it; only files newly created at 2.1 lack the goose table and fail. Either drop goose_db_version when upgrading so the claim holds, or correct it here and in contract/cli.txt, doc/versions.md:16 and the commit message.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Splits the module into v1, v2 and migrate packages, adds additive minor versions with explicit in-place upgrades, and makes playlist and cover writes keep unknown columns. From reading the code (I ran no tests) it looks safe; the one problem is a false compatibility claim about CDB 0.6.",
+  "tree": "3cfa30608d16933c614555b76336b7af221de43a",
+  "version": 1
+}
