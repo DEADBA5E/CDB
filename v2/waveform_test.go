@@ -155,6 +155,17 @@ func TestWaveformPacking(t *testing.T) {
 		require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(1<<20))
 	})
 
+	t.Run("batch below 1", func(t *testing.T) {
+		for _, batch := range []int{0, -1} {
+			db, _ := baseline(t)
+			_, err := db.Exec("UPDATE waveforms SET data = zeroblob(400), entry_bytes = 1, entry_count = 400")
+			require.NoError(t, err)
+			n, err := cdb.PackWaveforms(t.Context(), db, batch)
+			require.ErrorContains(t, err, "batch")
+			require.Zero(t, n)
+		}
+	})
+
 	t.Run("data wins", func(t *testing.T) {
 		packed, written := synthetic(400, 1), synthetic(400, 1)
 		written[0]++

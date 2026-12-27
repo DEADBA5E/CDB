@@ -64,8 +64,11 @@ func PackWaveform(w Waveform) Waveform {
 }
 
 // ! PackWaveforms packs every waveform row of db that PackWaveform would, batch rows per transaction, and
-// ! returns how many it packed. It doesn't reclaim the space the raw rows took; VACUUM does.
+// ! returns how many it packed. batch must be at least 1. It doesn't reclaim the space the raw rows took; VACUUM does.
 func PackWaveforms(ctx context.Context, db *sql.DB, batch int) (int, error) {
+	if batch < 1 {
+		return 0, errors.Newf("cdb: pack waveforms: batch of %d rows", batch)
+	}
 	packed, after := 0, int64(0)
 	for {
 		n, last, err := packBatch(ctx, db, batch, after)

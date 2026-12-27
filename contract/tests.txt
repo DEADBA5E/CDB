@@ -950,6 +950,7 @@ github.com/DEADBA5E/CDB/v2_test
     refused with an interrupted write
     writes refused
   TestWaveformPacking
+    batch below 1
     data wins
     entry size below 1
       negative
