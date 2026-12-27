@@ -10,6 +10,7 @@ import (
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/internal/v1test"
 	cdb "github.com/DEADBA5E/CDB/v2"
+	"github.com/cockroachdb/errors"
 )
 
 func writeMP3(t *testing.T, path, title string) {
@@ -356,21 +357,11 @@ func TestResolve(t *testing.T) {
 	})
 }
 
-func TestOpen(t *testing.T) {
-	t.Run("version 1 library", func(t *testing.T) {
-		lib := v1test.File(t, "..", "")
-		got, err := Resolve(t.Context(), []string{lib})
-		if err != nil {
-			t.Fatal(err)
-		}
-		db, err := got[0].Open(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer db.Close()
-		tracks, err := cdb.New(db).ListTracks(t.Context())
-		if err != nil || len(tracks) != 2 {
-			t.Errorf("%d tracks, error %v", len(tracks), err)
+func TestVersion1(t *testing.T) {
+	t.Run("asks for a migration", func(t *testing.T) {
+		_, err := Resolve(t.Context(), []string{v1test.File(t, "..", "")})
+		if !errors.Is(err, cdb.ErrVersion) || !strings.Contains(err.Error(), "cdb migrate -o") {
+			t.Errorf("error %v", err)
 		}
 	})
 }

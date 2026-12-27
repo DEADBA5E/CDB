@@ -16,16 +16,15 @@ The schema of version 2.0 is [`v2/migrations/00_base.sql`](../v2/migrations/00_b
 
 ### Version 1
 
-Version 1 is the schema in [`v1/schema.sql`](../v1/schema.sql), which [deadcatalog](https://github.com/nzoschke/deadcatalog) 0.4 to 0.9 and [DEADCA7](https://github.com/csquared/deadca7) wrote. The Go package opens these files read-only and never changes them, so it rejects one that SQLite must first repair after an interrupted write. The views in [`v1/views.sql`](../v1/views.sql) give their tables the names and columns of version 2, with these differences:
+Version 1 is the schema in [`v1/schema.sql`](../v1/schema.sql), which [deadcatalog](https://github.com/nzoschke/deadcatalog) 0.4 to 0.9 and [DEADCA7](https://github.com/csquared/deadca7) wrote. The Go package `v1` reads these files with queries of their own and never changes them, so it rejects one that SQLite must first repair after an interrupted write.
 
+`cdb migrate -o NEW.cdb OLD.cdb` makes a version 2 copy with [`migrate/v1_to_v2.sql`](../migrate/v1_to_v2.sql). In the copy:
+
+- Artists, albums and catalog files, which have integer IDs in version 1, get new UUIDs, and so does the main catalog, whose UUID was `main`.
 - An analysis has no tempo, key or loudness of its own.
 - Beat times are whole milliseconds.
-- The UUIDs of artists, albums and catalog files are made from the file's integer IDs, so they mean nothing in another file.
-- The main catalog's UUID is `main`.
 - `tracks.file_path` can be absolute, and a source observation without a path has its track's.
-- Activity changes hold version 1 column names and integer IDs.
-
-`cdb migrate -o NEW.cdb OLD.cdb` makes a version 2 copy. It gives new UUIDs to the artists, albums, catalog files and main catalog, and leaves out `activity_changes`.
+- `activity_changes` is empty, since its rows held version 1 column names and integer IDs.
 
 Files with other schemas that are marked version 1 or 2, from before deadcatalog 0.4 or CDB 0.4, are rejected.
 

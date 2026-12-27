@@ -12,15 +12,12 @@ import (
 	"github.com/DEADBA5E/CDB/internal/cdbfile"
 	"github.com/DEADBA5E/CDB/internal/v1test"
 	v1 "github.com/DEADBA5E/CDB/v1"
-	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
 
 func TestV1(t *testing.T) {
-	const analysis = "00000000-0000-7000-8000-000000001001"
-
 	t.Run("shape", func(t *testing.T) {
 		const path = "shape.json"
 		db, err := sql.Open("sqlite", v1test.File(t, "..", ""))
@@ -56,11 +53,7 @@ func TestV1(t *testing.T) {
 				db, err := tc.open(path)
 				require.NoError(t, err)
 				defer db.Close()
-				_, err = cdb.Load(t.Context(), db)
-				require.NoError(t, err)
 				_, err = db.Exec("DELETE FROM tracks")
-				require.ErrorContains(t, err, "is a view")
-				_, err = db.Exec("DELETE FROM main.tracks")
 				require.ErrorContains(t, err, "readonly")
 				require.NoError(t, db.Close())
 				after, err := os.ReadFile(path)
@@ -97,7 +90,7 @@ func TestV1(t *testing.T) {
 				db, err := tc.open(path)
 				require.NoError(t, err)
 				defer db.Close()
-				tracks, err := cdb.New(db).ListTracks(t.Context())
+				tracks, err := v1.New(db).ListTracks(t.Context())
 				require.NoError(t, err)
 				require.Equal(t, "Pending", *tracks[0].Title)
 				require.NoError(t, db.Close())
@@ -153,71 +146,27 @@ func TestV1(t *testing.T) {
 		require.NotContains(t, err.Error(), "without changing it")
 	})
 
-	t.Run("every connection", func(t *testing.T) {
+	t.Run("queries", func(t *testing.T) {
 		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
-		for range 2 {
-			conn, err := db.Conn(t.Context())
-			require.NoError(t, err)
-			defer conn.Close()
-			tracks, err := cdb.New(conn).ListTracks(t.Context())
-			require.NoError(t, err)
-			require.Len(t, tracks, 2)
-		}
-	})
-
-	t.Run("reads as current", func(t *testing.T) {
-		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
+		q := v1.New(db)
+		tracks, err := q.ListTracks(t.Context())
 		require.NoError(t, err)
-		defer db.Close()
-		q := cdb.New(db)
-		lib, err := cdb.Load(t.Context(), db)
+		require.Len(t, tracks, 2)
+		require.Equal(t, []any{"Track", int64(12400), int64(26)}, []any{*tracks[0].Title, *tracks[0].Tempo, *tracks[0].ComposerID})
+		analyses, err := q.ListAnalyses(t.Context())
 		require.NoError(t, err)
-
-		track := lib.Tracks[0]
-		require.Equal(t, int64(12400), *track.Bpm100)
-		require.Equal(t, lib.Artists[0].Uuid, *track.ArtistUuid)
-		require.Equal(t, lib.Artists[1].Uuid, *track.ComposerUuid)
-		require.Equal(t, lib.Albums[0].Uuid, *track.AlbumUuid)
-		require.Equal(t, "2026-10-15T23:03:52.000Z", track.AddedAt.Format(cdb.TimeFormat))
-		require.Equal(t, "2004-01-01T00:00:00.000Z", track.ReleasedAt.Format(cdb.TimeFormat))
-		require.Equal(t, "2026-10-15T00:00:00.000Z", lib.Tracks[1].AddedAt.Format(cdb.TimeFormat))
-		require.Nil(t, lib.Tracks[1].ReleasedAt)
-		require.Nil(t, lib.Tracks[1].ArtistUuid)
-		require.Nil(t, lib.Albums[1].ArtistUuid)
-
-		grid, err := q.GetBeatGrid(t.Context(), analysis)
+		require.Len(t, analyses, 1)
+		waveforms, err := q.ListAnalysisWaveforms(t.Context(), &analyses[0].ID)
 		require.NoError(t, err)
-		beats, err := cdb.DecodeBeats(grid.BeatsJson)
+		require.Len(t, waveforms, 8)
+		grid, err := q.GetBeatGrid(t.Context(), analyses[0].ID)
 		require.NoError(t, err)
-		require.Equal(t, []cdb.Beat{{1, 12400, 2, 2000}, {2, 12400, 486, 486000}}, beats)
-
-		var cues, files, waveforms []string
-		for _, c := range lib.Cues {
-			cues = append(cues, *c.Kind)
-		}
-		for _, f := range lib.AnalysisFiles {
-			files = append(files, f.Kind)
-		}
-		for _, w := range lib.Waveforms {
-			waveforms = append(waveforms, *w.Kind)
-		}
-		require.Equal(t, []string{"hot_cue", "memory_cue", "hot_cue"}, cues)
-		require.ElementsMatch(t, []string{"grid", "DAT", "EXT", "2EX", "three_band_scales"}, files)
-		require.Equal(t, []string{"PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"}, waveforms)
-
-		list, err := q.ListPlaylistTrackSummaries(t.Context(), v1test.Playlist)
+		require.Equal(t, "[[1,12400,2],[2,12400,486]]", grid.BeatsJson)
+		entries, err := q.ListPlaylistTracks(t.Context(), v1test.Playlist)
 		require.NoError(t, err)
-		require.Len(t, list, 1)
-		require.Equal(t, []string{"Artist", "Track", "/Music/Track.aiff"}, []string{*list[0].Artist, *list[0].Title, *list[0].FilePath})
-
-		require.Len(t, lib.Activities, 1)
-		require.JSONEq(t, `{"action":"analyze","provider":"deadca7"}`, *lib.Activities[0].OptionsJson)
-		require.Equal(t, "[]", lib.Activities[0].SrcJson)
-		changes, err := q.ListActivityChanges(t.Context(), lib.Activities[0].Uuid)
-		require.NoError(t, err)
-		require.Equal(t, lib.ActivityChanges, changes)
+		require.Len(t, entries, 1)
 	})
 
 	t.Run("rejects", func(t *testing.T) {
@@ -228,29 +177,12 @@ func TestV1(t *testing.T) {
 		}{
 			{change: "ALTER TABLE tracks DROP COLUMN content_revision", name: "earlier schema", want: "schema shape for tracks"},
 			{change: "PRAGMA user_version=2", name: "version 2", want: "cdb version 2, not 1"},
-			{change: "UPDATE analyses SET uuid=NULL", name: "no analysis uuid", want: "analyses requires nonempty keys"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
 				_, err := v1.Open(t.Context(), v1test.File(t, "..", tc.change))
 				require.ErrorContains(t, err, tc.want)
 			})
-		}
-	})
-
-	t.Run("writes reject", func(t *testing.T) {
-		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
-		require.NoError(t, err)
-		defer db.Close()
-		for _, tc := range []struct {
-			name  string
-			write func() error
-		}{
-			{name: "move playlist track", write: func() error { return cdb.MovePlaylistTrack(t.Context(), db, v1test.Playlist, 0, 0) }},
-			{name: "save", write: func() error { return cdb.Save(t.Context(), db, cdb.Library{}) }},
-			{name: "set playlist tracks", write: func() error { return cdb.SetPlaylistTracks(t.Context(), db, v1test.Playlist, nil, nil) }},
-		} {
-			t.Run(tc.name, func(t *testing.T) { require.ErrorContains(t, tc.write(), "cdb version 1 is read-only") })
 		}
 	})
 }

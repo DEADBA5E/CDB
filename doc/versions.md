@@ -45,7 +45,7 @@ Upgrading is up to the person or program that owns the file. The Go package neve
 | Newer minor version | Opens | Opens |
 | Another major version | `ErrVersion` | `ErrVersion` |
 
-`cdb.FileVersion` tells which package opens a file. `v1.Open` reads version 1, and `migrate.V1ToV2` copies it to version 2.
+`cdb.FileVersion` tells which package opens a file. `v1` has its own schema and queries for version 1, and `migrate.V1ToV2` copies such a file to version 2. Nothing makes version 1 look like version 2 in place.
 
 ## Add a minor version
 
@@ -53,5 +53,5 @@ A minor version can change until it is in a release. After that it is frozen.
 
 1. Add `v2/migrations/NN_<name>.sql`, where `NN` is the minor version. End it with `INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), NN);`. `TestAdditive` fails if it does more than add to the schema.
 2. Describe each new table and column in a trailing comment. For an added column, put it after the semicolon: `ALTER TABLE tracks ADD COLUMN x INTEGER; -- What x is.`
-3. Add new columns at the end of the column lists in `v2/queries.sql`, and select them as `NULL`, or their default, in `v1/views.sql`. Then run `god fix`.
+3. Add new columns at the end of the column lists in `v2/queries.sql`. Then run `god fix`.
 4. Run `go test ./v2 -run TestSpec -update`, `go test . -run TestSamples -update` and `god contract generate`.

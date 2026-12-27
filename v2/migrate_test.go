@@ -239,6 +239,15 @@ func TestVersion1(t *testing.T) {
 		}
 	})
 
+	t.Run("writes refused", func(t *testing.T) {
+		db, err := sql.Open("sqlite", v1test.File(t, "..", ""))
+		require.NoError(t, err)
+		defer db.Close()
+		require.ErrorIs(t, cdb.Save(t.Context(), db, cdb.Library{}), cdb.ErrVersion)
+		require.ErrorIs(t, cdb.MovePlaylistTrack(t.Context(), db, v1test.Playlist, 0, 0), cdb.ErrVersion)
+		require.ErrorIs(t, cdb.SetPlaylistTracks(t.Context(), db, v1test.Playlist, nil, nil), cdb.ErrVersion)
+	})
+
 	t.Run("refused with an interrupted write", func(t *testing.T) {
 		src, path := v1test.File(t, "..", ""), filepath.Join(t.TempDir(), "copy.cdb")
 		writer, err := sql.Open("sqlite", src)

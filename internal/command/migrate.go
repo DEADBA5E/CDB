@@ -19,7 +19,9 @@ func (t tool) migrate() cli.Command {
 		About: `Upgrade each version 2 FILE in place to the latest minor version. One that fails is left as
 it was. Programs built with CDB 0.6 or earlier can't open an upgraded file.
 
-A version 1 FILE is never changed. Name the version 2 copy to make of it with -o.`,
+A version 1 FILE is never changed. Name the version 2 copy to make of it with -o. The copy
+leaves out the row-by-row changes of the activity history, so keep the old file if you need
+them.`,
 		Args:    "FILE...",
 		Flags:   fl,
 		MinArgs: 1,

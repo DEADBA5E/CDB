@@ -1,6 +1,7 @@
 package migrate_test
 
 import (
+	"database/sql"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -8,7 +9,6 @@ import (
 
 	"github.com/DEADBA5E/CDB/internal/v1test"
 	"github.com/DEADBA5E/CDB/migrate"
-	v1 "github.com/DEADBA5E/CDB/v1"
 	v2 "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
@@ -35,42 +35,69 @@ func TestV1ToV2(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, before, after)
 
-		db, err := v1.Open(t.Context(), src)
-		require.NoError(t, err)
-		defer db.Close()
-		want, err := v2.Load(t.Context(), db)
-		require.NoError(t, err)
-
-		require.Equal(t, got.Artists[0].Uuid, *got.Tracks[0].ArtistUuid)
-		require.Equal(t, got.Artists[1].Uuid, *got.Tracks[0].ComposerUuid)
-		require.Equal(t, got.Albums[0].Uuid, *got.Tracks[0].AlbumUuid)
+		track := got.Tracks[0]
+		require.Equal(t, "Track", *track.Title)
+		require.Equal(t, int64(12400), *track.Bpm100)
+		require.Equal(t, got.Artists[0].Uuid, *track.ArtistUuid)
+		require.Equal(t, got.Artists[1].Uuid, *track.ComposerUuid)
+		require.Equal(t, got.Albums[0].Uuid, *track.AlbumUuid)
 		require.Equal(t, got.Artists[0].Uuid, *got.Albums[0].ArtistUuid)
-		require.Len(t, got.Catalogs, len(want.Catalogs))
-		for i := range want.Catalogs {
-			if want.Catalogs[i].Kind == "main" {
-				require.NotEqual(t, "main", got.Catalogs[i].Uuid)
-				want.Catalogs[i].Uuid = got.Catalogs[i].Uuid
-			}
+		require.Nil(t, got.Albums[1].ArtistUuid)
+		require.Equal(t, "2026-10-15T23:03:52.000Z", track.AddedAt.Format(v2.TimeFormat))
+		require.Equal(t, "2004-01-01T00:00:00.000Z", track.ReleasedAt.Format(v2.TimeFormat))
+		require.Equal(t, "2026-10-15T00:00:00.000Z", got.Tracks[1].AddedAt.Format(v2.TimeFormat))
+		require.Nil(t, got.Tracks[1].ReleasedAt)
+		require.Nil(t, got.Tracks[1].ArtistUuid)
+
+		require.Len(t, got.Catalogs, 2)
+		require.Equal(t, "main", got.Catalogs[0].Kind)
+		require.NotEqual(t, "main", got.Catalogs[0].Uuid)
+		require.Equal(t, "deadca7://catalog", *got.Catalogs[1].SourceUri)
+		require.Len(t, got.CatalogFiles, 1)
+		require.Len(t, got.ArtworkFiles, 1)
+		require.Len(t, got.Phrases, 1)
+		require.Len(t, got.VBRInfos, 1)
+		require.Len(t, got.CatalogTracks, 1)
+		require.Equal(t, "/Music/Track.aiff", *got.CatalogTracks[0].FilePath)
+		require.Len(t, got.CatalogPlaylists, 1)
+		require.Len(t, got.CatalogPlaylistTracks, 1)
+
+		beats, err := v2.DecodeBeats(got.BeatGrids[0].BeatsJson)
+		require.NoError(t, err)
+		require.Equal(t, []v2.Beat{{1, 12400, 2, 2000}, {2, 12400, 486, 486000}}, beats)
+		var cues, files, waveforms []string
+		for _, c := range got.Cues {
+			cues = append(cues, *c.Kind)
 		}
-		for i := range want.Artists {
-			want.Artists[i].Uuid = got.Artists[i].Uuid
+		for _, f := range got.AnalysisFiles {
+			files = append(files, f.Kind)
 		}
-		for i := range want.Albums {
-			want.Albums[i].Uuid, want.Albums[i].ArtistUuid = got.Albums[i].Uuid, got.Albums[i].ArtistUuid
+		for _, w := range got.Waveforms {
+			waveforms = append(waveforms, *w.Kind)
 		}
-		for i := range want.CatalogFiles {
-			want.CatalogFiles[i].Uuid = got.CatalogFiles[i].Uuid
-		}
-		for i := range want.Tracks {
-			w, g := &want.Tracks[i], got.Tracks[i]
-			w.AlbumUuid, w.ArtistUuid, w.ComposerUuid, w.OriginalArtistUuid, w.RemixerUuid = g.AlbumUuid, g.ArtistUuid, g.ComposerUuid, g.OriginalArtistUuid, g.RemixerUuid
-		}
-		require.NotEmpty(t, want.ActivityChanges)
-		want.ActivityChanges = got.ActivityChanges
+		require.Equal(t, []string{"hot_cue", "memory_cue", "hot_cue"}, cues)
+		require.ElementsMatch(t, []string{"grid", "DAT", "EXT", "2EX", "three_band_scales"}, files)
+		require.Equal(t, []string{"PWAV", "PWV2", "PWV3", "PWV4", "PWV5", "PWV6", "PWV7"}, waveforms)
+
+		require.Len(t, got.Activities, 1)
+		require.JSONEq(t, `{"action":"analyze","provider":"deadca7"}`, *got.Activities[0].OptionsJson)
+		require.Equal(t, "[]", got.Activities[0].SrcJson)
 		require.Empty(t, got.ActivityChanges)
-		require.ElementsMatch(t, want.AnalysisFiles, got.AnalysisFiles)
-		want.AnalysisFiles = got.AnalysisFiles
-		require.Equal(t, want, got)
+	})
+
+	t.Run("main catalog's rows", func(t *testing.T) {
+		got := convert(t, v1test.File(t, "..", "INSERT INTO catalog_playlists (catalog_uuid, kind, name, uuid) VALUES ('main', 'playlist', 'Mine', '00000000-0000-7000-8000-00000000f009')"))
+		require.Equal(t, got.Catalogs[0].Uuid, got.CatalogPlaylists[1].CatalogUuid)
+	})
+
+	t.Run("pending writes", func(t *testing.T) {
+		src := v1test.File(t, "..", "")
+		writer, err := sql.Open("sqlite", src)
+		require.NoError(t, err)
+		defer writer.Close()
+		_, err = writer.Exec("PRAGMA journal_mode=WAL; UPDATE tracks SET title='Pending'")
+		require.NoError(t, err)
+		require.Equal(t, "Pending", *convert(t, src).Tracks[0].Title)
 	})
 
 	t.Run("new uuids each time", func(t *testing.T) {

@@ -58,7 +58,7 @@ return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 | Package | Use |
 | --- | --- |
 | `v2` | Open, check, query, save and migrate version 2 libraries |
-| `v1` | Read version 1 libraries with the queries of `v2` |
+| `v1` | Read version 1 libraries, with their own schema and queries |
 | `migrate` | Convert a version 1 library to version 2 |
 | `cdb` | Tell which version a file has |
 | `folder` | Sync a library with a music folder, and write playlists back to `.m3u` |
@@ -76,7 +76,7 @@ return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 ```sh
 go install tool     # god: checks, tests and reviews
 god hooks install
-god fix             # regenerate the query code after changing v2/migrations/ or v2/queries.sql
+god fix             # regenerate the query code after changing v2/migrations/ or a queries.sql
 god vet
 god test
 ```

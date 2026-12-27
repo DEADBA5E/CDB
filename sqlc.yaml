@@ -1,6 +1,20 @@
 version: "2"
 sql:
   - engine: sqlite
+    schema: v1/schema.sql
+    queries: v1/queries.sql
+    gen:
+      go:
+        package: v1
+        out: v1
+        emit_empty_slices: true
+        emit_json_tags: true
+        emit_pointers_for_null_types: true
+        json_tags_case_style: snake
+        rename:
+          beat: BeatGrid
+          vbr_info: VBRInfo
+  - engine: sqlite
     schema: v2/migrations
     queries: v2/queries.sql
     gen:

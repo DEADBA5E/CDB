@@ -10,9 +10,7 @@ import (
 	"slices"
 	"strings"
 
-	format "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
-	v1 "github.com/DEADBA5E/CDB/v1"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 )
@@ -218,7 +216,7 @@ func unavailable(ctx context.Context, err error) bool {
 // ! moved. It is empty for a library that wasn't imported from a folder, which is
 // ! unused if nothing at all was imported into it, or only an empty folder that is gone.
 func musicFolder(ctx context.Context, lib string) (root string, unused bool, err error) {
-	db, err := openEither(ctx, lib, v1.OpenQuick, cdb.OpenQuick)
+	db, err := cdb.OpenQuick(ctx, lib)
 	if err != nil {
 		return "", false, errors.Wrapf(err, "%s", lib)
 	}
@@ -348,24 +346,11 @@ func linked(dir string) (string, error) {
 	return "", nil
 }
 
-// ! Open opens the library to read and write, or one of version 1 only to read, with the tables and columns
-// ! of version 2.
 func (t Source) Open(ctx context.Context) (*sql.DB, error) {
 	if !t.Exists {
 		return nil, errors.Newf("%s has no library yet; import or analyze it first", cmp.Or(t.Music, t.Root))
 	}
-	return openEither(ctx, t.Library, v1.Open, cdb.Open)
-}
-
-type opener func(context.Context, string) (*sql.DB, error)
-
-// ! openEither leaves a file whose version can't be read to version 2, which can repair one that an
-// ! interrupted write left behind.
-func openEither(ctx context.Context, library string, one, two opener) (*sql.DB, error) {
-	if version, err := format.FileVersion(ctx, library); err == nil && version.Major == v1.Major {
-		return one(ctx, library)
-	}
-	return two(ctx, library)
+	return cdb.Open(ctx, t.Library)
 }
 
 // ! Sync opens a library, making it if needed, and brings it up to date with its music. One without Music

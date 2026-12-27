@@ -1,5 +1,4 @@
-// ! Package v1 reads CDB files of version 1 through temporary views that give them the tables and columns
-// ! of version 2, so the queries of package v2 read them. It never changes a file.
+// ! Package v1 reads CDB files of version 1. It never changes one: package migrate copies it to version 2.
 package v1
 
 import (
@@ -10,18 +9,13 @@ import (
 	"sync"
 
 	"github.com/DEADBA5E/CDB/internal/cdbfile"
-	v2 "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 )
 
 const Major int64 = 1
 
-var (
-	//go:embed shape.json
-	shapeJSON []byte
-	//go:embed views.sql
-	views string
-)
+//go:embed shape.json
+var shapeJSON []byte
 
 var expected = sync.OnceValues(func() (cdbfile.Shape, error) {
 	var s cdbfile.Shape
@@ -29,16 +23,13 @@ var expected = sync.OnceValues(func() (cdbfile.Shape, error) {
 	return s, errors.Wrap(err, "cdb: version 1 shape")
 })
 
-// ! Open opens a library read-only and validates all of it.
+// ! Open opens a library read-only and checks its schema and integrity.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	return open(ctx, path, func(ctx context.Context, db *sql.DB) error {
 		if err := checkShape(ctx, db); err != nil {
 			return err
 		}
-		if err := cdbfile.CheckIntegrity(ctx, db); err != nil {
-			return err
-		}
-		return v2.CheckInvariants(ctx, db)
+		return cdbfile.CheckIntegrity(ctx, db)
 	})
 }
 
@@ -57,7 +48,7 @@ func open(ctx context.Context, path string, check func(context.Context, *sql.DB)
 	case major != Major:
 		return nil, errors.Newf("%s: cdb version %d, not %d", path, major, Major)
 	}
-	db, err := cdbfile.OpenViews(path, views)
+	db, err := cdbfile.Open(path, "ro")
 	if err != nil {
 		return nil, errors.Wrapf(err, "%s", path)
 	}

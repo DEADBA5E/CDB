@@ -38,7 +38,7 @@ type playlist struct {
 	parent    string
 }
 
-func CheckInvariants(ctx context.Context, db DBTX) error {
+func checkInvariants(ctx context.Context, db DBTX) error {
 	var owners int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM catalogs WHERE kind='main'").Scan(&owners); err != nil {
 		return err

@@ -147,5 +147,5 @@ func Validate(ctx context.Context, db DBTX) error {
 	if err := cdbfile.CheckIntegrity(ctx, db); err != nil {
 		return err
 	}
-	return CheckInvariants(ctx, db)
+	return checkInvariants(ctx, db)
 }

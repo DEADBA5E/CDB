@@ -31,7 +31,7 @@ type Queryer interface {
 }
 
 func Open(path, mode string) (*sql.DB, error) {
-	dsn, err := dsn(path, mode)
+	dsn, err := DSN(path, mode)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +69,7 @@ func (c viewConnector) Connect(ctx context.Context) (driver.Conn, error) {
 
 // ! OpenViews opens a file read-only and runs views, which make temporary views, on each connection.
 func OpenViews(path, views string) (*sql.DB, error) {
-	dsn, err := dsn(path, "ro")
+	dsn, err := DSN(path, "ro")
 	if err != nil {
 		return nil, err
 	}
@@ -140,13 +140,13 @@ func HeaderVersion(path string) int64 {
 
 func CheckIntegrity(ctx context.Context, db Queryer) error {
 	var result string
-	if err := db.QueryRowContext(ctx, "PRAGMA quick_check").Scan(&result); err != nil {
+	if err := db.QueryRowContext(ctx, "PRAGMA main.quick_check").Scan(&result); err != nil {
 		return err
 	}
 	if result != "ok" {
 		return errors.Errorf("cdb integrity check: %s", result)
 	}
-	rows, err := db.QueryContext(ctx, "PRAGMA foreign_key_check")
+	rows, err := db.QueryContext(ctx, "PRAGMA main.foreign_key_check")
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,7 @@ func Ident(s string) string {
 	return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
 }
 
-func dsn(path, mode string) (string, error) {
+func DSN(path, mode string) (string, error) {
 	absolute, err := filepath.Abs(path)
 	if err != nil {
 		return "", err

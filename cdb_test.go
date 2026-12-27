@@ -1,6 +1,7 @@
 package cdb_test
 
 import (
+	"context"
 	"database/sql"
 	"flag"
 	"os"
@@ -47,6 +48,30 @@ func exists(path string) bool {
 	return err == nil
 }
 
+func trackTitles(ctx context.Context, path string, major int64) (titles []string, err error) {
+	open := v2.OpenReadOnly
+	if major == v1.Major {
+		open = v1.Open
+	}
+	db, err := open(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	if major == v1.Major {
+		tracks, err := v1.New(db).ListTracks(ctx)
+		for _, track := range tracks {
+			titles = append(titles, *track.Title)
+		}
+		return titles, err
+	}
+	tracks, err := v2.New(db).ListTracks(ctx)
+	for _, track := range tracks {
+		titles = append(titles, *track.Title)
+	}
+	return titles, err
+}
+
 func TestSamples(t *testing.T) {
 	if *update {
 		addSamples(t)
@@ -75,16 +100,9 @@ func TestSamples(t *testing.T) {
 				got, err := cdb.FileVersion(t.Context(), path)
 				require.NoError(t, err)
 				require.Equal(t, tc.version, got)
-				open := v2.OpenReadOnly
-				if tc.version.Major == v1.Major {
-					open = v1.Open
-				}
-				db, err := open(t.Context(), path)
+				titles, err := trackTitles(t.Context(), path, got.Major)
 				require.NoError(t, err)
-				defer db.Close()
-				lib, err := v2.Load(t.Context(), db)
-				require.NoError(t, err)
-				require.NotEmpty(t, lib.Tracks)
+				require.Contains(t, titles, "Track")
 				after, err := os.ReadFile(path)
 				require.NoError(t, err)
 				require.Equal(t, before, after)
