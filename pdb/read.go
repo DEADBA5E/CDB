@@ -86,6 +86,8 @@ func Retag(ext []byte, ids map[int64]int64) ([]byte, error) {
 
 func number(p []byte, at int) int64 { return int64(le.Uint32(p[at:])) }
 
+var errNoTable = errors.New("no such table")
+
 // ! each visits the live rows of a table in the order of its pages. Unless it is strict, a table that is missing or
 // ! whose pages lead nowhere ends there.
 func each(b []byte, strict bool, table, size int, visit func(p []byte, slot, at int) error) error {
@@ -127,7 +129,7 @@ func each(b []byte, strict bool, table, size int, visit func(p []byte, slot, at 
 	if !strict {
 		return nil
 	}
-	return errors.Newf("pdb: no table %d", table)
+	return errors.Newf("pdb: %w: %d", errNoTable, table)
 }
 
 func live(p []byte, size int, visit func(p []byte, slot, at int) error) error {

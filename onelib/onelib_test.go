@@ -8,13 +8,17 @@ import (
 	"fmt"
 	"image"
 	"image/jpeg"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/DEADBA5E/CDB/importer"
 	"github.com/DEADBA5E/CDB/internal/v1test"
 	"github.com/DEADBA5E/CDB/onelib"
 	v1 "github.com/DEADBA5E/CDB/v1"
@@ -51,11 +55,19 @@ func export(t *testing.T, db *sql.DB, catalog string) (string, onelib.Tables) {
 	return out, tables
 }
 
+// ! imported is the library without what differs between two imports of the same drive.
 func imported(t *testing.T, db *sql.DB) cdb.Library {
 	t.Helper()
 	lib, err := cdb.Load(t.Context(), db)
 	require.NoError(t, err)
 	lib.Catalogs = slices.DeleteFunc(lib.Catalogs, func(c cdb.Catalog) bool { return c.Kind == "main" })
+	for i := range lib.Catalogs {
+		c := &lib.Catalogs[i]
+		c.CreatedAt, c.SourceUri, c.UpdatedAt = nil, nil, nil
+	}
+	for i := range lib.CatalogTracks {
+		lib.CatalogTracks[i].FileUri, lib.CatalogTracks[i].ObservedAt = nil, nil
+	}
 	return lib
 }
 
@@ -106,7 +118,7 @@ func TestCipher(t *testing.T) {
 
 func TestWired(t *testing.T) {
 	db := open(t)
-	catalog, err := onelib.Import(t.Context(), db, fixture)
+	catalog, _, err := importer.Import(t.Context(), db, onelib.Source{Root: fixture})
 	require.NoError(t, err)
 	first := imported(t, db)
 	out, got := export(t, db, catalog.Uuid)
@@ -177,18 +189,34 @@ func TestWired(t *testing.T) {
 
 	t.Run("stable", func(t *testing.T) {
 		again := open(t)
-		_, err := onelib.Import(t.Context(), again, out)
+		_, _, err := importer.Import(t.Context(), again, onelib.Source{Root: out})
 		require.NoError(t, err)
 		require.True(t, normalized(t, first) == normalized(t, imported(t, again)), "a second import differs from the first")
 	})
 }
 
 func TestImport(t *testing.T) {
+	t.Run("catalog", func(t *testing.T) {
+		db := open(t)
+		catalog, report, err := importer.Import(t.Context(), db, onelib.Source{Root: fixture})
+		require.NoError(t, err)
+		require.Len(t, report.Skipped, 1)
+		require.Equal(t, "1 My Tag of a track", report.Skipped[0].String())
+		require.Equal(t, onelib.CatalogKind, catalog.Kind)
+		require.Equal(t, "DEADCATALOG", *catalog.Name)
+		require.True(t, strings.HasSuffix(*catalog.SourceUri, "/testdata/wired/"+onelib.LibraryPath), *catalog.SourceUri)
+		lib, err := cdb.Load(t.Context(), db)
+		require.NoError(t, err)
+		require.NotNil(t, lib.CatalogTracks[0].ObservedAt)
+		require.True(t, strings.HasSuffix(*lib.CatalogTracks[0].FileUri, "/testdata/wired/Contents/Various%20Artists/The%20WIRED%20CD%20_%20Rip.%20Sample.%20Mash.%20Share_/12.mp3"), *lib.CatalogTracks[0].FileUri)
+		_, _, err = importer.Import(t.Context(), db, onelib.Source{Root: fixture})
+		require.ErrorIs(t, err, importer.ErrImported)
+	})
 	t.Run("version 1 library", func(t *testing.T) {
 		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
-		_, err = onelib.Import(t.Context(), db, filepath.Join(t.TempDir(), "gone"))
+		_, _, err = importer.Import(t.Context(), db, onelib.Source{Root: filepath.Join(t.TempDir(), "gone")})
 		require.ErrorContains(t, err, "cdb version 1 is read-only")
 	})
 }
@@ -234,7 +262,7 @@ func TestCovers(t *testing.T) {
 	})
 	t.Run("tracks", func(t *testing.T) {
 		dst := open(t)
-		_, err := onelib.Import(t.Context(), dst, out)
+		_, _, err := importer.Import(t.Context(), dst, onelib.Source{Root: out})
 		require.NoError(t, err)
 		require.Len(t, imported(t, dst).ArtworkFiles, 5)
 	})
@@ -275,7 +303,7 @@ func TestNative(t *testing.T) {
 	require.NoError(t, cdb.Save(t.Context(), src, lib))
 	out, _ := export(t, src, catalog)
 	dst := open(t)
-	_, err := onelib.Import(t.Context(), dst, out)
+	_, _, err := importer.Import(t.Context(), dst, onelib.Source{Root: out})
 	require.NoError(t, err)
 	got := imported(t, dst)
 
@@ -346,5 +374,115 @@ func TestCueNumbers(t *testing.T) {
 				require.Equal(t, tc.want, tables.Tables["cue"].Rows[0]["kind"])
 			})
 		}
+	})
+}
+
+func TestDamaged(t *testing.T) {
+	n := func(v int64) any { return v }
+	track := func(id int64, title string) onelib.Row {
+		return onelib.Row{"content_id": n(id), "path": "/Contents/" + title + ".mp3", "title": title}
+	}
+	list := func(id, parent, attribute int64, name string) onelib.Row {
+		return onelib.Row{"attribute": n(attribute), "name": name, "playlist_id": n(id), "playlist_id_parent": n(parent), "sequenceNo": n(id)}
+	}
+	entry := func(list, track, at int64) onelib.Row {
+		return onelib.Row{"content_id": n(track), "playlist_id": n(list), "sequenceNo": n(at)}
+	}
+	two := track(2, "Two")
+	two["rating"] = n(80)
+	tables := onelib.Tables{Tables: map[string]*onelib.Table{
+		"content": {Rows: []onelib.Row{track(1, "One"), two, track(2, "Two again")}},
+		"cue": {Rows: []onelib.Row{
+			{"content_id": n(1), "cue_id": n(1), "inUsec": n(0)},
+			{"content_id": n(1), "cue_id": n(2)},
+			{"content_id": n(9), "cue_id": n(3), "inUsec": n(1000)},
+		}},
+		"history": {Rows: []onelib.Row{{"history_id": n(1), "name": "HISTORY 001"}}},
+		"playlist": {Rows: []onelib.Row{
+			list(1, 2, 0, "Child first"), list(2, 0, 1, "Folder"), list(3, 4, 1, "Loop A"), list(4, 3, 1, "Loop B"),
+			list(5, 99, 0, "Orphan"), list(6, 1, 0, "In a playlist"), list(6, 0, 0, "Again"),
+		}},
+		"playlist_content": {Rows: []onelib.Row{entry(1, 2, 7), entry(1, 1, 3), entry(1, 9, 4), entry(1, 1, 7), entry(2, 1, 1), entry(77, 1, 1)}},
+	}}
+	lib, report, err := onelib.ToCDB(t.Context(), tables, nil)
+	require.NoError(t, err)
+	require.NoError(t, cdb.Save(t.Context(), open(t), lib))
+	t.Run("playlists", func(t *testing.T) {
+		names, parents := map[string]string{}, map[string]string{}
+		for _, p := range lib.CatalogPlaylists {
+			names[p.Uuid] = p.Name
+			parents[p.Name] = ""
+			if p.ParentUuid != nil {
+				parents[p.Name] = names[*p.ParentUuid]
+			}
+		}
+		require.Equal(t, map[string]string{"Child first": "Folder", "Folder": "", "In a playlist": "", "Loop A": "", "Loop B": "Loop A", "Orphan": ""}, parents)
+	})
+	t.Run("entries", func(t *testing.T) {
+		var got []string
+		for _, e := range lib.CatalogPlaylistTracks {
+			i := slices.IndexFunc(lib.CatalogTracks, func(ct cdb.CatalogTrack) bool { return ct.Uuid == e.CatalogTrackUuid })
+			got = append(got, fmt.Sprintf("%d %s", e.Position, *lib.CatalogTracks[i].Title))
+		}
+		require.Equal(t, []string{"1 One", "2 Two", "3 One"}, got)
+	})
+	t.Run("cues", func(t *testing.T) {
+		require.Len(t, lib.Cues, 1)
+		require.Zero(t, *lib.Cues[0].TimeMs)
+	})
+	t.Run("report", func(t *testing.T) {
+		var got []string
+		for _, g := range report.Skipped {
+			got = append(got, g.String())
+		}
+		require.Equal(t, []string{"1 duplicate", "1 cue with no position", "1 cue of no track", "1 repeated playlist", "3 playlist entries", "1 play history"}, got)
+	})
+	t.Run("ratings", func(t *testing.T) {
+		require.Equal(t, int64(80), *lib.Tracks[1].Rating, "80 of 100, as older exports wrote it")
+	})
+	t.Run("unknown numbers", func(t *testing.T) {
+		require.Nil(t, lib.Tracks[0].Bpm100)
+		require.Nil(t, lib.Tracks[0].Rating)
+	})
+}
+
+type unreadable struct{}
+
+func (unreadable) Open(name string) (fs.File, error) {
+	return nil, &fs.PathError{Err: syscall.EIO, Op: "open", Path: name}
+}
+
+func TestDrivePaths(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "file"), nil, 0o644))
+	require.NoError(t, os.Mkdir(filepath.Join(root, "folder.DAT"), 0o755))
+	read := func(files fs.FS, path string) (cdb.Library, error) {
+		lib, _, err := onelib.ToCDB(t.Context(), onelib.Tables{Tables: map[string]*onelib.Table{
+			"content": {Rows: []onelib.Row{{"analysisDataFilePath": path, "content_id": int64(1), "image_id": int64(1), "path": "/a.mp3"}}},
+			"image":   {Rows: []onelib.Row{{"image_id": int64(1), "path": path}}},
+		}}, files)
+		return lib, err
+	}
+	t.Run("damaged", func(t *testing.T) {
+		for _, tc := range []struct{ name, path string }{
+			{name: "below a file", path: "/file/ANLZ0000.DAT"},
+			{name: "folder", path: "/folder.DAT"},
+			{name: "missing", path: "/gone/ANLZ0000.DAT"},
+			{name: "null byte", path: "/a\x00b.DAT"},
+			{name: "outside the drive", path: "/../ANLZ0000.DAT"},
+			{name: "too long", path: "/" + strings.Repeat("a", 5000) + ".DAT"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				lib, err := read(os.DirFS(root), tc.path)
+				require.NoError(t, err)
+				require.Len(t, lib.Tracks, 1)
+				require.Empty(t, lib.AnalysisFiles)
+				require.Empty(t, lib.ArtworkFiles)
+			})
+		}
+	})
+	t.Run("unreadable drive", func(t *testing.T) {
+		_, err := read(unreadable{}, "/ANLZ0000.DAT")
+		require.ErrorIs(t, err, syscall.EIO)
 	})
 }

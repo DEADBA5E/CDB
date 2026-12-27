@@ -17,6 +17,7 @@ go install github.com/DEADBA5E/CDB/cmd/cdb@latest
 cdb import ~/Music
 cdb import -analyze -o ~/Music/iTunes/main.cdb ~/Music/iTunes/"iTunes Library.xml"
 cdb import -o ~/Music/traktor.cdb -map /Users/old/Music=$HOME/Music collection.nml
+cdb import -o /Volumes/USB/main.cdb /Volumes/USB
 
 sqlite3 -header -column ~/Music/main.cdb "
   SELECT t.title, a.name AS artist, coalesce(n.bpm_100, t.bpm_100) / 100.0 AS bpm, coalesce(n.key, t.key) AS key
@@ -26,7 +27,7 @@ sqlite3 -header -column ~/Music/main.cdb "
 ```
 
 1. **Import.** `cdb` reads the tags and cover of every audio file and turns each `.m3u` file into a playlist. The audio itself stays where it is. Import again after adding, changing or moving files; your edits and playlists stay, and a playlist you reordered keeps its order until its `.m3u` file is edited.
-2. **Tracks and catalogs.** A *track* is one recording. A *catalog* is a place it came from, such as a music folder or a rekordbox USB drive (imported with the Go package `onelib`, not the `cdb` command). Two catalogs can hold the same track, each with its own playlists.
+2. **Tracks and catalogs.** A *track* is one recording. A *catalog* is a place it came from, such as a music folder, an iTunes library, a Traktor collection or a rekordbox USB drive. Two catalogs can hold the same track, each with its own playlists.
 3. **Analyses.** An *analysis* is what one tool worked out about a track: its tempo, key, beats, cues, phrases and waveforms. A track can have several, and one of them is the current one. `cdb` doesn't analyze audio; [deadbea7](https://github.com/DEADBA5E/BEA7) does, and `cdb import -analyze` runs it after the import to add only what the library lacks.
 4. **Files.** A library such as `main.cdb` describes a whole collection. A sidecar such as `track.mp3.cdb` describes the one audio file next to it. Both have the same tables.
 
@@ -55,6 +56,13 @@ defer db.Close()
 return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 ```
 
+Every library of other software is a `Source`, so they all import the same way:
+
+```go
+var src importer.Source = onelib.Source{Root: "/Volumes/USB"} // or itunes.Source, traktor.Source, pdb.Source
+catalog, report, err := importer.Import(ctx, db, src)         // report lists what CDB has no place for
+```
+
 | Package | Use |
 | --- | --- |
 | `v2` | Open, check, query, save and migrate version 2 libraries |
@@ -62,8 +70,11 @@ return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 | `migrate` | Convert a version 1 library to version 2 |
 | `cdb` | Tell which version a file has |
 | `folder` | Sync a library with a music folder, and write playlists back to `.m3u` |
+| `importer` | Import the library of other DJ software: a `Source` from `itunes`, `traktor`, `onelib` or `pdb`, or your own |
+| `itunes` | Read the XML export of iTunes or Music.app |
+| `traktor` | Read a Traktor collection |
 | `onelib` | Import and export rekordbox [OneLibrary](doc/onelib.md) USB drives |
-| `pdb` | Read and write `export.pdb`, the database older players read, from the same tables as `onelib` |
+| `pdb` | Import, read and write `export.pdb`, the database older players read, from the same tables as `onelib` |
 | `anlz` | Read cues from rekordbox analysis files, and make those files player-ready |
 | `cdbtest` | A small library, and what players should show of it, to test programs that serve or export one |
 | `source` | Find the library a folder, audio file or `.cdb` belongs to |

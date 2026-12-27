@@ -3,7 +3,11 @@ package v2
 const (
 	lastHotCue      = 9
 	lastPlainHotCue = 3
+	maxStars        = 5
 )
+
+// ! RatingPerStar is what a star adds to a rating.
+const RatingPerStar = 20
 
 // ! cuePalette is rekordbox's colors for hot cues. The first has code 1.
 var cuePalette = [][3]byte{
@@ -56,6 +60,18 @@ func (c Cue) HotCueColor() int64 {
 		}
 	}
 	return 0
+}
+
+// ! Stars is a rating as 0 to 5 whole stars, for players and formats that have no half ones, which count as whole.
+// ! A rating of 1 to 5 is one that older versions stored as stars.
+func Stars(rating *int64) int64 {
+	switch {
+	case rating == nil || *rating <= 0:
+		return 0
+	case *rating <= maxStars:
+		return *rating
+	}
+	return min(maxStars, max(1, (*rating+RatingPerStar/2)/RatingPerStar))
 }
 
 // ! Analyzed is the track with the tempo and key that players should show: those of its selected analysis, or its own

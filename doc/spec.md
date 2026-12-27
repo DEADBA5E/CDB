@@ -36,6 +36,10 @@ Timestamp columns end in `_at` and are declared `DATETIME`. They hold UTC [RFC 3
 
 Tempos are integers named `bpm_100`: BPM multiplied by 100, so 128.5 BPM is `12850`. Keys are [Camelot](https://mixedinkey.com/camelot-wheel/) values, `1A` to `12B`.
 
+Ratings are out of 100: 20 for each star, and 10 for half a one. NULL or 0 is unrated. Write nothing from 1 to 9: libraries from CDB 0.6 and earlier have 1 to 5 there for whole stars, so read those as stars. Programs and formats without half stars, such as rekordbox, count half a star as a whole one, as `Stars` does in Go.
+
+Store the finest value a source gives, and round it only for what can't hold it.
+
 Programs that show or export a track use the tempo and key of its selected analysis, and those in `tracks` only where that analysis has none or there is no analysis. In Go, `Track.Analyzed` does this.
 
 ## Files
@@ -68,6 +72,8 @@ A valid file has:
 - nonempty identities and child keys;
 - no playlist cycles, cross-catalog parents, folders containing tracks, or track-bearing playlists used as parents (empty playlists used as folders, as device libraries write them, are allowed);
 - at most one selected analysis per track, enforced by a unique index; unselected history is kept.
+
+The libraries of other DJ software are imported by the same rules, whichever it is. Each becomes one catalog, whose `source_uri` is the file it was read from. Unknown numbers are NULL, not 0. `file_path` is relative wherever the file is in the content root, in `tracks` and `catalog_tracks` alike. Artists whose names differ only in case or Unicode normal form are one artist. Entries of a playlist are numbered from 1.
 
 Repeated playlist membership is intentional: position, not track identity, identifies an entry. Several source observations can share one canonical track.
 

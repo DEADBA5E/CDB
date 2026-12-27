@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +11,8 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/CDB/internal/convert"
 )
 
 const FileCatalogKind = "file"
@@ -255,11 +256,11 @@ func statURI(uri string) (os.FileInfo, error) {
 
 func (im *importer) holds(catalog string, rows []cdb.CatalogTrack) bool {
 	if im.catalog.Kind == FileCatalogKind {
-		u, err := url.Parse(*im.catalog.SourceUri)
+		file, err := URIPath(*im.catalog.SourceUri)
 		if err != nil {
 			return false
 		}
-		ct, _, err := im.read(uriPath(u))
+		ct, _, err := im.read(file)
 		return err == nil && slices.ContainsFunc(rows, func(r cdb.CatalogTrack) bool {
 			return r.CatalogUuid == catalog && (sameFile(r, ct) || sameSong(r, ct))
 		})
@@ -373,13 +374,13 @@ func (im *importer) unchanged(file string) (bool, error) {
 	switch {
 	case r.FileUri == nil:
 		im.changes.Added++
-	case *r.FileUri != fileURI(file):
+	case *r.FileUri != convert.FileURI(file, ""):
 		im.changes.Moved++
 	default:
 		im.changes.Unchanged++
 		return true, nil
 	}
-	r.FileUri = new(fileURI(file))
+	r.FileUri = new(convert.FileURI(file, ""))
 	im.known.dirtyRows[i] = true
 	return true, nil
 }
@@ -484,7 +485,7 @@ func identity(ct cdb.CatalogTrack) string {
 	return source(ct) + "\x00" + fold(ct.Isrc) + "\x00" + fold(ct.Artist) + "\x00" + fold(ct.Title)
 }
 
-func fold(s *string) string { return strings.ToLower(orEmpty(s)) }
+func fold(s *string) string { return strings.ToLower(convert.OrEmpty(s)) }
 
 func (im *importer) add(f found) {
 	im.changes.Added++
