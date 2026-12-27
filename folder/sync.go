@@ -543,6 +543,7 @@ func (im *importer) merge(t cdb.Track, old, row cdb.CatalogTrack) cdb.Track {
 	follow(&t.Bitrate, old.Bitrate, row.Bitrate)
 	follow(&t.Bpm100, old.Bpm100, row.Bpm100)
 	follow(&t.Comment, old.Comment, row.Comment)
+	follow(&t.DiscCount, old.DiscCount, row.DiscCount)
 	follow(&t.DiscNumber, old.DiscNumber, row.DiscNumber)
 	follow(&t.Duration, old.Duration, row.Duration)
 	follow(&t.FileName, old.FileName, row.FileName)
@@ -556,6 +557,7 @@ func (im *importer) merge(t cdb.Track, old, row cdb.CatalogTrack) cdb.Track {
 	follow(&t.SampleDepth, old.SampleDepth, row.SampleDepth)
 	follow(&t.SampleRate, old.SampleRate, row.SampleRate)
 	follow(&t.Title, old.Title, row.Title)
+	follow(&t.TrackCount, old.TrackCount, row.TrackCount)
 	follow(&t.TrackNumber, old.TrackNumber, row.TrackNumber)
 	follow(&t.Year, old.Year, row.Year)
 	for _, a := range []struct {

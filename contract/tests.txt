@@ -83,6 +83,14 @@ github.com/DEADBA5E/CDB/folder_test
     mp3
     not a directory
     symlinked root
+    totals
+      id3v2
+      id3v2 totals below their numbers
+      id3v2 without totals
+      id3v2 zero totals
+      mp4
+      vorbis
+      vorbis total names
   TestSync
     added
     album added
