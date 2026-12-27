@@ -8,9 +8,9 @@ CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and sou
 
 ## Version
 
-This specification is version 2. A CDB file records its schema version in SQLite `PRAGMA user_version`, and `user_version` equals the last applied [Goose](https://github.com/pressly/goose) migration in `goose_db_version`.
+This specification is version 2. A CDB file records its major version in SQLite `PRAGMA user_version`, and the [Goose](https://github.com/pressly/goose) migrations applied to it in `goose_db_version`. The highest one is the file's level.
 
-Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql). It is pre-release and may still change in place; there is no migration path for pre-release files. After 1.0, applied migrations are immutable: later versions append forward migrations and must preserve the populated [baseline fixture](../testdata/baseline/data.sql). Readers and writers reject files whose version, columns, foreign keys or indexes don't match a version they support, without changing them. The exception is `waveforms_kind`, which only speeds up reads: a version 2 file written before it was added opens without it, and a writer adds it when it opens the file.
+Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql), level 2, and the migrations after it, which only add tables, nullable or defaulted columns, and indexes. Applied migrations never change. A writer applies the migrations a file lacks when it opens it; a reader reads an older file as it is, with NULL for the columns it lacks. Readers and writers accept a file of a later level that has every table, column, foreign key and index they know, and reject files whose version or known columns, foreign keys or indexes don't match. A file may record in `meta.min_reader_level` the lowest level that reads it correctly; readers and writers of a lower level reject it without changing it. A file without the `meta` table has 0. The exception is `waveforms_kind`, which only speeds up reads: a version 2 file written before it was added opens without it, and a writer adds it when it opens the file. [doc/migrations.md](migrations.md) has the rules.
 
 ### Version 1
 

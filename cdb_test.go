@@ -174,6 +174,19 @@ func TestOpen(t *testing.T) {
 		require.False(t, hasWaveformIndex(t, db))
 	})
 
+	t.Run("accepts a later migration", func(t *testing.T) {
+		db, path := baseline(t)
+		_, err := db.Exec("ALTER TABLE tracks ADD COLUMN later TEXT; INSERT INTO goose_db_version (version_id, is_applied) VALUES (999, 1)")
+		require.NoError(t, err)
+		require.NoError(t, db.Close())
+		db, err = cdb.Open(t.Context(), path)
+		require.NoError(t, err)
+		defer db.Close()
+		_, err = db.Exec("UPDATE tracks SET title = 'Edited'")
+		require.NoError(t, err)
+		require.NoError(t, cdb.Validate(t.Context(), db))
+	})
+
 	t.Run("rejects", func(t *testing.T) {
 		tests := []struct {
 			change string
@@ -184,7 +197,7 @@ func TestOpen(t *testing.T) {
 			{change: "PRAGMA user_version=3", name: "version 3"},
 			{change: "PRAGMA user_version=999", name: "version 999"},
 			{change: "ALTER TABLE tracks DROP COLUMN title", name: "dropped column"},
-			{change: "UPDATE goose_db_version SET version_id=999 WHERE version_id=2", name: "migration mismatch"},
+			{change: "UPDATE goose_db_version SET version_id=1 WHERE version_id>=2", name: "migration mismatch"},
 			{change: "DROP INDEX analyses_track_selected_unique", name: "dropped index"},
 			{change: "DROP INDEX waveforms_kind; CREATE INDEX waveforms_kind ON waveforms(kind)", name: "changed optional index"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE analyses SET uuid='' WHERE uuid='00000000-0000-7000-8000-000000001002'", name: "empty key"},

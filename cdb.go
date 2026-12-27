@@ -6,7 +6,6 @@ import (
 	"embed"
 	"encoding/binary"
 	"fmt"
-	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -25,8 +24,8 @@ var migrations embed.FS
 
 var memoryID atomic.Uint64
 
-// ! Open opens a library, making it if there is none. One of version 1 opens read-only, with the names
-// ! and columns of the current version.
+// ! Open opens a library, making it if there is none, and applies the migrations it lacks. One of version 1
+// ! opens read-only, with the names and columns of the current version.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
 	return open(ctx, path, "rwc", func(ctx context.Context, db *sql.DB) error {
 		if err := Migrate(ctx, db); err != nil {
@@ -63,12 +62,14 @@ func open(ctx context.Context, path, mode string, check func(context.Context, *s
 // ! merge a leftover write-ahead log into a version 1 file. Only a file that is missing, or that an
 // ! interrupted write left to repair and isn't version 1, needs the connection of the mode asked for.
 func connect(ctx context.Context, path, mode string) (*sql.DB, error) {
-	version, err := probe(ctx, path)
+	version, level, err := probe(ctx, path)
 	switch code := sqliteCode(err); {
 	case err == nil && version == v1Version && mode == "rw":
 		return nil, errV1ReadOnly
 	case err == nil && version == v1Version:
 		return openV1(path)
+	case err == nil && version == Version && mode == "ro" && level >= Version:
+		return openLevel(ctx, path, level)
 	case code == codeReadOnly && headerVersion(path) == v1Version:
 		return nil, errors.Wrap(err, "cdb schema 1 can't be read without changing it")
 	case err != nil && (mode == "ro" || code != codeReadOnly && code != codeCannotOpen):
@@ -77,13 +78,16 @@ func connect(ctx context.Context, path, mode string) (*sql.DB, error) {
 	return openFile(path, mode)
 }
 
-func probe(ctx context.Context, path string) (int64, error) {
+func probe(ctx context.Context, path string) (version, level int64, err error) {
 	db, err := openFile(path, "ro")
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	version, err := userVersion(ctx, db)
-	return version, errors.CombineErrors(err, db.Close())
+	version, err = userVersion(ctx, db)
+	if err == nil && version == Version {
+		level, _ = Level(ctx, db)
+	}
+	return version, level, errors.CombineErrors(err, db.Close())
 }
 
 const (
@@ -115,10 +119,14 @@ func headerVersion(path string) int64 {
 	return int64(binary.BigEndian.Uint32(b[:]))
 }
 
-// ! OpenQuickWrite is OpenQuick for changing a library that already exists. Its transactions take the
-// ! write lock when they begin, so what they read can't change before they write. It rejects version 1.
+// ! OpenQuickWrite is OpenQuick for changing a library that already exists, which it migrates first. Its
+// ! transactions take the write lock when they begin, so what they read can't change before they write.
+// ! It rejects version 1.
 func OpenQuickWrite(ctx context.Context, path string) (*sql.DB, error) {
 	return open(ctx, path, "rw", func(ctx context.Context, db *sql.DB) error {
+		if _, err := migrateBehind(ctx, db); err != nil {
+			return err
+		}
 		if err := validateQuick(ctx, db); err != nil {
 			return err
 		}
@@ -128,7 +136,18 @@ func OpenQuickWrite(ctx context.Context, path string) (*sql.DB, error) {
 }
 
 func validateQuick(ctx context.Context, db *sql.DB) error {
-	return errors.CombineErrors(CheckVersion(ctx, db), validateShape(ctx, db))
+	if err := CheckVersion(ctx, db); err != nil {
+		return err
+	}
+	return validateShape(ctx, db)
+}
+
+func checkCurrent(ctx context.Context, db DBTX) error {
+	old, err := behind(ctx, db)
+	if err == nil && old {
+		err = ErrNeedsMigration
+	}
+	return err
 }
 
 func OpenMemory(ctx context.Context) (*sql.DB, error) {
@@ -152,23 +171,44 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables); err != nil {
 		return err
 	}
-	if tables != 0 || version != 0 {
-		return Validate(ctx, db)
+	var applied bool
+	if tables == 0 && version == 0 {
+		applied, err = migrateUp(ctx, db)
+	} else {
+		applied, err = migrateBehind(ctx, db)
 	}
-	return up(ctx, db)
+	if err != nil || applied {
+		return err
+	}
+	return Validate(ctx, db)
+}
+
+// ! migrateBehind checks the version and the shape of what the file already has before it adds to it.
+func migrateBehind(ctx context.Context, db *sql.DB) (bool, error) {
+	ok, err := behind(ctx, db)
+	if err != nil || !ok {
+		return false, err
+	}
+	if err := CheckVersion(ctx, db); err != nil {
+		return false, err
+	}
+	if err := validateShape(ctx, db); err != nil {
+		return false, err
+	}
+	return migrateUp(ctx, db)
 }
 
 func up(ctx context.Context, db *sql.DB) error {
-	dir, err := fs.Sub(migrations, "migrations")
+	p, err := provider(db)
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, db, dir, goose.WithLogger(goose.NopLogger()))
-	if err != nil {
-		return err
-	}
-	_, err = provider.Up(ctx)
+	_, err = p.Up(ctx)
 	return err
+}
+
+func provider(db *sql.DB) (*goose.Provider, error) {
+	return goose.NewProvider(goose.DialectSQLite3, db, migrationFiles(), goose.WithLogger(goose.NopLogger()))
 }
 
 func CheckVersion(ctx context.Context, db DBTX) error {
@@ -189,22 +229,28 @@ func CheckVersion(ctx context.Context, db DBTX) error {
 	default:
 		return errors.Errorf("unsupported cdb schema %d (supported %d and %d)", version, v1Version, Version)
 	}
-	var migration int64
-	if err := db.QueryRowContext(ctx, "SELECT coalesce(max(version_id),0) FROM goose_db_version WHERE is_applied").Scan(&migration); err != nil {
+	level, err := Level(ctx, db)
+	if err != nil {
 		return err
 	}
-	if migration != version {
-		return errors.Errorf("cdb schema/migration mismatch: %d/%d", version, migration)
+	if level < version {
+		return errors.Errorf("cdb schema/migration mismatch: %d/%d", version, level)
 	}
-	return nil
+	if version == v1Version {
+		return nil
+	}
+	return checkReaderLevel(ctx, db)
 }
 
 func CheckWritable(ctx context.Context, db DBTX) error {
 	version, err := userVersion(ctx, db)
-	if err == nil && version == v1Version {
-		err = errV1ReadOnly
+	if err != nil {
+		return err
 	}
-	return err
+	if version == v1Version {
+		return errV1ReadOnly
+	}
+	return checkCurrent(ctx, db)
 }
 
 func userVersion(ctx context.Context, db DBTX) (int64, error) {

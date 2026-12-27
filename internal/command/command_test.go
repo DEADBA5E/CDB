@@ -8,6 +8,7 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/internal/v1test"
+	"github.com/DEADBA5E/CDB/internal/v2test"
 	"github.com/stretchr/testify/require"
 )
 
@@ -117,6 +118,46 @@ func TestImport(t *testing.T) {
 			code, _, stderr := run(t, "import", src)
 			require.Equal(t, 1, code)
 			require.Contains(t, stderr, "has no music to import")
+		}
+	})
+}
+
+func TestMigrate(t *testing.T) {
+	t.Run("backs up and migrates", func(t *testing.T) {
+		lib := v2test.File(t, "../..", "")
+		code, stdout, stderr := run(t, "migrate", "-backup", lib)
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, lib+": migration ")
+		db, err := cdb.OpenReadOnly(t.Context(), lib)
+		require.NoError(t, err)
+		require.NoError(t, db.Close())
+		db, err = cdb.OpenReadOnly(t.Context(), lib+".bak")
+		require.NoError(t, err)
+		require.NoError(t, db.Close())
+
+		code, _, stderr = run(t, "migrate", "-backup", lib)
+		require.Equal(t, 1, code)
+		require.Contains(t, stderr, "back up")
+		code, _, stderr = run(t, "migrate", lib)
+		require.Equal(t, 0, code, stderr)
+	})
+
+	t.Run("rejects", func(t *testing.T) {
+		for _, tc := range []struct {
+			args []string
+			code int
+			name string
+			want string
+		}{
+			{args: []string{"migrate"}, code: 2, name: "no file", want: "want FILE..."},
+			{args: []string{"migrate", filepath.Join(t.TempDir(), "gone.cdb")}, code: 1, name: "missing", want: "gone.cdb"},
+			{args: []string{"migrate", v1test.File(t, "../..", "")}, code: 1, name: "version 1", want: "read-only"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				code, _, stderr := run(t, tc.args...)
+				require.Equal(t, tc.code, code, stderr)
+				require.Contains(t, stderr, tc.want)
+			})
 		}
 	})
 }

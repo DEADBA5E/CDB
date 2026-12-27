@@ -18,9 +18,10 @@ import (
 type tool struct{ err, out io.Writer }
 
 func New(stdout, stderr io.Writer) cli.Tool {
+	t := tool{err: stderr, out: stdout}
 	return cli.Tool{
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
-		Commands: []cli.Command{tool{err: stderr, out: stdout}.importer()},
+		Commands: []cli.Command{t.importer(), t.migrate()},
 		Name:     "cdb",
 		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, or a\nTraktor collection .nml (default: the current folder).",
 		Usage:    "[SRC]",
@@ -156,5 +157,9 @@ func checkWritable(ctx context.Context, library string) error {
 	if err != nil {
 		return err
 	}
-	return errors.Wrapf(errors.CombineErrors(cdb.CheckWritable(ctx, db), db.Close()), "%s", library)
+	err = cdb.CheckWritable(ctx, db)
+	if errors.Is(err, cdb.ErrNeedsMigration) {
+		err = nil
+	}
+	return errors.Wrapf(errors.CombineErrors(err, db.Close()), "%s", library)
 }

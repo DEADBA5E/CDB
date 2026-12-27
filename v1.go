@@ -21,13 +21,18 @@ var (
 	v1Views string
 )
 
-// ! v1Connector gives every connection temporary views that hide a version 1 file's tables behind the
-// ! names and columns of the current version.
-type v1Connector struct {
+// ! v1Marker is a temporary view that only the views of a version 1 file make, so that they can't be
+// ! mistaken for the views of an older version 2 file, which use the same table names.
+const v1Marker = "cdb_version_1"
+
+// ! viewConnector gives every connection temporary views that hide a file's tables behind the names
+// ! and columns of the current version.
+type viewConnector struct {
 	driver.Connector
+	views string
 }
 
-func (c v1Connector) Connect(ctx context.Context) (driver.Conn, error) {
+func (c viewConnector) Connect(ctx context.Context) (driver.Conn, error) {
 	conn, err := c.Connector.Connect(ctx)
 	if err != nil {
 		return nil, err
@@ -36,13 +41,13 @@ func (c v1Connector) Connect(ctx context.Context) (driver.Conn, error) {
 	if !ok {
 		return nil, errors.CombineErrors(errors.Newf("cdb: %T cannot create views", conn), conn.Close())
 	}
-	if _, err := execer.ExecContext(ctx, v1Views, nil); err != nil {
-		return nil, errors.CombineErrors(errors.Wrap(err, "cdb: version 1 views"), conn.Close())
+	if _, err := execer.ExecContext(ctx, c.views, nil); err != nil {
+		return nil, errors.CombineErrors(errors.Wrap(err, "cdb: views"), conn.Close())
 	}
 	return conn, nil
 }
 
-func openV1(path string) (*sql.DB, error) {
+func openViews(path, views string) (*sql.DB, error) {
 	dsn, err := fileDSN(path, "ro")
 	if err != nil {
 		return nil, err
@@ -51,11 +56,15 @@ func openV1(path string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	return sql.OpenDB(v1Connector{base}), nil
+	return sql.OpenDB(viewConnector{Connector: base, views: views}), nil
+}
+
+func openV1(path string) (*sql.DB, error) {
+	return openViews(path, v1Views+"\nCREATE TEMP VIEW "+v1Marker+" AS SELECT 1;")
 }
 
 func hasV1Views(ctx context.Context, db DBTX) (bool, error) {
 	var views int
-	err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_temp_schema WHERE type='view' AND name=?", TableTracks).Scan(&views)
+	err := db.QueryRowContext(ctx, "SELECT count(*) FROM sqlite_temp_schema WHERE type='view' AND name=?", v1Marker).Scan(&views)
 	return views > 0, err
 }

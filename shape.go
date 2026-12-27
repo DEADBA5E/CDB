@@ -21,23 +21,44 @@ type column struct {
 
 type table struct {
 	Columns     []column
+	Defaulted   map[string]bool `json:"-"`
 	ForeignKeys string
 	Indexes     map[string]string
 }
 
 type shape map[string]table
 
-var baseShape = sync.OnceValues(func() (shape, error) {
+var (
+	shapes   = map[int64]shape{}
+	shapesMu sync.Mutex
+)
+
+// ! shapeAt is the shape of a version 2 file after the migrations up to level, made by applying them to an
+// ! empty database.
+func shapeAt(ctx context.Context, level int64) (shape, error) {
+	shapesMu.Lock()
+	defer shapesMu.Unlock()
+	if s, ok := shapes[level]; ok {
+		return s, nil
+	}
 	db, err := openMemory()
 	if err != nil {
 		return nil, err
 	}
 	defer db.Close()
-	if err := up(context.Background(), db); err != nil {
+	p, err := provider(db)
+	if err != nil {
 		return nil, err
 	}
-	return readShape(context.Background(), db)
-})
+	if _, err := p.UpTo(ctx, level); err != nil {
+		return nil, err
+	}
+	s, err := readShape(ctx, db)
+	if err == nil {
+		shapes[level] = s
+	}
+	return s, err
+}
 
 // ! optionalIndexes only speed up queries. A version 2 file written before one was added opens
 // ! without it, and gains it when opened to write.
@@ -102,17 +123,20 @@ const shapeTables = "WITH t AS MATERIALIZED (SELECT name FROM main.sqlite_schema
 
 func readShape(ctx context.Context, db DBTX) (shape, error) {
 	s := shape{}
-	err := queryEach(ctx, db, shapeTables+`SELECT t.name,c.name,c.type,c."notnull",c.pk FROM t JOIN pragma_table_info(t.name,'main') c ORDER BY t.name,c.name`, func(rows *sql.Rows) error {
+	err := queryEach(ctx, db, shapeTables+`SELECT t.name,c.name,c.type,c."notnull",c.pk,c.dflt_value IS NOT NULL FROM t JOIN pragma_table_info(t.name,'main') c ORDER BY t.name,c.name`, func(rows *sql.Rows) error {
 		var name string
 		var c column
-		if err := rows.Scan(&name, &c.Name, &c.Type, &c.Required, &c.Primary); err != nil {
+		var defaulted bool
+		if err := rows.Scan(&name, &c.Name, &c.Type, &c.Required, &c.Primary, &defaulted); err != nil {
 			return err
 		}
 		t, ok := s[name]
 		if !ok {
+			t.Defaulted = map[string]bool{}
 			t.Indexes = map[string]string{}
 		}
 		t.Columns = append(t.Columns, c)
+		t.Defaulted[c.Name] = defaulted
 		s[name] = t
 		return nil
 	})
@@ -139,7 +163,12 @@ SELECT t.name,i.name,i."unique",i.origin,i.partial,coalesce(x.sql,''),(SELECT gr
 		if err := rows.Scan(&name, &index, &unique, &origin, &partial, &statement, &columns); err != nil {
 			return err
 		}
-		s[name].Indexes[index] = fmt.Sprintf("%d:%s:%d:%s:%s", unique, origin, partial, strings.Join(strings.Fields(statement), " "), columns)
+		t := s[name]
+		if t.Indexes == nil {
+			t.Indexes = map[string]string{}
+			s[name] = t
+		}
+		t.Indexes[index] = fmt.Sprintf("%d:%s:%d:%s:%s", unique, origin, partial, strings.Join(strings.Fields(statement), " "), columns)
 		return nil
 	})
 	if err != nil {
@@ -148,23 +177,67 @@ SELECT t.name,i.name,i."unique",i.origin,i.partial,coalesce(x.sql,''),(SELECT gr
 	return s, nil
 }
 
+// ! validateShape requires exactly the tables, columns, foreign keys and indexes of version 1. A version 2
+// ! file needs at least those of its migration level, or of the latest one this package knows, since
+// ! migrations only add to a file. It reads the level before the shape, so a migration that lands in
+// ! between leaves a newer shape against an older level, which still passes.
 func validateShape(ctx context.Context, db DBTX) error {
-	version, err := userVersion(ctx, db)
+	return snapshot(ctx, db, func(db DBTX) error {
+		version, err := userVersion(ctx, db)
+		if err != nil {
+			return err
+		}
+		if version == v1Version {
+			actual, err := readShape(ctx, db)
+			if err != nil {
+				return err
+			}
+			expected, err := v1Shape()
+			if err != nil {
+				return err
+			}
+			return matchShape(expected, actual)
+		}
+		level, err := Level(ctx, db)
+		if err != nil {
+			return err
+		}
+		actual, err := readShape(ctx, db)
+		if err != nil {
+			return err
+		}
+		latest, err := head()
+		if err != nil {
+			return err
+		}
+		expected, err := shapeAt(ctx, min(level, latest))
+		if err != nil {
+			return err
+		}
+		return containShape(expected, actual)
+	})
+}
+
+// ! snapshot runs f inside one read transaction, so that its queries see the file in one state while
+// ! another process migrates it.
+func snapshot(ctx context.Context, db DBTX, f func(DBTX) error) error {
+	pool, ok := db.(*sql.DB)
+	if !ok {
+		return f(db)
+	}
+	conn, err := pool.Conn(ctx)
 	if err != nil {
 		return err
 	}
-	expect := baseShape
-	if version == v1Version {
-		expect = v1Shape
-	}
-	expected, err := expect()
-	if err != nil {
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN"); err != nil {
 		return err
 	}
-	actual, err := readShape(ctx, db)
-	if err != nil {
-		return err
-	}
+	defer conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
+	return f(conn)
+}
+
+func matchShape(expected, actual shape) error {
 	for name, want := range expected {
 		got := actual[name]
 		if !reflect.DeepEqual(got.Columns, want.Columns) {
@@ -174,13 +247,92 @@ func validateShape(ctx context.Context, db DBTX) error {
 			return errors.Errorf("unsupported cdb foreign keys for %s", name)
 		}
 		for index, required := range want.Indexes {
-			actual, ok := got.Indexes[index]
-			if !ok && version != v1Version && optionalIndexes[index] {
-				continue
-			}
-			if actual != required {
+			if got.Indexes[index] != required {
 				return errors.Errorf("unsupported cdb index %s", index)
 			}
+		}
+	}
+	return nil
+}
+
+func containShape(expected, actual shape) error {
+	for name, want := range expected {
+		got, ok := actual[name]
+		if !ok {
+			return errors.Errorf("unsupported cdb schema: no table %s", name)
+		}
+		columns := map[string]column{}
+		for _, c := range got.Columns {
+			columns[c.Name] = c
+		}
+		for _, c := range want.Columns {
+			have, ok := columns[c.Name]
+			if !ok {
+				return errors.Errorf("unsupported cdb schema shape for %s: no column %s", name, c.Name)
+			}
+			if have != c {
+				return errors.Errorf("unsupported cdb schema shape for %s.%s", name, c.Name)
+			}
+			delete(columns, c.Name)
+		}
+		for _, c := range columns {
+			if c.Primary != 0 || c.Required != 0 && !got.Defaulted[c.Name] {
+				return errors.Errorf("unsupported cdb column %s.%s", name, c.Name)
+			}
+		}
+		if err := containForeignKeys(name, want.ForeignKeys, got.ForeignKeys); err != nil {
+			return err
+		}
+		for index, required := range want.Indexes {
+			have, ok := got.Indexes[index]
+			if !ok && optionalIndexes[index] {
+				continue
+			}
+			if !ok {
+				return errors.Errorf("unsupported cdb index %s", index)
+			}
+			if have != required {
+				return errors.Errorf("unsupported cdb index %s", index)
+			}
+		}
+	}
+	return nil
+}
+
+// ! containForeignKeys compares references without their ids, which SQLite numbers from the last one
+// ! declared, so a column added later shifts them.
+func containForeignKeys(table, expected, actual string) error {
+	references := func(list string) (map[string]int, error) {
+		var rows [][]any
+		if err := json.Unmarshal([]byte(list), &rows); err != nil {
+			return nil, errors.Wrapf(err, "cdb: foreign keys of %s", table)
+		}
+		byID := map[string][]string{}
+		var ids []string
+		for _, row := range rows {
+			id := fmt.Sprint(row[0])
+			if _, ok := byID[id]; !ok {
+				ids = append(ids, id)
+			}
+			byID[id] = append(byID[id], fmt.Sprint(row[1:]...))
+		}
+		out := map[string]int{}
+		for _, id := range ids {
+			out[strings.Join(byID[id], "|")]++
+		}
+		return out, nil
+	}
+	want, err := references(expected)
+	if err != nil {
+		return err
+	}
+	have, err := references(actual)
+	if err != nil {
+		return err
+	}
+	for reference, n := range want {
+		if have[reference] < n {
+			return errors.Errorf("unsupported cdb foreign keys for %s", table)
 		}
 	}
 	return nil

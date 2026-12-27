@@ -183,6 +183,12 @@ github.com/DEADBA5E/CDB/internal/command
     runs again
     track with no file
     verbose
+  TestMigrate
+    backs up and migrates
+    rejects
+      missing
+      no file
+      version 1
 github.com/DEADBA5E/CDB/internal/names_test
   TestBelow
     paths
@@ -414,6 +420,10 @@ github.com/DEADBA5E/CDB/source
     symlinked-library-in-a-covered-folder
     symlinked-sidecar
     unplugged
+  TestTooNew
+    resolve
+      audio file
+      folder
 github.com/DEADBA5E/CDB/source_test
   TestTracks
     Asked
@@ -660,6 +670,35 @@ github.com/DEADBA5E/CDB_test
       c#
       d
       e minor7
+  TestMigrationFiles
+    last is the head
+    only go up
+  TestMigrations
+    bad file stays
+      empty key
+      no main catalog
+    creates once
+    failure leaves the file
+    newer file
+      open
+      quick
+      quick write
+      read only
+    read only
+      quick
+      read only
+    read while migrating
+    reader level
+      needs a newer reader
+      readable by this one
+    rejects
+      dropped column
+      dropped index
+      no migration 2
+    upgrades
+      open
+      quick write
+    upgrades once
   TestMovePlaylistTrack
     no such entry
     order
@@ -670,6 +709,7 @@ github.com/DEADBA5E/CDB_test
     main catalog
     v7
   TestOpen
+    accepts a later migration
     baseline
     new
       file

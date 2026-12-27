@@ -181,7 +181,7 @@ func covering(ctx context.Context, file string) (Source, bool, error) {
 			if errors.As(err, &several) && several.covers(file) {
 				return Source{}, false, err
 			}
-			if unavailable(ctx, err) {
+			if unavailable(ctx, err) || errors.Is(err, cdb.ErrTooNew) {
 				return Source{}, false, err
 			}
 			if err != nil || root == "" {

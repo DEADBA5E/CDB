@@ -32,7 +32,7 @@ sqlite3 -header -column ~/Music/main.cdb "
 
 [doc/spec.md](doc/spec.md) describes every table and column, and so does `.schema` in `sqlite3`.
 
-> Version 2 is pre-release. The schema can still change, with no migration path for existing files. Version 1 files, from DEADCA7 and deadcatalog, open read-only.
+> The schema grows by [migrations](doc/migrations.md) that only add to it. A newer `cdb` upgrades a file when it opens it to write, or with `cdb migrate`, and older tools keep reading and writing it. Version 1 files, from DEADCA7 and deadcatalog, open read-only.
 
 ### Use it from Go
 
