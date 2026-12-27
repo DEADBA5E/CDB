@@ -202,6 +202,10 @@ CREATE TABLE cues ( -- Cues and loops of an analysis.
   time_ms INTEGER, -- Cue position in milliseconds from the start of the audio.
   PRIMARY KEY (analysis_uuid, cue_index)
 );
+CREATE TABLE meta ( -- Facts about the file itself, in one row.
+  id INTEGER PRIMARY KEY CHECK (id = 1), -- Always 1, which keeps the table to one row.
+  min_reader_level INTEGER NOT NULL DEFAULT 0 -- Lowest migration level that reads the file correctly; code that knows fewer migrations refuses it.
+);
 CREATE TABLE phrases ( -- Song structure of an analysis.
   analysis_uuid TEXT NOT NULL REFERENCES analyses(uuid), -- Analysis the phrase belongs to.
   beat INTEGER, -- Beat the phrase starts on, counted from 1.
@@ -263,6 +267,6 @@ CREATE TABLE waveforms ( -- Waveforms of an analysis.
   kind TEXT, -- ANLZ tag name, such as PWAV or PWV5; see Waveforms.
   rate INTEGER, -- Entries per second for a detail waveform; null or 0 for an overview.
   source TEXT, -- File the waveform was read from, such as dat, ext or twoex.
-  waveform_id INTEGER NOT NULL, -- Identifies the waveform within the analysis.
+  waveform_id INTEGER NOT NULL, data_packed BLOB, -- Identifies the waveform within the analysis.
   PRIMARY KEY (analysis_uuid, waveform_id)
 );

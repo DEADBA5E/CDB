@@ -303,6 +303,7 @@ Waveforms of an analysis.
 | `rate` | INTEGER | Entries per second for a detail waveform; null or 0 for an overview. |
 | `source` | TEXT | File the waveform was read from, such as dat, ext or twoex. |
 | `waveform_id` | INTEGER, primary key | Identifies the waveform within the analysis. |
+| `data_packed` | BLOB | The entries of data, packed; data is null when this is set. See Waveforms. |
 
 ### `catalog_tracks`
 
@@ -411,6 +412,15 @@ Rows an activity changed, in order.
 | `key_json` | TEXT | Primary key of the row, as a JSON object of column names and values. |
 | `table_name` | TEXT | Table of the row. |
 
+### `meta`
+
+Facts about the file itself, in one row.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | INTEGER, primary key | Always 1, which keeps the table to one row. |
+| `min_reader_level` | INTEGER, required | Lowest migration level that reads the file correctly; code that knows fewer migrations refuses it. |
+
 <!-- /schema -->
 
 ## Activities
@@ -451,6 +461,35 @@ The PQT2 header's analysis type, beat adjust offset and beat number offset have 
 | `PWV5` | 150 per second | 2 | Big-endian: red, green and blue (low, mid and high band) in 3 bits each from the top, then height in 5 bits; the low 2 bits are 0. |
 | `PWV6` | 1200 | 3 | Low, mid and high band levels. |
 | `PWV7` | 150 per second | 3 | Low, mid and high band levels. |
+
+### Packed waveforms
+
+A row holds its entries either as they are in `data`, or packed in `data_packed` with `data` null. Writers may write either; the Go package packs every row it writes of 64 bytes or more, below which packing saves nothing, and `cdb pack` packs the rows of a file that aren't packed yet. Readers check `data_packed` first. Packing is lossless and makes waveforms about 1.8 times smaller.
+
+To unpack `data_packed` into the entries:
+
+1. Decompress it: it is one or more [zstd](https://www.rfc-editor.org/rfc/rfc8878) frames one after another, and what they decompress to, joined in order, is the stream, as many bytes as the entries. Frame checksums are optional; verify one when a frame has it. A frame may leave out its content size, but readers may reject such a frame, so writers declare it.
+2. Undo the delta: replace each byte of the stream, from the second on, with its sum with the byte before it, modulo 256.
+3. Undo the transpose: let `w` be `entry_bytes`, or 1 when it is null or below 1, `n` the length of the stream and `m` the number of whole entries, `n / w` rounded down. Byte `j` of entry `i`, for `i` below `m` and `j` below `w`, is at position `j * m + i` of the stream. The last `n - m * w` bytes of the stream end the entries as they are.
+
+Writers may cut the stream into frames anywhere. The Go package writes what reads fastest, and is a good choice for other writers: a frame for each plane when a plane has 8 KiB or more, else one frame for the whole stream; a run longer than 128 KiB cut into equal frames of at most 128 KiB; each frame single-segment, so it declares its content size, and with a checksum. Readers reject a blob of more than `n / 64 + w + 8` frames, with `n` the length of the stream and `w` the entry size, at least 1 and at most `n`, so writers stay under that.
+
+```python
+import subprocess
+
+def unpack(packed, entry_bytes):
+    s = bytearray(subprocess.run(["zstd", "-dc"], input=packed, capture_output=True, check=True).stdout)
+    for i in range(1, len(s)):
+        s[i] = (s[i] + s[i - 1]) & 0xFF
+    w = max(entry_bytes or 1, 1)
+    m = len(s) // w
+    out = bytearray(len(s))
+    for i in range(m):
+        for j in range(w):
+            out[i * w + j] = s[j * m + i]
+    out[m * w:] = s[m * w:]
+    return bytes(out)
+```
 
 ## Related Reading
 

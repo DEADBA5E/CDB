@@ -222,6 +222,11 @@ github.com/DEADBA5E/CDB/internal/command
       missing
       no file
       version 1
+  TestPack
+    packs and vacuums
+    rejects
+      no file
+      version 1
 github.com/DEADBA5E/CDB/internal/names_test
   TestBelow
     paths
@@ -914,3 +919,24 @@ github.com/DEADBA5E/CDB_test
       move playlist track
       save
       set playlist tracks
+  TestWaveformPacking
+    length
+      fewer entries
+      more entries
+    mixed file
+    packed file
+    round trip
+      PWAV
+      PWV2
+      PWV3
+      PWV4
+      PWV5
+      PWV6
+      PWV7
+    save packs
+    stays raw
+      count too small
+      empty
+      no entry size
+      ten bytes
+      under 64 bytes

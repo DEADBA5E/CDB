@@ -194,3 +194,44 @@ func TestMigrate(t *testing.T) {
 		}
 	})
 }
+
+func TestPack(t *testing.T) {
+	t.Run("packs and vacuums", func(t *testing.T) {
+		lib := v2test.File(t, "../..", "UPDATE waveforms SET data = zeroblob(400)")
+		code, stdout, stderr := run(t, "pack", "-vacuum", lib)
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, lib+": packed 1 waveforms")
+		db, err := cdb.OpenReadOnly(t.Context(), lib)
+		require.NoError(t, err)
+		defer db.Close()
+		loaded, err := cdb.Load(t.Context(), db)
+		require.NoError(t, err)
+		require.Len(t, loaded.Waveforms, 1)
+		require.Nil(t, loaded.Waveforms[0].Data)
+		data, err := cdb.WaveformData(loaded.Waveforms[0])
+		require.NoError(t, err)
+		require.Equal(t, make([]byte, 400), data)
+
+		code, stdout, stderr = run(t, "pack", lib)
+		require.Equal(t, 0, code, stderr)
+		require.Contains(t, stdout, "packed 0 waveforms")
+	})
+
+	t.Run("rejects", func(t *testing.T) {
+		for _, tc := range []struct {
+			args []string
+			code int
+			name string
+			want string
+		}{
+			{args: []string{"pack"}, code: 2, name: "no file", want: "want FILE..."},
+			{args: []string{"pack", v1test.File(t, "../..", "")}, code: 1, name: "version 1", want: "read-only"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				code, _, stderr := run(t, tc.args...)
+				require.Equal(t, tc.code, code, stderr)
+				require.Contains(t, stderr, tc.want)
+			})
+		}
+	})
+}

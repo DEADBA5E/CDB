@@ -183,6 +183,11 @@ type Cue struct {
 	TimeMs          *int64  `json:"time_ms"`
 }
 
+type Meta struct {
+	ID             int64 `json:"id"`
+	MinReaderLevel int64 `json:"min_reader_level"`
+}
+
 type Phrase struct {
 	AnalysisUuid string  `json:"analysis_uuid"`
 	BeatGrid     *int64  `json:"beat"`
@@ -246,4 +251,5 @@ type Waveform struct {
 	Rate         *int64  `json:"rate"`
 	Source       *string `json:"source"`
 	WaveformID   int64   `json:"waveform_id"`
+	DataPacked   []byte  `json:"data_packed"`
 }

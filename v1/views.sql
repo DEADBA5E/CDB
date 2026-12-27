@@ -87,7 +87,7 @@ SELECT w.rowid AS rowid, a.uuid AS analysis_uuid, w.data, w.entry_bytes, w.entry
     WHEN 'three_band_preview' THEN 'PWV6'
     WHEN 'three_band_detail' THEN 'PWV7'
     ELSE w.kind
-  END AS kind, w.rate, w.source, w.waveform_id
+  END AS kind, w.rate, w.source, w.waveform_id, NULL AS data_packed
 FROM main.waveforms w JOIN main.analyses a ON a.id = w.analysis_id
 WHERE w.kind IS NULL OR w.kind NOT IN ('pqt2_raw', 'pssi_raw', 'three_band_scales');
 

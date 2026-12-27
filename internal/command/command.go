@@ -21,7 +21,7 @@ func New(stdout, stderr io.Writer) cli.Tool {
 	t := tool{err: stderr, out: stdout}
 	return cli.Tool{
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
-		Commands: []cli.Command{t.importer(), t.migrate()},
+		Commands: []cli.Command{t.importer(), t.migrate(), t.pack()},
 		Name:     "cdb",
 		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, or a\nTraktor collection .nml (default: the current folder).",
 		Usage:    "[SRC]",

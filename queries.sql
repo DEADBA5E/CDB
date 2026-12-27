@@ -88,8 +88,8 @@ VALUES (?, ?, ?);
 SELECT * FROM vbr_info ORDER BY rowid;
 
 -- name: InsertWaveform :exec
-INSERT INTO waveforms (analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO waveforms (analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id, data_packed)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListWaveforms :many
 SELECT * FROM waveforms ORDER BY rowid;

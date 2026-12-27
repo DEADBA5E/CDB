@@ -102,7 +102,7 @@ func (q *Queries) GetTrackSummaryByPath(ctx context.Context, arg GetTrackSummary
 }
 
 const getWaveform = `-- name: GetWaveform :one
-SELECT analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id FROM waveforms WHERE analysis_uuid = ? AND kind = ? ORDER BY waveform_id LIMIT 1
+SELECT analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id, data_packed FROM waveforms WHERE analysis_uuid = ? AND kind = ? ORDER BY waveform_id LIMIT 1
 `
 
 type GetWaveformParams struct {
@@ -122,6 +122,7 @@ func (q *Queries) GetWaveform(ctx context.Context, arg GetWaveformParams) (Wavef
 		&i.Rate,
 		&i.Source,
 		&i.WaveformID,
+		&i.DataPacked,
 	)
 	return i, err
 }
@@ -715,8 +716,8 @@ func (q *Queries) InsertVBRInfo(ctx context.Context, arg InsertVBRInfoParams) er
 }
 
 const insertWaveform = `-- name: InsertWaveform :exec
-INSERT INTO waveforms (analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO waveforms (analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id, data_packed)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertWaveformParams struct {
@@ -728,6 +729,7 @@ type InsertWaveformParams struct {
 	Rate         *int64  `json:"rate"`
 	Source       *string `json:"source"`
 	WaveformID   int64   `json:"waveform_id"`
+	DataPacked   []byte  `json:"data_packed"`
 }
 
 func (q *Queries) InsertWaveform(ctx context.Context, arg InsertWaveformParams) error {
@@ -740,6 +742,7 @@ func (q *Queries) InsertWaveform(ctx context.Context, arg InsertWaveformParams) 
 		arg.Rate,
 		arg.Source,
 		arg.WaveformID,
+		arg.DataPacked,
 	)
 	return err
 }
@@ -1516,7 +1519,7 @@ func (q *Queries) ListPlaylistTracks(ctx context.Context, playlistUuid string) (
 }
 
 const listSelectedWaveforms = `-- name: ListSelectedWaveforms :many
-SELECT a.track_uuid, w.analysis_uuid, w.data, w.entry_bytes, w.entry_count, w.kind, w.rate, w.source, w.waveform_id FROM analyses a
+SELECT a.track_uuid, w.analysis_uuid, w.data, w.entry_bytes, w.entry_count, w.kind, w.rate, w.source, w.waveform_id, w.data_packed FROM analyses a
 JOIN waveforms w ON w.analysis_uuid = a.uuid
 WHERE a.selected = 1 AND w.kind = ?
   AND w.waveform_id = (SELECT min(o.waveform_id) FROM waveforms o WHERE o.analysis_uuid = w.analysis_uuid AND o.kind = w.kind)
@@ -1533,6 +1536,7 @@ type ListSelectedWaveformsRow struct {
 	Rate         *int64  `json:"rate"`
 	Source       *string `json:"source"`
 	WaveformID   int64   `json:"waveform_id"`
+	DataPacked   []byte  `json:"data_packed"`
 }
 
 func (q *Queries) ListSelectedWaveforms(ctx context.Context, kind *string) ([]ListSelectedWaveformsRow, error) {
@@ -1554,6 +1558,7 @@ func (q *Queries) ListSelectedWaveforms(ctx context.Context, kind *string) ([]Li
 			&i.Rate,
 			&i.Source,
 			&i.WaveformID,
+			&i.DataPacked,
 		); err != nil {
 			return nil, err
 		}
@@ -1724,7 +1729,7 @@ func (q *Queries) ListVBRInfos(ctx context.Context) ([]VBRInfo, error) {
 }
 
 const listWaveforms = `-- name: ListWaveforms :many
-SELECT analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id FROM waveforms ORDER BY rowid
+SELECT analysis_uuid, data, entry_bytes, entry_count, kind, rate, source, waveform_id, data_packed FROM waveforms ORDER BY rowid
 `
 
 func (q *Queries) ListWaveforms(ctx context.Context) ([]Waveform, error) {
@@ -1745,6 +1750,7 @@ func (q *Queries) ListWaveforms(ctx context.Context) ([]Waveform, error) {
 			&i.Rate,
 			&i.Source,
 			&i.WaveformID,
+			&i.DataPacked,
 		); err != nil {
 			return nil, err
 		}

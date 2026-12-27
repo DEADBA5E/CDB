@@ -13,13 +13,15 @@ Version 2 is frozen. `migrations/00002_schema.sql` never changes, and the schema
 7. **Shapes come from the migrations.** The shape a file needs at a level is made by applying the migrations up to it to an empty database, so there are no shape files.
 8. **No downgrades.** Migrations have no `-- +goose Down` section.
 9. **A new major version** continues the same chain: its migration sets `user_version = 3`, and only `cdb migrate`, with a backup it always makes, applies it. Version 1 stays a separate read-only path.
+10. **Packed waveforms raise the minimum reader level.** Migration 4 adds `waveforms.data_packed`; a packed row has `data` null. It adds no column an older reader would miss, yet code that knows level 3 would see such a row as having no waveform, so migration 4 makes the `meta` table and sets `min_reader_level` to 4: level-3 code refuses the file instead. Readers use `cdb.WaveformData`, writers pack through `Save`, and `cdb pack -vacuum FILE...` packs existing rows.
 
 ## Adding a migration
 
 1. Add `migrations/0000N_<name>.sql`: `-- +goose Up`, then plain statements. Put each added column's description after the semicolon on its line: `ALTER TABLE tracks ADD COLUMN x INTEGER; -- What x is.`
 2. Add new columns at the end of the column lists in `queries.sql`, since `library.go` converts between row structs, then run `god fix`.
 3. Select new columns as `NULL` in `v1/views.sql`.
-4. Run `go test . -run TestSpec -update`, `god contract generate`, `god vet` and `go test ./...`.
+4. Decide whether code that doesn't know the migration still reads the file right. If the migration changes where or how existing data must be read, as packing does, end it with `INSERT OR REPLACE INTO meta (id, min_reader_level) VALUES (1, N);`, N its own number. A migration that only adds leaves it alone.
+5. Run `go test . -run TestSpec -update`, `god contract generate`, `god vet` and `go test ./...`.
 
 Leave `testdata/baseline` alone. It holds a level 2 file, schema and data, and `TestMigrations` upgrades it to the latest level, keeping every row and matching a new file's `sqlite_schema`.
 

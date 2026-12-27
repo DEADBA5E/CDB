@@ -282,8 +282,8 @@ func containForeignKeys(table, expected, actual string) error {
 	return nil
 }
 
-func queryEach(ctx context.Context, db DBTX, query string, f func(rows *sql.Rows) error) error {
-	rows, err := db.QueryContext(ctx, query)
+func queryEach(ctx context.Context, db DBTX, query string, f func(rows *sql.Rows) error, args ...any) error {
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
