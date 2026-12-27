@@ -1,0 +1,36 @@
+{
+  "base": "0b034c2518910b7b500acc68267b63ff6a411a7b",
+  "commit": "5353b2c39877323cb8d5390153376dbe19ea1be0",
+  "cost_usd": 1.1496269,
+  "findings": [
+    {
+      "file": "anlz/anlz.go",
+      "line": 238,
+      "message": "paint stops at the first PCP2 entry shorter than 0x58 bytes, but extendedCue in cues.go reads colors from shorter entries (0x2c + comment + 4), as onelib/anlz_test.go builds them. For such files Rewrite drops the saved color of that cue and every later one in the section, despite its doc comment. Reuse eachTag/extendedCue here, which also removes the second PCO2 parser, and add a test with short entries.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 21,
+      "message": "The example query still shows t.bpm_100 and t.key from tracks, while this commit's spec says programs must show the selected analysis's values first. People who copy it will show a different tempo and key than players and exports do.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdbtest/drive.go",
+      "line": 19,
+      "message": "PDBPath repeats the literal of pdb.Path, although this file already imports pdb. Two exported constants for one path can drift; use pdb.Path and drop this one.",
+      "severity": "advice"
+    },
+    {
+      "file": "5353b2c",
+      "line": 0,
+      "message": "The commit combines several separable changes: the tempo, key and cue color rules with their OneLibrary behavior change, a PDB reader and writer, an ANLZ writer, a test-library package and source lookup helpers. At 2,900 lines, the change to existing exports is hard to review or revert on its own; split the rules and onelib change from the new packages.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds shared player rules (tempo and key, hot cue numbers and colors), pdb, anlz and cdbtest packages, and source helpers, and moves OneLibrary export and import onto those rules. I found no blocking problems from reading the code; I did not run the tests.",
+  "tree": "cfdc99d602787b1ef4a72b4279aa842b1ca92263",
+  "version": 1
+}
