@@ -104,6 +104,7 @@ func TestRead(t *testing.T) {
 			Comments:     "Warm up",
 			Composer:     "Jane Doe",
 			DateAdded:    time.Date(2006, 3, 9, 1, 40, 59, 0, time.UTC),
+			DiscCount:    2,
 			DiscNumber:   1,
 			Genre:        "Darkwave",
 			ID:           100,
@@ -117,6 +118,7 @@ func TestRead(t *testing.T) {
 			SampleRate:   44100,
 			Size:         8424701,
 			TotalTime:    411600,
+			TrackCount:   12,
 			TrackNumber:  1,
 			TrackType:    "File",
 			Year:         1993,
@@ -313,6 +315,12 @@ func TestToCDB(t *testing.T) {
 		require.Equal(t, int64(1993), *ct.Year)
 		require.Equal(t, int64(1), *ct.TrackNumber)
 		require.Equal(t, int64(1), *ct.DiscNumber)
+		require.Equal(t, int64(12), *ct.TrackCount)
+		require.Equal(t, int64(2), *ct.DiscCount)
+		require.Equal(t, ct.TrackCount, track.TrackCount)
+		require.Equal(t, ct.DiscCount, track.DiscCount)
+		require.Nil(t, lib.CatalogTracks[1].TrackCount, "a track without a count has none")
+		require.Nil(t, lib.CatalogTracks[1].DiscCount)
 		require.Equal(t, int64(412), *ct.Duration)
 		require.Equal(t, int64(8424701), *ct.FileSize)
 		require.Equal(t, int64(320), *ct.Bitrate)
