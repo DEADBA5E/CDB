@@ -1,0 +1,18 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "604b9d014291e6866bcb82b4f5a1a376aee1dd0b",
+  "cost_usd": 1.0937817,
+  "findings": [
+    {
+      "file": "folder/playlist.go",
+      "line": 130,
+      "message": "If a track is removed from a playlist in the library, its file renamed and synced, then renamed back and synced, `arrived` sees it as relocated, not stale and absent from `old`, so it re-inserts it. The removed entry returns though nobody edited the .m3u, contradicting the rule that the library's entries last until the file is edited. The \"removed then renamed\" test stops before the rename back.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds folder import and re-sync, single-track read queries, a quick read-only open, playlist reordering, and .m3u write-back. By reading alone (no tests run), I found it sound apart from one narrow playlist edge case.",
+  "tree": "cdd56b91f2e0115759e7df4f94806efeb3067dc6",
+  "version": 1
+}

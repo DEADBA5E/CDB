@@ -1,0 +1,30 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "d90468e33d0232acdc85218396d7aa5a9aa44ad9",
+  "cost_usd": 1.6827032,
+  "findings": [
+    {
+      "file": "internal/command/migrate.go",
+      "line": 59,
+      "message": "upgrade calls format.FileVersion first and returns its error. That probe is read-only, so it fails with SQLITE_READONLY on a version 2 file with a hot journal from an interrupted write. v2.Migrate handles this case on purpose (connect falls through on NeedsRepair and opens rw), but the CLI never reaches it, so `cdb migrate` fails with a misleading read-only database error on a recoverable library. Let v2.Migrate run when the probe needs repair, and add a test with an interrupted 2.0 file.",
+      "severity": "blocking"
+    },
+    {
+      "file": "v2/shape.go",
+      "line": 104,
+      "message": "minorViews gives every missing column as NULL, but the format rules and TestAdditive allow new columns that are NOT NULL with a default. sqlc generates non-pointer fields for those, so once such a column is added, queries such as ListTracks on an older file opened with OpenReadOnly or OpenQuick fail to scan NULL. Emit the column's default in the view (Shape only keeps a bool today), or forbid NOT NULL columns. doc/versions.md gives the same NULL advice for v1/views.sql.",
+      "severity": "advice"
+    },
+    {
+      "file": "v2/shape.go",
+      "line": 36,
+      "message": "The minor version comes from the file unchecked. If schema_versions has max(minor) of -2 or less, known[:minor+1] panics with a slice bounds error in OpenReadOnly and OpenQuick, and known[next:] in apply (v2/migrate.go) panics the same way in Migrate. A malformed file then crashes the program instead of returning an error. Reject a negative minor in cdbfile.Version.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Adds minor format versions, splits the module into v1 and v2 packages, and adds explicit in-place and v1-to-v2 migration. The core transaction and version handling look sound. However, `cdb migrate` fails on a library with an interrupted write, and two paths for older or malformed minor versions need fixing. This was reviewed by reading only; no tests were run.",
+  "tree": "40f4ce26c1c0892246cde7ccdbaff24691ff5c09",
+  "version": 1
+}

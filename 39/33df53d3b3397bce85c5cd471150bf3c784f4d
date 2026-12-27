@@ -1,0 +1,24 @@
+{
+  "base": "6ec9baec56c437926a082782c27201fd2ab4e0cf",
+  "commit": "e3c960c9922557385bf0c8fe4f557b0994ef99f9",
+  "cost_usd": 0.9199972,
+  "findings": [
+    {
+      "file": "itunes/import.go",
+      "line": 76,
+      "message": "When a match is found before the last catalog row, the loop exits with rows still open (closed only by defer), and libraryFile then runs a second query on db. If the caller passed a *sql.DB with SetMaxOpenConns(1), that query waits for the connection the rows hold, so Import hangs until ctx is cancelled instead of returning ErrImported. Close rows before calling libraryFile.",
+      "severity": "advice"
+    },
+    {
+      "file": "itunes/plist.go",
+      "line": 46,
+      "message": "The dict.dict accessor has no callers now that Read asserts root[\"Tracks\"].(dict) directly; the only .dict() call left is the plistDecoder method. It is dead code and should be removed.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds an itunes package that imports iTunes/Music.app XML exports into a CDB catalog, and the last commit makes a plist without a Tracks dictionary an error. I read the code but ran no tests; I found no blocking problems and it looks safe to merge.",
+  "tree": "3933df53d3b3397bce85c5cd471150bf3c784f4d",
+  "version": 1
+}

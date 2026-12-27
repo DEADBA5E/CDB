@@ -1,0 +1,24 @@
+{
+  "base": "308b3384899d3070e17d1c8f4b6c4795ffcf696d",
+  "commit": "8bec78cc487c567ea563a412a63bd84618c0745a",
+  "cost_usd": 0.5957968,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 369,
+      "message": "The fingerprint is only backfilled in the default branch, so known rows whose file_uri changed (folder or mount point moved) or was NULL (file returned) are saved without one. If the first import with this version follows such a move, a later cover edit still advances observed_at and outdates the analyses, contrary to the commit message. Backfill before the switch, or in all three cases, and test the moved case.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 291,
+      "message": "When artwork.Fit fails, the full-size original is stored silently. Only JPEG and PNG decoders are registered, so WebP, GIF or BMP covers still grow the library and are dropped on device export, while doc/spec.md and the commit message say every embedded cover becomes a JPEG of at most 240 by 240. Register more decoders (golang.org/x/image has WebP and BMP, the standard library GIF), or document the fallback.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Import now stores covers as JPEGs of at most 240 pixels and keeps observed_at when a FLAC file's audio MD5 is unchanged, and device export writes covers from audio files in two sizes. It looks safe to merge; two gaps leave behavior short of what the commit message and spec promise.",
+  "tree": "41808946651159c1ba73a050adda7cb0f6b927da",
+  "version": 1
+}

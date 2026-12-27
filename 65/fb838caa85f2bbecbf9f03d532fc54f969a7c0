@@ -1,0 +1,42 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "c562224838766d93d7ba632fabc3357641a84b97",
+  "cost_usd": 0.5657287,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 121,
+      "message": "When a folder's only .cdb was imported from elsewhere, below fails but the source is still returned with that other Music root and scope \"\". After the README's `cdb import -o tidal.cdb ~/Music/Tidal`, `cdb import .` re-syncs ~/Music/Tidal, ignores the current folder's audio and exits 0. The help promises a library that covers the folder, so this should be an error or a new library when the folder isn't under the root.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 313,
+      "message": "With an empty Music, Sync returns zero changes and no error. `cdb import FOLDER` where the folder's only .cdb is a OneLibrary import, or was made with `-o` from a single audio file, therefore prints \"0 files added\" and exits 0 without importing the folder's music. An orphaned sidecar does the same. import should fail and say the library has no music folder.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 200,
+      "message": "filepath.FromSlash(u.Path) turns file:///C:/Music into `\\C:\\Music` on Windows, so os.Stat fails for every recorded root. A library made with -o elsewhere then always reports that its music folder \"is not there\", and one inside its folder only works through the moved-files guess. folder.uriPath already strips that leading separator; export and reuse it.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 143,
+      "message": "unavailable treats errSeveralFolders as fatal without checking whether any of the recorded folders holds the file. One multi-folder library in a parent, such as ~/all.cdb built with two `-o` imports, makes `cdb import` fail for every unrelated new folder below it. Compare the library's folders with the file before failing.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/command_test.go",
+      "line": 59,
+      "message": "The imports cases discard the exit code and stderr, although the fixture's a.mp3 is unreadable and should be skipped. The new behavior that an import with skipped files exits 1 and prints them is therefore untested; assert both, and add a clean import that exits 0.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Adds a shared CLI runner and a source resolver, and makes cdb import find or create the library for a folder, file or .cdb. The structure is sound, but some folder imports silently sync a different folder or nothing while exiting 0, and resolving imported libraries is broken on Windows.",
+  "tree": "65fb838caa85f2bbecbf9f03d532fc54f969a7c0",
+  "version": 1
+}

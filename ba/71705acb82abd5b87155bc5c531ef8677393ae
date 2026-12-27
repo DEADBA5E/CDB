@@ -1,0 +1,18 @@
+{
+  "base": "8c94f52fa8e2c1b37c1f623ac3dfdbda190cd2ae",
+  "commit": "9ddb3d10bf6bcb48ce0844f1f72977ddc39f1b0e",
+  "cost_usd": 0.520308,
+  "findings": [
+    {
+      "file": "doc/spec.md",
+      "line": 412,
+      "message": "The undo rule only says to put back replaced values, but an insert records only the row's key and has none, so a tool following it literally would leave inserted rows in place and still mark the activity `undone`. Say that undoing an insert deletes the row, and that `undone_at` is set along with `status`.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6",
+  "summary": "Adds a SetActivityStatus query so tools can mark a recorded activity as undone, with a test and a spec note. It is safe to merge; the only issue is that the spec's undo rule is incomplete.",
+  "tree": "ba71705acb82abd5b87155bc5c531ef8677393ae",
+  "version": 1
+}

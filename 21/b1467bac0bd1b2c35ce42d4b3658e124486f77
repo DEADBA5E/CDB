@@ -1,0 +1,24 @@
+{
+  "base": "4181681ac8ef4198892c43ae18d2f455f05d0b32",
+  "commit": "31a52bb9083e0ee7eeed0de6ecb12a77181be30d",
+  "cost_usd": 1.5271252,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 359,
+      "message": "Sync uses cdb.Open, which now succeeds on a version 1 library, so `cdb import` (via -o or a resolved v1 folder library) reads the whole music folder and only fails in save with SQLite's \"cannot modify catalogs because it is a view\". Reject version 1 before scanning, with the clear \"cdb schema 1 is read-only\" error OpenQuickWrite gives, and add a test; no test covers importing into a v1 library.",
+      "severity": "advice"
+    },
+    {
+      "file": "31a52bb",
+      "line": 0,
+      "message": "The message says CDB 0.1 to 0.3 files \"no longer open until they are converted\", but the change ships no converter, and README.md and doc/spec.md say there is no migration path for pre-release files. Users with those files are told to do something they can't; say they must be re-imported into a new library, or name the conversion tool.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Opens version 1 (DEADCA7/deadcatalog) libraries read-only through per-connection temp views, moves the current schema to version 2 with activity tables, and batches the schema check. From reading the code (tests not run), it looks safe to merge, with two minor issues around importing into a version 1 library and the release note.",
+  "tree": "21b1467bac0bd1b2c35ce42d4b3658e124486f77",
+  "version": 1
+}

@@ -1,0 +1,11 @@
+{
+  "base": "8c94f52fa8e2c1b37c1f623ac3dfdbda190cd2ae",
+  "commit": "574654ff611ac72cb500d3870969ada354270baa",
+  "cost_usd": 0.5367724,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6",
+  "summary": "Adds a SetActivityStatus query so tools can mark an activity as undone, with a test, and documents the undo procedure in the spec. It matches the existing schema and status constraint, changes no tables, and is safe; I reviewed by reading only and did not run the tests.",
+  "tree": "3eb02e90eb29c164bd04318493152efed398538a",
+  "version": 1
+}

@@ -1,0 +1,11 @@
+{
+  "base": "fcc73497243327578fb7ea105c11232158837bff",
+  "commit": "62df175b6113352a586ddf2bfefc792acc5d0c79",
+  "cost_usd": 1.5981895,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Puts iTunes, Traktor, OneLibrary and export.pdb behind one importer.Source/Import path, adds rekordbox drives to cdb import, and stores ratings out of 100 while still reading old star values. I found no problems by reading the code; it looks safe, but I did not run the tests.",
+  "tree": "6c0c8a33e8df4cec5542be8db60cadd07cbcccc7",
+  "version": 1
+}

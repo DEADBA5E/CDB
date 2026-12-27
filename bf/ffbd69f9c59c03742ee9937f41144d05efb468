@@ -1,0 +1,24 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "308b3384899d3070e17d1c8f4b6c4795ffcf696d",
+  "cost_usd": 1.2894362000000001,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 512,
+      "message": "update replaces the whole catalog_tracks row with one built only from the file's tags, keeping just track_uuid, uuid and sometimes observed_at. Merely renaming a file therefore sets audio_fingerprint, audio_sha256, file_sha256, rating, color, play_count and mix_name to NULL if another tool filled them in. Start from the old row and overwrite only the fields read() sets, clearing hashes only when the content changed, and add a test.",
+      "severity": "advice"
+    },
+    {
+      "file": "308b338",
+      "line": 0,
+      "message": "AGENTS.md requires commit titles of the form `area: summary`, where area is a changed package path. Neither this title nor 1d7b632 (\"Import music folders, and read and reorder a library from other tools\") has an area, unlike the earlier `all: ...` commits. Use for example `cli, source: ...` and `folder: ...`.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds folder import and sync with .m3u playlists, a `cdb` command, library lookup (`source`), a shared `cli` package, and queries for other tools. I found no blocking problems by reading the code; tests were not run. The two findings are about preserving stored fields on update and commit titles.",
+  "tree": "bfffbd69f9c59c03742ee9937f41144d05efb468",
+  "version": 1
+}

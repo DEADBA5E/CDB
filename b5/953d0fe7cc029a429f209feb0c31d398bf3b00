@@ -1,0 +1,42 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "e4dd7b84e27c59118bc51a275d66e38327802311",
+  "cost_usd": 0.8795427,
+  "findings": [
+    {
+      "file": "tracks.go",
+      "line": 34,
+      "message": "Merge moves all of the old track's cues onto the track it merges into. When the same device is imported again, the automatic merge (mergeKnownFiles) leaves the kept track with two copies of every hot cue and memory cue. Both catalogs then export doubled cue rows, so a player gets duplicate hot_a…hot_h slots. TestCatalogs doesn't catch this because the fixture has no cues. Fix: skip cues already on the kept track (same kind and start_us), or drop the old track's cues during a hash merge.",
+      "severity": "blocking"
+    },
+    {
+      "file": "tracks.go",
+      "line": 20,
+      "message": "Merge checks that the target track exists but not the source. A mistyped `from` UUID makes `cdb merge` do nothing and still report success. Load the `from` track too, or check that DeleteTrack affected one row. Add a test for that case and for the cue, asset and link merges.",
+      "severity": "advice"
+    },
+    {
+      "file": "library.go",
+      "line": 205,
+      "message": "Link lets you create a replacement cycle (A replaces B and B replaces A). When that happens, Resolve(t) != t for both tracks, so selectTracks leaves both out of a whole-library export and the recording silently disappears. Reject a `replaces` link in Link if it would close a cycle.",
+      "severity": "advice"
+    },
+    {
+      "file": "sidecar.go",
+      "line": 55,
+      "message": "ReadSidecar opens the sidecar with cdb.Open, which runs migrations and sets journal_mode(WAL) on the file. Reading a sidecar therefore permanently changes it to WAL mode, which WriteSidecar specifically avoids, and it fails on read-only media. Check the schema without the WAL pragma, or open it read-only.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 36,
+      "message": "The catalog URI stores the root exactly as given, so a relative path ends up saved (the golden file has \"../testdata/wired\"). That URI means nothing once the library is opened from another directory. Store filepath.Abs(root) instead.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "I found one blocking bug and four smaller issues in this commit, which adds catalogs, merging and linking of duplicate tracks, artist and album entities, and the matching CLI commands. Importing the same device twice doubles every cue, so exports end up with duplicate hot cues.",
+  "tree": "b5953d0fe7cc029a429f209feb0c31d398bf3b00",
+  "version": 1
+}

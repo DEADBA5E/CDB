@@ -1,0 +1,11 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "a6fe7e07709926d12608fde5393cfab4cca17f38",
+  "cost_usd": 1.979395,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Gives the library format minor versions with opt-in migration, splits v1 and v2 into packages, adds a v1-to-v2 converter, and makes playlist and cover edits update rows in place. I found no problems and it looks safe to merge; I read the code but ran no tests, and could not check how the pinned god tool's gate behaves without allowed_signers.",
+  "tree": "73a43ef02b9ae83f8549ced3cd3a080587a62d68",
+  "version": 1
+}

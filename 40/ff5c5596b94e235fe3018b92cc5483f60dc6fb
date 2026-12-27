@@ -1,0 +1,24 @@
+{
+  "base": "308b3384899d3070e17d1c8f4b6c4795ffcf696d",
+  "commit": "24e52c965a10c75df0b18186ea0f7ee9a0785852",
+  "cost_usd": 1.018373,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 7,
+      "message": "The sentence says the Go library and `cdb` command \"import music folders and rekordbox USB drives\", but the command's only subcommand, `import`, syncs folders and audio files; OneLibrary import exists only in the Go `onelib` package. A user who points `cdb import` at a rekordbox USB gets a plain folder import without its cues, analyses or device playlists. Say that USB import is only in the Go library.",
+      "severity": "advice"
+    },
+    {
+      "file": "spec_test.go",
+      "line": 56,
+      "message": "Grouping foreign keys by target table joins separate keys and composite keys the same way: `tracks` -\u003e `artists` (four independent keys) looks like `catalog_playlist_tracks` -\u003e `catalog_tracks` (one two-column key). The old spec separated them with semicolons and listed the referenced columns, so spec readers can no longer tell which references are composite or what they point to. Group by the foreign key `id` first and separate distinct keys differently.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Documents every table and column in trailing SQL comments, generates the spec's schema section from them with a staleness test, and rewrites the README. Table shapes are unchanged and validation compares columns and indexes, not table SQL text, so existing files should still open; it is safe to merge.",
+  "tree": "40ff5c5596b94e235fe3018b92cc5483f60dc6fb",
+  "version": 1
+}

@@ -1,0 +1,24 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "f61ffe1db078e44fcc4671238e9cb7dd75ff999f",
+  "cost_usd": 1.2494441,
+  "findings": [
+    {
+      "file": "onelib/onelib.go",
+      "line": 190,
+      "message": "readFile only tolerates fs.ErrNotExist, but a damaged path that passes fs.ValidPath can fail with ENOTDIR, ENAMETOOLONG, EISDIR or EINVAL (a NUL byte). ToCDB then returns that error, so one bad artwork or ANLZ path in a drive's database aborts the whole import, which contradicts the function's comment and used to be ignored. Treat these path errors as a missing file, keep failing on real I/O errors, and add a case to TestDamaged, which passes nil files and never reaches this code.",
+      "severity": "blocking"
+    },
+    {
+      "file": "internal/command/origin.go",
+      "line": 76,
+      "message": "synced discards every error from source.Resolve, so a drive whose library is locked or unreadable, or that has several libraries, gets the usage error \"a rekordbox drive needs -o LIBRARY.cdb\" instead of the real cause. Following that advice with the existing music library then fails with \"already has tracks\". Return the Resolve error to the user.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Unifies the iTunes, Traktor, OneLibrary and export.pdb imports behind importer.Source and adds rekordbox drives to cdb import. It looks sound from reading (no tests were run), except that one damaged artwork or analysis path can now abort a whole drive import.",
+  "tree": "d8d8efeea493871c2813614506ce0ad984ccd787",
+  "version": 1
+}

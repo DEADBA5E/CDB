@@ -1,0 +1,18 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "01ffbe7f24bd0a35f39ad8b373895f26c7a256f0",
+  "cost_usd": 1.8558116,
+  "findings": [
+    {
+      "file": "migrate/migrate.go",
+      "line": 50,
+      "message": "V1ToV2 checks that dst doesn't exist only at the start, then calls os.Rename after the whole conversion, and rename silently replaces an existing file on Unix. A library created at dst in the meantime, such as by a second conversion or an import, is lost despite the promise that dst \"must not exist yet\". Check again just before the rename, or publish with a call that fails if dst exists, such as os.Link where supported.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Splits the module into v1, v2 and migrate packages, adds additive minor versions with explicit migration, and makes playlist and cover edits keep columns added by newer versions. From reading the code (tests not run), it looks safe to merge; I found one minor race.",
+  "tree": "9469821ac12ce9a432fff4fb44ccdd312c75b951",
+  "version": 1
+}

@@ -1,0 +1,48 @@
+{
+  "base": "dd74521df3e94b0b74f5dc5fee3abd5593ca6519",
+  "commit": "c71e17dba79abfe661cc17cbe663ac561af0f732",
+  "cost_usd": 0.9589599,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 292,
+      "message": "Analysis files are written whether or not `Data` is nil (the artwork loop at line 302 does check), and `analysis_files.data` is nullable. A metadata-only analysis row therefore writes a zero-byte ANLZ file, overwriting any good one already on the device, and `analysisDataFilePath` points the player at that corrupt file.",
+      "severity": "blocking"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 16,
+      "message": "Export calls `cdb.Load`, which loads every table into memory, including all artwork, ANLZ, waveform and catalog_files blobs, even for tracks outside the exported catalog. At about 400 KB of ANLZ per track, a library of a few thousand tracks needs gigabytes of RAM. Query only the selected catalog's rows, and stream the blobs instead.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 225,
+      "message": "`selected`, `contents` and `cues` each scan every analysis, analysis file, artwork file and cue once per track, so export time is O(tracks × rows). Real libraries have tens of thousands of tracks and cues, so this becomes billions of iterations. Index these rows by track or analysis UUID once, up front.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 128,
+      "message": "Every import creates new canonical tracks, artists and albums with fresh UUIDs and never matches existing ones. Importing the same USB stick twice, or a stick exported from this library, duplicates the whole library. Either document that Import is only for empty databases or match tracks on existing catalog_tracks.external_ids or path.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/onelib_test.go",
+      "line": 0,
+      "message": "The wired fixture has no cues, loops or playlist folders, so the mapping of rekordbox `cue` rows (kind, inUsec/outUsec, -1 sentinel) and `attribute=1` folders is only checked against CDB's own export. A wrong interpretation of real rekordbox cue data would still pass every test. Add a fixture exported by rekordbox with hot cues, memory loops and a folder.",
+      "severity": "advice"
+    },
+    {
+      "file": "c71e17d",
+      "line": 0,
+      "message": "The commit ships two independent features: the public cdb.Load/Save/Library API with the sqlc models and Camelot key helpers, and the onelib importer/exporter. The message already describes them in separate paragraphs. Splitting them into two commits would make each easier to review and to revert.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit adds sqlc-generated models with cdb.Load and cdb.Save, plus a pure-Go onelib package that imports and exports rekordbox OneLibrary devices. The round trip holds up on the wired fixture, but export writes empty ANLZ files when analysis data is NULL, and it loads the whole library, blobs included, into memory with quadratic loops.",
+  "tree": "d086aa626080cc3a71419ff5c667079224b12012",
+  "version": 1
+}

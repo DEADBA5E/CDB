@@ -1,0 +1,30 @@
+{
+  "base": "6ec9baec56c437926a082782c27201fd2ab4e0cf",
+  "commit": "89419095f846b0c52adfc2587c08c41975c57dca",
+  "cost_usd": 0.5151973999999999,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 427,
+      "message": "found compares cues with the track's own stored files, not with what ends up on the device. An empty-catalog export covers every track, so two imports of a drive (or two drives) can share an ANLZ path; contents() keeps only the last file in e.files. If their cues differ, both tracks skip the cue table and a reimport gives the first track the other's cues, silently losing its own. Compare with the final bytes in e.files (cues() runs after contents()) and add a test for two tracks sharing a path.",
+      "severity": "blocking"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 429,
+      "message": "found accepts any file with a non-null path once a DAT exists, but importer.analysis only reads siblings named after the DAT path (base + .DAT/.EXT/.2EX). If the EXT path has another directory or base name, its cues are left out of the table and an import never finds them. Look up the same derived paths that the import uses.",
+      "severity": "advice"
+    },
+    {
+      "file": "8941909",
+      "line": 0,
+      "message": "The message says the spec states that deleting all cues of a track doesn't last, but that text is in doc/onelib.md, not doc/spec.md. The rest mostly describes fixes to bugs introduced by the preceding commit 6ac6ef2 in this same change, which users never saw; squash the two so the release notes describe only the resulting behavior.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Imports hot cues, memory cues and loops from rekordbox ANLZ files, and leaves unchanged cues out of the exported cue table. Parsing looks sound, but the export can still drop cues when the files it writes aren't the ones it compared against.",
+  "tree": "ad0769a201132ea589f3b47b34b55a25bc822bce",
+  "version": 1
+}

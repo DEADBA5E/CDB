@@ -1,0 +1,18 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "a23f83dfefb5ceaa35e101877952280c5bdfc314",
+  "cost_usd": 1.1865919999999999,
+  "findings": [
+    {
+      "file": "invariants.go",
+      "line": 36,
+      "message": "The spec now defines beats_json as [beat_number, tempo, time_ms] integer triples, but neither the schema nor validateInvariants checks it. A file with a grid in the older or foreign layout still passes Open, OpenReadOnly and Validate, and fails only later when a reader calls DecodeBeats. Consider a json_valid/json_type CHECK or a Validate pass so these files are rejected when they are opened, as the spec promises for other malformed files.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change makes DecodeBeats reject anything except a JSON array of three-integer beats, and adds tests showing that read-only opens reject the same malformed files that Open rejects. The decoding logic is correct and tested, so the change is safe.",
+  "tree": "0336c9910bec74691f6a187be2096a1fec760190",
+  "version": 1
+}

@@ -1,0 +1,30 @@
+{
+  "base": "ba726115067608080a27ee421c79e8dbb3f6649b",
+  "commit": "5963359c0725fb6458a8a9403937acc9892a07a3",
+  "cost_usd": 1.0655771,
+  "findings": [
+    {
+      "file": "traktor/nml.go",
+      "line": 268,
+      "message": "A cue whose START can't be parsed (NaN, 1e999, garbage) becomes Start 0 instead of being dropped, so the finite(c.Start) checks in import.go never fire for a collection read from a file. A damaged hot cue is imported at 0:00, and a damaged grid marker lays a whole beat grid from 0, which is wrong data that looks valid. Leave out cues with an unreadable START, and test it through Read and ToCDB.",
+      "severity": "advice"
+    },
+    {
+      "file": "traktor/import.go",
+      "line": 204,
+      "message": "parentsFirst is redundant: playlists() appends each folder at line 598 before it recurses into the folder's children, so CatalogPlaylists is already in parents-first order. Remove the call and the function copied from itunes.",
+      "severity": "advice"
+    },
+    {
+      "file": "traktor/import.go",
+      "line": 122,
+      "message": "checkEmpty, libraryFile, artist, parentsFirst, timestamp, positive, text and orEmpty are near-verbatim copies of helpers in itunes/import.go. This change already extracts names and xmlclean for both imports; moving these to a shared internal package too would keep the import rules from drifting apart.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a Traktor collection.nml import with -map, broader key-name parsing, and shared name and XML-cleaning helpers. Same-path tracks on different disks now stay apart, and I found no blocking problem from reading the code (tests were not run); damaged cue positions and some duplicated code are worth fixing.",
+  "tree": "932f068a9dbf9954b51e3e662467ad877454030f",
+  "version": 1
+}

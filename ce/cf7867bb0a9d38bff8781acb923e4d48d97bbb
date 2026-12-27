@@ -1,0 +1,11 @@
+{
+  "base": "6ec9baec56c437926a082782c27201fd2ab4e0cf",
+  "commit": "c4b080537fad1a0a7bb6166fe3a25634755222d6",
+  "cost_usd": 0.3814235,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Imports hot cues, memory cues and loops from a drive's ANLZ files when its cue table has none for a track, and omits cues from the exported table when those files already hold them. From reading the code without running the tests, it looks safe: parsing is bounds-checked, the lossy cases are documented, and the contract changes are a clarified column comment and new tests.",
+  "tree": "cecf7867bb0a9d38bff8781acb923e4d48d97bbb",
+  "version": 1
+}

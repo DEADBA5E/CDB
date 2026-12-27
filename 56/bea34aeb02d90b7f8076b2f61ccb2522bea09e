@@ -1,0 +1,48 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "c89783704765d45b504a4925b1c20b2d66eca572",
+  "cost_usd": 1.1787783,
+  "findings": [
+    {
+      "file": "tables.go",
+      "line": 30,
+      "message": "Beat is [3]int64, but the baseline fixture stores beats_json as '[[0,1,123.45],[486,2,123.45]]', with a float in the third slot and a different field order from the test's {1,12800,0}. DecodeBeats returns an error on the fixture's own beat grid. Neither the spec nor the code defines the element layout, so writers and readers will disagree. Pick one layout, document it in doc/spec.md, and make the fixture match it.",
+      "severity": "blocking"
+    },
+    {
+      "file": "cdb.go",
+      "line": 44,
+      "message": "OpenReadOnly only runs CheckVersion. A file with dropped columns, foreign keys or indexes, or with broken invariants, opens successfully. doc/spec.md says readers reject files whose columns, foreign keys or indexes don't match, so read-only consumers will silently work with malformed files. Call Validate here, as Migrate does.",
+      "severity": "blocking"
+    },
+    {
+      "file": "cdb_test.go",
+      "line": 151,
+      "message": "The round-trip test only checks len(beats), so a decode that swaps or drops fields still passes. Compare against tc.beats, using an empty slice for nil. Also add a case that decodes the baseline's beats_json, which would have caught the format mismatch.",
+      "severity": "advice"
+    },
+    {
+      "file": "testdata/baseline/data.sql",
+      "line": 0,
+      "message": "The baseline fixture has no rows in activities or activity_changes, and the test's `tables` list leaves them out. The spec promises that later versions preserve the populated baseline, so a later migration that breaks those tables would go undetected. Add rows for both tables and include them in the dump comparison.",
+      "severity": "advice"
+    },
+    {
+      "file": "tables.go",
+      "line": 32,
+      "message": "NewUUID is a new exported API with no test. Add a check that it returns a parseable version 7 UUID, since the spec requires portable identities to be UUIDv7.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb.go",
+      "line": 75,
+      "message": "Migrate decides between creating and validating by counting tables, then runs goose outside any lock. If two processes open the same new path at once, both see zero tables and race to create the schema. If a migration fails partway, it can leave goose_db_version behind, after which every Open fails validation and the file can never be opened. Run the check and the migration in one exclusive transaction, or document that new files must be created by a single writer.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5 claude-haiku-5-5",
+  "summary": "This commit imports the v1 .cdb schema, its spec, and a pure Go package to open, create and validate files. The open and validate path looks sound. Two problems need fixing first: the Beat type cannot decode the beat grid stored in the baseline fixture, and OpenReadOnly accepts files that the spec says readers must reject.",
+  "tree": "56bea34aeb02d90b7f8076b2f61ccb2522bea09e",
+  "version": 1
+}

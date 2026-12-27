@@ -1,0 +1,36 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "e8db5adf7ac938376040c301bd891570be2c6704",
+  "cost_usd": 0.877177,
+  "findings": [
+    {
+      "file": "folder/folder.go",
+      "line": 332,
+      "message": "restore fills any unresolvable line with an old entry no longer listed, even if that line never resolved. With lines `A, gone.flac, B` the first import stores [A, B]; delete B from the file and re-import, and `gone.flac` is replaced by B. The playlist is left as [A, B], so the user's removal is ignored on every later import. Only restore a line known to have resolved before, and add a test for removing a track from a playlist with a broken entry.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 296,
+      "message": "When unchanged() fails to stat a file, scan skips it without claiming its known row, unlike the read-error branch below. miss() then sets file_uri to NULL and counts it as missing although it was only unreadable, and another file can match the unclaimed row. A directory with read but no search permission, or a transient network-drive error, triggers this; the closed subfolder test only covers mode 0. Claim the row here too unless the error is ErrNotExist.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 510,
+      "message": "A cover is only updated when the changed file still has one. If the user strips the embedded artwork, art is nil and the old `file` artwork row stays forever, so the library keeps showing a cover the file no longer has. Delete the provider's row when the previous cover is gone, and test it.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 443,
+      "message": "sameFile ignores the title, and moved() only guards against lookalikes when both artist and URL are empty. Same-length WAV stems with an artist tag, extracted from one archive, share size, duration, mtime and artist, so deleting one and adding another reuses the deleted stem's track, analyses and playlist entries. Apply the ambiguity check regardless of artist, or prefer a row whose title matches.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a `cdb import` command and a folder package that imports and re-syncs audio folders, single files and M3U playlists. The transaction and track-keeping design is sound, but some playlist edits are silently undone and files that fail to stat are recorded as missing.",
+  "tree": "6008b018959bd37b57dc10ecf0a7d2d5f23b42f4",
+  "version": 1
+}

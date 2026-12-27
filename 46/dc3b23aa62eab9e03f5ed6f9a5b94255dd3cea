@@ -1,0 +1,11 @@
+{
+  "base": "fc1edf0d9334b3c1f410125202b5cb48c7bad49b",
+  "commit": "a2b61176f1563e63a3b4941b1126b87cd3d58c09",
+  "cost_usd": 0.6448685,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This range moves v1 to UUIDv7 keys with \u003ctable\u003e_uuid references, creates the main catalog with a generated UUID, and stores per-analysis tempo, key and loudness. Beats gain microseconds, and both encode and decode reject values outside the ANLZ field ranges. It looks safe: the tests cover the new checks, the main-catalog rules and the baseline, and the contract changes match the intended schema.",
+  "tree": "46dc3b23aa62eab9e03f5ed6f9a5b94255dd3cea",
+  "version": 1
+}

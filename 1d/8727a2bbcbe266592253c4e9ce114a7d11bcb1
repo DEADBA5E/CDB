@@ -1,0 +1,30 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "0f411d5dbe6db90cf96b8c7c76d9e13e91414d5b",
+  "cost_usd": 1.3088049000000002,
+  "findings": [
+    {
+      "file": "sidecar.go",
+      "line": 134,
+      "message": "For analyses, cues and assets, mergeTable filters only the sidecar's rows to the sidecar track. ON CONFLICT (uuid) DO UPDATE then overwrites whatever library row has that UUID, including its track_uuid. A sidecar row that reuses another track's analysis, cue or asset UUID therefore moves that row off the other track, which contradicts the commit's claim that a read 'only touches rows for the sidecar's track'. Add `WHERE main.\u003ctable\u003e.track_uuid = excluded.track_uuid` to the upsert, or refuse UUIDs that belong to other tracks, and cover it in the scope test.",
+      "severity": "advice"
+    },
+    {
+      "file": "tracks.go",
+      "line": 150,
+      "message": "dropShadowedAnalyses deletes the duplicate's analysis even when it was the selected one and the kept owner is not. The merged track can then end up with no selected analysis, so export writes no analysisDataFilePath and the ANLZ files are no longer used. That breaks the commit's promise that the duplicate's analyses stay selected so exports keep their waveforms. When a shadowed analysis was selected and into has no selected analysis, select its owner instead.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb_test.go",
+      "line": 124,
+      "message": "The 'selection' subtest only checks that ReadSidecar returns no error. It never confirms that the sidecar's selected analysis ('a') ends up as the only selected one in the library. A regression in the unselect-then-upsert order would go unnoticed, so load the library and assert which analysis is selected.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Builds the CDB v1 schema, OneLibrary import and export, and safer merge, link and sidecar handling, with tests for most edge cases. Sound overall, but two edge cases can still move or lose another track's data, and one subtest asserts nothing.",
+  "tree": "1d8727a2bbcbe266592253c4e9ce114a7d11bcb1",
+  "version": 1
+}

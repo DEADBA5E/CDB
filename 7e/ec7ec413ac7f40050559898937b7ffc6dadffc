@@ -1,0 +1,24 @@
+{
+  "base": "43d926bf501aade3135045aebc9bb0eacefd487a",
+  "commit": "05d016448879146fd9ef60a59e8851c66680cfe3",
+  "cost_usd": 0.4250813,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 25,
+      "message": "\"Import again...; your edits and playlists stay\" is too broad. Per doc/spec.md (Playlist files), an import replaces a playlist's entries when its .m3u modification time has changed, so an order set in the library is lost once that file is edited. The old README said this; keep that one-clause exception.",
+      "severity": "advice"
+    },
+    {
+      "file": "README.md",
+      "line": 51,
+      "message": "The rewrite drops two rekordbox limits: the `cdb` command only imports music folders and audio files (USB import is only in the `onelib` Go package), and `onelib` keeps beat grids, phrases and waveforms as raw ANLZ files without filling those tables. The new picture shows a rekordbox USB arrow labelled \"import\" into a file with beats and waveforms, so readers will expect both to work. Restore a sentence here or in doc/onelib.md.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Rewrites the README into motivation, how it works, Go usage and development sections, and adds an SVG overview. It changes no code, schema or contract and is safe to merge, though the shorter text drops two caveats users relied on.",
+  "tree": "7eec7ec413ac7f40050559898937b7ffc6dadffc",
+  "version": 1
+}

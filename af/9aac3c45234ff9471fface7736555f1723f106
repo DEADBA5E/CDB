@@ -1,0 +1,30 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "7d87182072ab59714426dc550a7e06e22851b3f1",
+  "cost_usd": 1.1117232,
+  "findings": [
+    {
+      "file": "folder/playlist.go",
+      "line": 127,
+      "message": "A track removed from a playlist in the library comes back when its audio file is later renamed or moved, though the .m3u wasn't edited. entry() resolves the stale line through known.paths, relocated is true and old lacks the track, so arrived() inserts it. This undoes the user's edit and breaks the spec's rule that entries are taken only when the file's modification time changes. Insert a relocated track only when its new path is the one the line names, and test it.",
+      "severity": "blocking"
+    },
+    {
+      "file": "queries.sql",
+      "line": 173,
+      "message": "ListSelectedWaveforms returns every waveform of the kind, but the README promises one per track. The schema allows several of one kind per analysis (the key is waveform_id, and rows have a source), which is why GetWaveform needs ORDER BY waveform_id LIMIT 1. Such a track appears more than once here; pick the lowest waveform_id per analysis so both queries agree.",
+      "severity": "advice"
+    },
+    {
+      "file": "queries.sql",
+      "line": 137,
+      "message": "ListTrackSummaries starts from catalog_tracks, so a track with no catalog_tracks row is silently left out. Such libraries pass Validate, and the \"other source\" test saves one. The README and commit message say it lists every track, so either start from tracks with a LEFT JOIN or document the limit.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds folder import and re-sync, playlist reordering and .m3u write-back, single-track queries and OpenQuick. It is mostly sound, but a re-import can put a track back into a playlist after the user removed it in the library.",
+  "tree": "af9aac3c45234ff9471fface7736555f1723f106",
+  "version": 1
+}

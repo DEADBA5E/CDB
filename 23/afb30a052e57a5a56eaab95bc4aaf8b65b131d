@@ -1,0 +1,42 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "5da4ef24ae9ddfda87b64da1b6dbfcbab69e8426",
+  "cost_usd": 0.7084628000000001,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 368,
+      "message": "A new file is attached to any track outside this catalog with the same relative file_path, without comparing URL, ISRC, artist, title or size. Paths are relative to each import root, so importing folders A and B that both hold `01 Intro.flac` (or two single files with that basename) links B's different song to A's track. B's metadata and artwork never become a track, and its playlists resolve to the wrong song. Require matching identity, or exclude tracks owned by other folder/file catalogs.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 216,
+      "message": "adopt treats any single same-kind catalog whose source path is absent as a moved version of the new root, with no check that the contents match. With folder A on an unplugged drive, importing unrelated folder B takes over A's catalog: it is renamed, A's tracks are marked missing, same-named playlists are overwritten, and same-path files without a URL are updated as retags. This also hits single files, and contradicts the promise that an unplugged drive loses nothing. Require evidence such as matching files before adopting.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 58,
+      "message": "The library is read before the potentially long file scan and outside the write transaction, then save upserts every column of dirty tracks from that snapshot. Metadata or analysis values another process writes to those tracks during the scan are silently reverted, despite the promise that edits stay. Re-read and merge the dirty rows inside the transaction, or update only changed columns.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 287,
+      "message": "Playlists are matched only by name, and known playlists whose .m3u file no longer exists are never removed or reported. Renaming a playlist file leaves the old playlist beside a new one, and deleting it leaves it forever, though the commit message says playlists follow and the README says moved playlists are picked up. Handle or report removed playlists, and add a test for rename and delete.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/cdb/main.go",
+      "line": 31,
+      "message": "The commit message says a single audio file can be imported too, but the CLI calls folder.Root first and rejects anything that is not a directory, so only Go callers can do this. Let the command accept audio files, or say in the commit message that this is available only through folder.Sync.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a `cdb import` command and `folder.Sync`, which incrementally imports a folder or audio file into a library. It is not safe yet: importing a second folder can merge unrelated songs or take over an unplugged folder's catalog.",
+  "tree": "23afb30a052e57a5a56eaab95bc4aaf8b65b131d",
+  "version": 1
+}
