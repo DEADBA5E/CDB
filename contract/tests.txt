@@ -954,6 +954,7 @@ github.com/DEADBA5E/CDB/v2_test
     entry size below 1
       negative
       zero
+    hostile size
     length
       fewer entries
       more entries

@@ -17,20 +17,24 @@ func WaveformData(w Waveform) ([]byte, error) {
 // ! UnpackWaveform is WaveformData for rows read with other queries, such as ListSelectedWaveforms. data
 // ! wins when it isn't null: a program that doesn't know data_packed may have written it since. When the
 // ! row records its entry size and count, packed entries must fill exactly that many entries of
-// ! entryWidth bytes, which catches a blob cut short at a frame boundary.
+// ! entryWidth bytes, which catches a blob cut short at a frame boundary. The size the frames declare
+// ! is checked before they are decompressed, so a mismatch costs no memory.
 func UnpackWaveform(data, packed []byte, entryBytes, entryCount *int64) ([]byte, error) {
 	if data != nil || packed == nil {
 		return data, nil
 	}
 	width := entryWidth(entryBytes)
+	if entryBytes != nil && entryCount != nil {
+		size, err := wavepack.Size(packed, width)
+		if err != nil {
+			return nil, errors.Wrap(err, "cdb: waveform")
+		}
+		if int64(size) != width**entryCount {
+			return nil, errors.Wrapf(wavepack.ErrCorrupt, "cdb: waveform of %d bytes, not %d entries of %d", size, *entryCount, width)
+		}
+	}
 	out, err := wavepack.Unpack(packed, width)
-	if err != nil {
-		return nil, errors.Wrap(err, "cdb: waveform")
-	}
-	if entryBytes != nil && entryCount != nil && int64(len(out)) != width**entryCount {
-		return nil, errors.Wrapf(wavepack.ErrCorrupt, "cdb: waveform of %d bytes, not %d entries of %d", len(out), *entryCount, width)
-	}
-	return out, nil
+	return out, errors.Wrap(err, "cdb: waveform")
 }
 
 // ! entryWidth is the size of an entry, as the spec reads entry_bytes: 1 when it is null or below 1.

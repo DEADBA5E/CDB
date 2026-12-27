@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"math"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -141,6 +142,17 @@ func TestWaveformPacking(t *testing.T) {
 				require.ErrorIs(t, err, wavepack.ErrCorrupt)
 			})
 		}
+	})
+
+	t.Run("hostile size", func(t *testing.T) {
+		// ! One empty frame that declares 200 MiB.
+		packed := []byte{0x28, 0xB5, 0x2F, 0xFD, 0xA0, 0, 0, 0x80, 0x0C, 1, 0, 0}
+		var before, after runtime.MemStats
+		runtime.ReadMemStats(&before)
+		_, err := cdb.UnpackWaveform(nil, packed, new(int64(3)), new(int64(1200)))
+		runtime.ReadMemStats(&after)
+		require.ErrorIs(t, err, wavepack.ErrCorrupt)
+		require.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(1<<20))
 	})
 
 	t.Run("data wins", func(t *testing.T) {
