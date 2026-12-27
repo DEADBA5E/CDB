@@ -650,6 +650,12 @@ github.com/DEADBA5E/CDB/traktor_test
     skipped
     without a file
     year only
+  TestTotals
+    import
+      negative
+      none
+      total
+    read
 github.com/DEADBA5E/CDB/wavepack
   TestFrames
     append
