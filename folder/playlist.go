@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"io/fs"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -15,6 +14,8 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/CDB/internal/convert"
 )
 
 const bom = "\ufeff"
@@ -172,7 +173,7 @@ func (im *importer) named(l list, old []string) []string {
 			continue
 		}
 		if at := slices.IndexFunc(left, func(o string) bool {
-			return stem(l.names[i]) == stem(orEmpty(im.known.rows[im.known.index[o]].FileName))
+			return stem(l.names[i]) == stem(convert.OrEmpty(im.known.rows[im.known.index[o]].FileName))
 		}); at >= 0 {
 			out[i] = left[at]
 			left = slices.Delete(left, at, at+1)
@@ -380,11 +381,7 @@ func catalogRoot(ctx context.Context, q *cdb.Queries, uuid string) (string, erro
 	if i < 0 || catalogs[i].Kind != CatalogKind || catalogs[i].SourceUri == nil {
 		return "", errors.New("folder: the playlist's catalog isn't a folder")
 	}
-	u, err := url.Parse(*catalogs[i].SourceUri)
-	if err != nil {
-		return "", errors.Wrap(err, "folder")
-	}
-	return uriPath(u), nil
+	return URIPath(*catalogs[i].SourceUri)
 }
 
 // ! A block is a playlist entry: the comments above it, its line, and after it any blocks for files the

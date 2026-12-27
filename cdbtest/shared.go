@@ -108,7 +108,7 @@ func share(ctx context.Context, db *sql.DB, want []Track) error {
 		name := filepath.Base(t.File)
 		exec(`UPDATE tracks SET artist_uuid = nullif(?, ''), color = nullif(?, ''), comment = ?, genre = nullif(?, ''), rating = ?, record_label = nullif(?, ''),
 			remixer_uuid = nullif(?, ''), title = ?, track_number = ?, year = ? WHERE file_name = ?`,
-			artist[t.Artist], t.Color, t.Comment, t.Genre, t.Rating, t.Label, artist[t.Remixer], t.Title, t.Number, t.Year, name)
+			artist[t.Artist], t.Color, t.Comment, t.Genre, t.Rating*cdb.RatingPerStar, t.Label, artist[t.Remixer], t.Title, t.Number, t.Year, name)
 		exec(`DELETE FROM cues WHERE analysis_uuid IN (SELECT a.uuid FROM analyses a JOIN tracks t ON t.uuid = a.track_uuid WHERE t.file_name = ?)`, name)
 		for i, c := range t.Cues {
 			kind, code, color := onelib.CueMemory, any(nil), any(c.Color)

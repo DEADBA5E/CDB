@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -23,6 +22,7 @@ import (
 	"github.com/tommyo123/mtag"
 
 	"github.com/DEADBA5E/CDB/internal/artwork"
+	"github.com/DEADBA5E/CDB/internal/convert"
 )
 
 const (
@@ -89,7 +89,7 @@ func newImporter(root string, c cdb.Catalog) *importer {
 
 func newCatalog(kind, file string) cdb.Catalog {
 	now := cdb.Now()
-	return cdb.Catalog{CreatedAt: &now, Kind: kind, Name: new(filepath.Base(file)), SourceUri: new(fileURI(file)), UpdatedAt: &now, Uuid: cdb.NewUUID()}
+	return cdb.Catalog{CreatedAt: &now, Kind: kind, Name: new(filepath.Base(file)), SourceUri: new(convert.FileURI(file, "")), UpdatedAt: &now, Uuid: cdb.NewUUID()}
 }
 
 func Read(ctx context.Context, root string) (cdb.Library, error) {
@@ -165,45 +165,45 @@ func (im *importer) read(file string) (cdb.CatalogTrack, []mtag.Picture, error) 
 		return cdb.CatalogTrack{}, nil, err
 	}
 	source := custom(f, "url", "\xa9url")
-	artist := text(strings.Join(values(f, f.Artist(), "artist"), ", "))
-	albumArtist := text(strings.Join(values(f, f.AlbumArtist(), "albumartist"), ", "))
-	title := text(f.Title())
+	artist := convert.Text(strings.Join(values(f, f.Artist(), "artist"), ", "))
+	albumArtist := convert.Text(strings.Join(values(f, f.AlbumArtist(), "albumartist"), ", "))
+	title := convert.Text(f.Title())
 	if title == nil {
 		title = new(strings.TrimSuffix(path.Base(rel), path.Ext(rel)))
 	}
 	ct := cdb.CatalogTrack{
 		AddedAt:          new(cdb.NewTime(st.ModTime())),
-		Album:            text(f.Album()),
+		Album:            convert.Text(f.Album()),
 		AlbumArtist:      albumArtist,
 		Artist:           artist,
 		AudioFingerprint: print,
 		Bpm100:           tempo(custom(f, "bpm", "tbpm", "tmpo")),
 		CatalogUuid:      im.catalog.Uuid,
-		Comment:          text(f.Comment()),
-		Composer:         text(f.Composer()),
-		DiscNumber:       positive(f.Disc()),
+		Comment:          convert.Text(f.Comment()),
+		Composer:         convert.Text(f.Composer()),
+		DiscNumber:       convert.Positive(int64(f.Disc())),
 		FileName:         new(path.Base(rel)),
 		FilePath:         &rel,
 		FileSize:         new(st.Size()),
-		FileUri:          new(fileURI(file)),
-		Genre:            text(f.Genre()),
-		Isrc:             text(custom(f, "isrc", "tsrc")),
+		FileUri:          new(convert.FileURI(file, "")),
+		Genre:            convert.Text(f.Genre()),
+		Isrc:             convert.Text(custom(f, "isrc", "tsrc")),
 		Key:              key(custom(f, "initialkey", "tkey")),
 		ObservedAt:       im.catalog.UpdatedAt,
 		Provider:         Provider,
-		RecordLabel:      text(f.Publisher()),
+		RecordLabel:      convert.Text(f.Publisher()),
 		ReleasedAt:       day(custom(f, "date", "tdrc", "\xa9day")),
 		Title:            title,
-		TrackNumber:      positive(f.Track()),
+		TrackNumber:      convert.Positive(int64(f.Track())),
 		Uuid:             cdb.NewUUID(),
-		Year:             positive(f.Year()),
+		Year:             convert.Positive(int64(f.Year())),
 	}
 	// ! mtag reports a core sample rate but no duration for streams it can't fully parse, such as HE-AAC.
 	if a := f.AudioProperties(); a.Duration > 0 {
-		ct.Bitrate = positive(a.Bitrate / 1000)
-		ct.Duration = positive(int(a.Duration.Round(time.Second) / time.Second))
-		ct.SampleDepth = positive(a.BitDepth)
-		ct.SampleRate = positive(a.SampleRate)
+		ct.Bitrate = convert.Positive(int64(a.Bitrate / 1000))
+		ct.Duration = convert.Positive(int64(a.Duration.Round(time.Second) / time.Second))
+		ct.SampleDepth = convert.Positive(int64(a.BitDepth))
+		ct.SampleRate = convert.Positive(int64(a.SampleRate))
 	}
 	if source != "" {
 		ids, err := json.Marshal(map[string]string{"url": source})
@@ -287,7 +287,7 @@ func (im *importer) cover(pictures []mtag.Picture) *cdb.ArtworkFile {
 	id := digest(p.Data)
 	art, ok := im.images[id]
 	if !ok {
-		data, mime := slices.Clone(p.Data), text(p.MIME)
+		data, mime := slices.Clone(p.Data), convert.Text(p.MIME)
 		if small, err := artwork.Fit(data, artwork.Medium); err == nil {
 			data, mime = small, new(artwork.MIME)
 		}
@@ -384,48 +384,5 @@ func day(s string) *cdb.Time {
 	return new(cdb.NewTime(t))
 }
 
-func positive(n int) *int64 {
-	if n <= 0 {
-		return nil
-	}
-	return new(int64(n))
-}
-
-func text(s string) *string {
-	if s = strings.TrimSpace(s); s == "" {
-		return nil
-	}
-	return &s
-}
-
-func orEmpty(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-func fileURI(p string) string {
-	p = filepath.ToSlash(p)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p
-	}
-	return (&url.URL{Path: p, Scheme: "file"}).String()
-}
-
 // ! URIPath is the file path of a file: URI as catalogs record it.
-func URIPath(uri string) (string, error) {
-	u, err := url.Parse(uri)
-	if err != nil {
-		return "", errors.Wrap(err, "folder")
-	}
-	return uriPath(u), nil
-}
-
-func uriPath(u *url.URL) string {
-	p := filepath.FromSlash(u.Path)
-	if rest := strings.TrimPrefix(p, string(filepath.Separator)); filepath.VolumeName(rest) != "" {
-		return rest
-	}
-	return p
-}
+func URIPath(uri string) (string, error) { return convert.URIPath(uri) }

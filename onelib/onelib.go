@@ -10,6 +10,7 @@ import (
 	"math"
 	"path"
 	"strings"
+	"syscall"
 	"time"
 
 	cdb "github.com/DEADBA5E/CDB/v2"
@@ -181,15 +182,19 @@ func fileType(p string) int64 {
 	return 0
 }
 
-func readFile(files fs.FS, p string) []byte {
-	if files == nil {
-		return nil
+// ! noFile are the errors of a path that can't lead to a file, unlike those of a drive that can't be read.
+var noFile = []error{fs.ErrInvalid, fs.ErrNotExist, syscall.EINVAL, syscall.EISDIR, syscall.ENAMETOOLONG, syscall.ENOTDIR}
+
+// ! readFile is nil for a file that isn't on the drive, or whose path is damaged.
+func readFile(files fs.FS, p string) ([]byte, error) {
+	if files == nil || !fs.ValidPath(p) {
+		return nil, nil
 	}
 	b, err := fs.ReadFile(files, p)
-	if err != nil {
-		return nil
+	if errors.IsAny(err, noFile...) {
+		return nil, nil
 	}
-	return b
+	return b, errors.Wrap(err, "onelib")
 }
 
 func sha(data []byte) *string {

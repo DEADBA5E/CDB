@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/DEADBA5E/CDB/cli"
 	"github.com/DEADBA5E/CDB/folder"
@@ -23,7 +25,7 @@ func New(stdout, stderr io.Writer) cli.Tool {
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
 		Commands: []cli.Command{t.importer(), t.migrate(), t.version()},
 		Name:     "cdb",
-		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, or a\nTraktor collection .nml (default: the current folder).",
+		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, a\nTraktor collection .nml, or a rekordbox USB drive (default: the current folder).",
 		Usage:    "[SRC]",
 	}
 }
@@ -34,23 +36,30 @@ func (t tool) importer() cli.Command {
 	var maps mapFlags
 	fl.Var(&maps, "map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\". A path no -map matches is\nlooked for as written, then below /Volumes/VOLUME")
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
-	verbose := fl.Bool("v", false, "list what an XML or .nml import skips, or imports without a file")
+	verbose := fl.Bool("v", false, "list what an import with -o skips, or imports without a file")
 	return cli.Command{
 		About: `Bring a library up to date with its music folder and the .m3u playlists in it, or import
-an iTunes or Music.app library from its XML export, or a Traktor collection from its .nml,
-into the library named by -o.
+an iTunes or Music.app library from its XML export, a Traktor collection from its .nml, or
+a rekordbox USB drive, into the library named by -o.
 
 A .cdb is updated in place. A folder uses the library in it or in a folder above it that
 covers it, or else gets a new main.cdb. An audio file outside a library gets a sidecar
 next to it, such as track.flac.cdb. Tracks whose file is gone are kept, and so are
-playlists made in the library. An XML export comes in once, into a library with no other
-tracks. Its track paths are relative to its iTunes folder, so keep the library there or
-next to a link to its media folder.
+playlists made in the library.
 
-A .nml comes in the same way, with its track paths relative to the folder of the library.
-Its paths are those of the machine that wrote it; use -map to say where the files are now.
-Tracks whose file is missing or outside that folder come in without one. An import that
-finds none of its files saves nothing, so it can run again with other maps.
+The libraries of other software come in once, into a library with no other tracks. The track
+paths of an XML export are relative to its iTunes folder, so keep the library there or next
+to a link to its media folder.
+
+The track paths of a .nml become relative to the folder of the library. The .nml has those
+of the machine that wrote it; use -map to say where the files are now. Tracks whose file is
+missing or outside that folder come in without one. An import that finds none of its files
+saves nothing, so it can run again with other maps.
+
+The track paths of a drive are relative to its top folder, so keep the library there. A drive
+is read from its OneLibrary, or from the export.pdb of older players if it has no other; give
+that file as SRC to choose it. To import a drive's files instead, give their folder, such as
+/Volumes/USB/Contents.
 
 With -analyze, the import is saved first, so the library can be used at once, and then
 "deadbea7 analyze -fill" adds what is missing track by track, replacing nothing. Run the
@@ -62,26 +71,35 @@ same command again to continue an analysis that was stopped.`,
 			if *out != "" && !source.IsLibrary(*out) {
 				return cli.UsageError("import: -o %s is not a .cdb", *out)
 			}
-			if len(args) == 1 && isNML(args[0]) {
-				if *out == "" {
-					return cli.UsageError("import: a .nml collection needs -o LIBRARY.cdb")
-				}
-				return t.traktor(ctx, args[0], *out, maps, *analyze, *verbose)
+			src := source.OrCurrent(args)[0]
+			o, err := originOf(src, *out, maps)
+			if err != nil {
+				return err
 			}
-			if len(maps) > 0 {
+			if len(maps) > 0 && !isNML(src) {
 				return cli.UsageError("import: -map is only for a .nml collection")
 			}
-			if len(args) == 1 && isXML(args[0]) {
-				if *out == "" {
-					return cli.UsageError("import: an XML export needs -o LIBRARY.cdb")
+			var music bool
+			if o != nil && o.drive && *out != "" {
+				if music, err = ofFolders(ctx, *out); err != nil {
+					return err
 				}
-				return t.itunes(ctx, args[0], *out, *analyze, *verbose)
+			}
+			if o != nil && *out != "" && !music {
+				return t.importOrigin(ctx, o, src, *out, *analyze, *verbose)
+			}
+			if o != nil && *out == "" {
+				if err := needsOut(ctx, o, src); err != nil {
+					return err
+				}
 			}
 			return t.sync(ctx, args, *out, *analyze)
 		},
-		Summary: "Bring a library up to date with its music folder, or an iTunes or Traktor library",
+		Summary: "Bring a library up to date with its music folder, or import one from other DJ software",
 	}
 }
+
+func isNML(path string) bool { return strings.EqualFold(filepath.Ext(path), ".nml") }
 
 // ! mapFlags gathers every -map of one run.
 type mapFlags []traktor.Map

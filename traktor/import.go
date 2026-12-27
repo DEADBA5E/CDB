@@ -2,10 +2,8 @@ package traktor
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"math"
-	"net/url"
 	"path"
 	"path/filepath"
 	"slices"
@@ -13,11 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/DEADBA5E/CDB/importer"
+	"github.com/DEADBA5E/CDB/internal/convert"
 	"github.com/DEADBA5E/CDB/internal/names"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
 )
 
 const (
@@ -42,17 +40,14 @@ const (
 // ! unnamed is the name Traktor gives a cue that has none.
 const unnamed = "n.n."
 
-var (
-	ErrHasTracks = errors.New("already has tracks")
-	ErrImported  = errors.New("already imported")
-	ErrNoFiles   = errors.New("no file found")
-)
+var ErrNoFiles = errors.New("no file found")
 
 // ! Skipped is what an import leaves out: entries keyed by skip reason, the playlist entries whose
 // ! track it left out or that name no entry, and smart playlists by name. It also lists the entries
 // ! it imported without a file, keyed by FileMissing or FileOutside. Playlist entries name their
-// ! playlist by its path, such as Sets/Friday.
+// ! playlist by its path, such as Sets/Friday. Cues has the entry of each cue that has no position.
 type Skipped struct {
+	Cues            []Entry
 	Entries         map[string][]SkippedEntry
 	NoFile          map[string][]SkippedEntry
 	PlaylistEntries []PlaylistEntry
@@ -71,69 +66,28 @@ type PlaylistEntry struct {
 	Reason   string
 }
 
-// ! Import saves the collection file into db, which must have no tracks yet, as a new catalog, and
-// ! reports what it left out. It reads only the collection, and looks up its files without opening them.
-// ! An entry whose file is missing or outside the library folder comes in without a file, as the
-// ! iTunes import brings in a track stored elsewhere.
-func Import(ctx context.Context, db *sql.DB, file string, opts Options) (cdb.Catalog, Skipped, error) {
-	if err := cdb.CheckWritable(ctx, db); err != nil {
-		return cdb.Catalog{}, Skipped{}, errors.Wrap(err, "traktor")
-	}
-	c, err := ReadFile(ctx, file)
-	if err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	lib, skipped, err := ToCDB(ctx, c, opts)
-	if err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := checkNew(ctx, db, lib.Catalogs[0], c.Path); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := checkEmpty(ctx, db, c.Path); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := checkFiles(lib, c.Path, opts); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := cdb.Save(ctx, db, lib); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	return lib.Catalogs[0], skipped, nil
+// ! Source is a Traktor collection. Read looks up its files without opening them, and an entry whose file is missing or
+// ! outside the library folder comes in without a file, as the iTunes import brings in a track stored elsewhere.
+type Source struct {
+	File    string
+	Options Options
 }
 
-func checkNew(ctx context.Context, db *sql.DB, c cdb.Catalog, nml string) error {
-	if c.SourceUri == nil {
-		return nil
-	}
-	var imported bool
-	err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM catalogs WHERE source_uri = ?)", *c.SourceUri).Scan(&imported)
+func (s Source) Read(ctx context.Context) (cdb.Library, importer.Report, error) {
+	c, err := ReadFile(ctx, s.File)
 	if err != nil {
-		return errors.Wrap(err, "traktor")
+		return cdb.Library{}, importer.Report{}, err
 	}
-	if !imported {
-		return nil
-	}
-	return errors.Newf("traktor: %s was %w into %s", nml, ErrImported, libraryFile(ctx, db))
+	lib, skipped, err := ToCDB(ctx, c, s.Options)
+	r := skipped.report()
+	r.Damaged = c.Coerced
+	return lib, r, err
 }
 
-// ! checkEmpty refuses a library that has tracks from another source: an import makes a track for each
-// ! of its files, so a file the library already has would be listed twice.
-func checkEmpty(ctx context.Context, db *sql.DB, nml string) error {
-	var tracks bool
-	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM tracks)").Scan(&tracks); err != nil {
-		return errors.Wrap(err, "traktor")
-	}
-	if !tracks {
-		return nil
-	}
-	return errors.Newf("traktor: %s %w from another source, which would be listed twice; import %s into a new library", libraryFile(ctx, db), ErrHasTracks, nml)
-}
-
-// ! checkFiles refuses a collection none of whose files was found in the library folder, which comes
+// ! Check refuses a collection none of whose files was found in the library folder, which comes
 // ! from maps that don't say where the files are now; the import can then run again with others. A
 // ! collection with no tracks comes in empty, as an iTunes export with none does.
-func checkFiles(lib cdb.Library, nml string, opts Options) error {
+func (s Source) Check(lib cdb.Library) error {
 	if len(lib.Tracks) == 0 {
 		return nil
 	}
@@ -142,23 +96,14 @@ func checkFiles(lib cdb.Library, nml string, opts Options) error {
 			return nil
 		}
 	}
-	root, _ := filepath.Abs(opts.Root)
-	return errors.Newf("traktor: %w for any entry of %s in %s; use -map to say where its files are now", ErrNoFiles, nml, root)
+	root, _ := filepath.Abs(s.Options.Root)
+	return errors.Newf("traktor: %w for any entry of %s in %s; use -map to say where its files are now", ErrNoFiles, s.File, root)
 }
 
-func libraryFile(ctx context.Context, db *sql.DB) string {
-	var file string
-	if err := db.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name='main'").Scan(&file); err != nil || file == "" {
-		return "this library"
-	}
-	return file
-}
-
-type importer struct {
-	albums   map[string]string
-	artists  map[string]string
+type builder struct {
 	catalog  cdb.Catalog
 	ctx      context.Context
+	entities *convert.Entities
 	files    map[string]string
 	keys     map[string]string
 	lib      cdb.Library
@@ -175,21 +120,19 @@ func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skippe
 	if err != nil {
 		return cdb.Library{}, Skipped{}, err
 	}
-	now := cdb.Now()
-	im := &importer{
-		albums:   map[string]string{},
-		artists:  map[string]string{},
-		catalog:  cdb.Catalog{CreatedAt: &now, Kind: CatalogKind, Name: new(catalogName(c.Path)), UpdatedAt: &now, Uuid: cdb.NewUUID()},
+	im := &builder{
+		catalog:  convert.NewCatalog(CatalogKind, catalogName(c.Path)),
 		ctx:      ctx,
 		files:    map[string]string{},
 		keys:     map[string]string{},
-		observed: timestamp(c.Modified),
+		observed: convert.Timestamp(c.Modified),
 		opts:     opts,
 		reasons:  map[string]string{},
 		skipped:  Skipped{Entries: map[string][]SkippedEntry{}, NoFile: map[string][]SkippedEntry{}},
 	}
+	im.entities = convert.NewEntities(&im.lib)
 	if c.Path != "" {
-		im.catalog.SourceUri = new(fileURI(c.Path))
+		im.catalog.SourceUri = new(convert.FileURI(c.Path, ""))
 	}
 	im.lib.Catalogs = []cdb.Catalog{im.catalog}
 	for _, e := range c.Entries {
@@ -201,7 +144,8 @@ func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skippe
 		}
 	}
 	im.playlists(c.Playlists, nil, "")
-	im.lib.CatalogPlaylists = parentsFirst(im.lib.CatalogPlaylists)
+	im.lib.CatalogPlaylists = convert.Tree(im.lib.CatalogPlaylists)
+	convert.Number(im.lib.CatalogPlaylists)
 	return im.lib, im.skipped, nil
 }
 
@@ -237,14 +181,14 @@ func catalogName(file string) string {
 	return name
 }
 
-func (im *importer) skip(e Entry, file, reason string) {
+func (im *builder) skip(e Entry, file, reason string) {
 	im.skipped.Entries[reason] = append(im.skipped.Entries[reason], SkippedEntry{Entry: e, File: file})
 	if reason != SkipDuplicate {
 		im.reasons[names.Key(e.Location.Key())] = reason
 	}
 }
 
-func (im *importer) entry(e Entry) error {
+func (im *builder) entry(e Entry) error {
 	key := names.Key(e.Location.Key())
 	file := im.opts.Resolve(e.Location)
 	if file == "" {
@@ -278,37 +222,37 @@ func (im *importer) entry(e Entry) error {
 	}
 	bpm, camelot := bpm100(e.BPM), musicalKey(e)
 	ct := cdb.CatalogTrack{
-		AddedAt:     timestamp(e.ImportDate),
-		Album:       text(e.Album),
-		Artist:      text(e.Artist),
+		AddedAt:     convert.Timestamp(e.ImportDate),
+		Album:       convert.Text(e.Album),
+		Artist:      convert.Text(e.Artist),
 		Bitrate:     bitrate(e),
 		Bpm100:      bpm,
 		CatalogUuid: im.catalog.Uuid,
-		Comment:     text(e.Comment),
+		Comment:     convert.Text(e.Comment),
 		Duration:    duration(e.Playtime),
 		ExternalIds: new(string(ids)),
 		FileName:    new(path.Base(ctPath)),
 		FilePath:    &ctPath,
 		FileSize:    size,
-		FileUri:     new(fileURI(written)),
-		Genre:       text(e.Genre),
+		FileUri:     new(convert.FileURI(written, "")),
+		Genre:       convert.Text(e.Genre),
 		Key:         camelot,
 		ObservedAt:  im.observed,
-		PlayCount:   positive(e.PlayCount),
+		PlayCount:   convert.Positive(e.PlayCount),
 		Provider:    Provider,
-		Rating:      rating(e.Ranking),
-		RecordLabel: text(e.Label),
+		Rating:      convert.Rating(e.Ranking, bestRanking),
+		RecordLabel: convert.Text(e.Label),
 		ReleasedAt:  releaseDay(e.ReleaseDate),
-		Remixer:     text(e.Remixer),
-		Title:       text(e.Title),
-		TrackNumber: positive(e.TrackNumber),
+		Remixer:     convert.Text(e.Remixer),
+		Title:       convert.Text(e.Title),
+		TrackNumber: convert.Positive(e.TrackNumber),
 		Uuid:        cdb.NewUUID(),
 		Year:        year(e.ReleaseDate),
 	}
 	track := cdb.Track{
 		AddedAt:     ct.AddedAt,
-		AlbumUuid:   im.album(ct.Album, path.Dir(written)),
-		ArtistUuid:  im.artist(ct.Artist),
+		AlbumUuid:   im.entities.Album(ct.Album, nil, path.Dir(written)),
+		ArtistUuid:  im.entities.Artist(ct.Artist),
 		Bitrate:     ct.Bitrate,
 		Bpm100:      ct.Bpm100,
 		Comment:     ct.Comment,
@@ -320,7 +264,7 @@ func (im *importer) entry(e Entry) error {
 		Rating:      ct.Rating,
 		RecordLabel: ct.RecordLabel,
 		ReleasedAt:  ct.ReleasedAt,
-		RemixerUuid: im.artist(ct.Remixer),
+		RemixerUuid: im.entities.Artist(ct.Remixer),
 		Title:       ct.Title,
 		TrackNumber: ct.TrackNumber,
 		Uuid:        cdb.NewUUID(),
@@ -339,7 +283,7 @@ func (im *importer) entry(e Entry) error {
 	return im.analysis(e, track)
 }
 
-func (im *importer) analysis(e Entry, track cdb.Track) error {
+func (im *builder) analysis(e Entry, track cdb.Track) error {
 	cues, err := im.cues(e)
 	if err != nil {
 		return err
@@ -368,19 +312,23 @@ func (im *importer) analysis(e Entry, track cdb.Track) error {
 	return nil
 }
 
-func (im *importer) cues(e Entry) ([]cdb.Cue, error) {
+func (im *builder) cues(e Entry) ([]cdb.Cue, error) {
 	var out []cdb.Cue
 	for _, c := range e.Cues {
 		if err := im.ctx.Err(); err != nil {
 			return nil, err
 		}
 		hot := c.HotCue >= 0 && c.HotCue < hotCues
-		if c.Type == CueTypeGrid && !hot || !finite(c.Start) {
+		if !finite(c.Start) {
+			im.skipped.Cues = append(im.skipped.Cues, e)
+			continue
+		}
+		if c.Type == CueTypeGrid && !hot {
 			continue
 		}
 		cue := cdb.Cue{CueIndex: int64(len(out)), Kind: new(CueMemory), Source: new(Provider), TimeMs: new(ms(c.Start))}
 		if c.Name != unnamed {
-			cue.Comment = text(c.Name)
+			cue.Comment = convert.Text(c.Name)
 		}
 		if hot {
 			cue.HotCue, cue.Kind = new(cdb.HotCueNumber(c.HotCue+1)), new(CueHot)
@@ -413,7 +361,7 @@ const maxGridSeconds = 15 * 60 * 60
 // ! grid is the beat grid the grid markers give at the entry's tempo, from the start of the track to its
 // ! end. Each marker is a downbeat and starts the grid again from there. A marker more than a bar
 // ! before the start or after the end is ignored.
-func (im *importer) grid(e Entry) ([]cdb.Beat, error) {
+func (im *builder) grid(e Entry) ([]cdb.Beat, error) {
 	bpm := bpm100(e.BPM)
 	if bpm == nil || *bpm > math.MaxUint16 || duration(e.Playtime) == nil || e.Playtime > maxGridSeconds {
 		return nil, nil
@@ -497,10 +445,8 @@ func openKey(s string) (string, bool) {
 	return "", false
 }
 
-// ! rating turns Traktor's ranking, 0 to 255 with 51 a star, into iTunes' 0 to 100 with 20 a star.
-func rating(ranking int64) *int64 {
-	return positive((min(ranking, 255)*100 + 127) / 255)
-}
+// ! bestRanking is five stars.
+const bestRanking = 255
 
 // ! lossy are the formats whose bitrate can't be above a CD's 1411 kbps. Traktor writes 2822 kbps
 // ! for many AAC files.
@@ -509,7 +455,7 @@ var lossy = []string{".aac", ".m4a", ".mp3", ".mp4", ".ogg", ".opus", ".wma"}
 const cdKbps = 1411
 
 func bitrate(e Entry) *int64 {
-	kbps := positive((e.Bitrate + 500) / 1000)
+	kbps := convert.Positive((e.Bitrate + 500) / 1000)
 	if kbps != nil && *kbps > cdKbps && slices.Contains(lossy, strings.ToLower(path.Ext(e.Location.File))) {
 		return nil
 	}
@@ -520,14 +466,14 @@ func bpm100(bpm float64) *int64 {
 	if !finite(bpm) || bpm*100 > math.MaxInt32 {
 		return nil
 	}
-	return positive(int64(math.Round(bpm * 100)))
+	return convert.Positive(int64(math.Round(bpm * 100)))
 }
 
 func duration(seconds float64) *int64 {
 	if !finite(seconds) || seconds > math.MaxInt32 {
 		return nil
 	}
-	return positive(int64(math.Round(seconds)))
+	return convert.Positive(int64(math.Round(seconds)))
 }
 
 func finite(f float64) bool {
@@ -538,38 +484,7 @@ func ms(t float64) int64 {
 	return max(0, int64(math.Round(min(t, math.MaxInt32))))
 }
 
-func (im *importer) artist(name *string) *string {
-	if name == nil {
-		return nil
-	}
-	k := cases.Fold().String(norm.NFC.String(*name))
-	uuid, ok := im.artists[k]
-	if !ok {
-		uuid = cdb.NewUUID()
-		im.artists[k] = uuid
-		im.lib.Artists = append(im.lib.Artists, cdb.Artist{Name: name, Uuid: uuid})
-	}
-	return &uuid
-}
-
-// ! album groups tracks by album name and the folder the collection names, since Traktor keeps no
-// ! album artist.
-func (im *importer) album(name *string, dir string) *string {
-	if name == nil {
-		return nil
-	}
-	k := dir + "\x00" + *name
-	uuid, ok := im.albums[k]
-	if !ok {
-		uuid = cdb.NewUUID()
-		im.albums[k] = uuid
-		im.lib.Albums = append(im.lib.Albums, cdb.Album{Name: name, Uuid: uuid})
-	}
-	return &uuid
-}
-
-func (im *importer) playlists(nodes []Node, parent *string, folder string) {
-	var position int64
+func (im *builder) playlists(nodes []Node, parent *string, folder string) {
 	for _, n := range nodes {
 		name := n.Name
 		if folder != "" {
@@ -593,8 +508,6 @@ func (im *importer) playlists(nodes []Node, parent *string, folder string) {
 			}
 			entries = append(entries, cdb.CatalogPlaylistTrack{CatalogTrackUuid: ct, CatalogUuid: im.catalog.Uuid, PlaylistUuid: cp.Uuid, Position: int64(len(entries) + 1)})
 		}
-		position++
-		cp.Position = position
 		im.lib.CatalogPlaylists = append(im.lib.CatalogPlaylists, cp)
 		im.lib.CatalogPlaylistTracks = append(im.lib.CatalogPlaylistTracks, entries...)
 		if n.Kind == NodeFolder {
@@ -603,70 +516,17 @@ func (im *importer) playlists(nodes []Node, parent *string, folder string) {
 	}
 }
 
-func parentsFirst(nodes []cdb.CatalogPlaylist) []cdb.CatalogPlaylist {
-	children := map[string][]cdb.CatalogPlaylist{}
-	for _, p := range nodes {
-		children[orEmpty(p.ParentUuid)] = append(children[orEmpty(p.ParentUuid)], p)
-	}
-	out := make([]cdb.CatalogPlaylist, 0, len(nodes))
-	var walk func(parent string)
-	walk = func(parent string) {
-		for _, p := range children[parent] {
-			out = append(out, p)
-			walk(p.Uuid)
-		}
-	}
-	walk("")
-	return out
-}
-
-func timestamp(t time.Time) *cdb.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return new(cdb.NewTime(t))
-}
-
 // ! releaseDay leaves out January 1, which Traktor writes for a release it knows only the year of.
 func releaseDay(t time.Time) *cdb.Time {
 	if t.IsZero() || t.Month() == time.January && t.Day() == 1 {
 		return nil
 	}
-	return timestamp(t)
+	return convert.Timestamp(t)
 }
 
 func year(t time.Time) *int64 {
 	if t.IsZero() {
 		return nil
 	}
-	return positive(int64(t.Year()))
-}
-
-func positive(n int64) *int64 {
-	if n <= 0 {
-		return nil
-	}
-	return &n
-}
-
-func text(s string) *string {
-	if s = strings.TrimSpace(s); s == "" {
-		return nil
-	}
-	return &s
-}
-
-func orEmpty(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-func fileURI(p string) string {
-	p = filepath.ToSlash(p)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p
-	}
-	return (&url.URL{Path: p, Scheme: "file"}).String()
+	return convert.Positive(int64(t.Year()))
 }

@@ -8,6 +8,25 @@ import (
 )
 
 func TestRules(t *testing.T) {
+	t.Run("stars", func(t *testing.T) {
+		require.Zero(t, cdb.Stars(nil))
+		for _, tc := range []struct {
+			name         string
+			rating, want int64
+		}{
+			{name: "beyond five", rating: 1000, want: 5},
+			{name: "five", rating: 100, want: 5},
+			{name: "four of an older library", rating: 4, want: 4},
+			{name: "half", rating: 10, want: 1},
+			{name: "negative", rating: -20},
+			{name: "one", rating: 20, want: 1},
+			{name: "three and a half", rating: 70, want: 4},
+			{name: "unrated"},
+		} {
+			t.Run(tc.name, func(t *testing.T) { require.Equal(t, tc.want, cdb.Stars(&tc.rating)) })
+		}
+	})
+
 	t.Run("tempo and key", func(t *testing.T) {
 		tag := cdb.Track{Bpm100: new(int64(12000)), Key: new("8A")}
 		for _, tc := range []struct {

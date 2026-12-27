@@ -14,7 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/DEADBA5E/CDB/cdbtest"
+	"github.com/DEADBA5E/CDB/importer"
 	"github.com/DEADBA5E/CDB/pdb"
+	cdb "github.com/DEADBA5E/CDB/v2"
 )
 
 func tables(n int, title string) onelib.Tables {
@@ -390,6 +392,86 @@ func TestRead(t *testing.T) {
 				require.Error(t, err)
 			})
 		}
+	})
+}
+
+func TestSource(t *testing.T) {
+	const fixture = "../testdata/wired"
+	load := func(t *testing.T, src importer.Source) cdb.Library {
+		t.Helper()
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		_, report, err := importer.Import(t.Context(), db, src)
+		require.NoError(t, err)
+		require.Zero(t, report.Damaged)
+		lib, err := cdb.Load(t.Context(), db)
+		require.NoError(t, err)
+		return lib
+	}
+	t.Run("same as the OneLibrary beside it", func(t *testing.T) {
+		got, want := load(t, pdb.Source{Root: fixture}), load(t, onelib.Source{Root: fixture})
+		require.Equal(t, "DEADCATALOG", *got.Catalogs[1].Name)
+		require.Equal(t, pdb.CatalogKind, got.Catalogs[1].Kind)
+		require.True(t, strings.HasSuffix(*got.Catalogs[1].SourceUri, pdb.Path))
+		plain := func(lib cdb.Library) (any, []string) {
+			track, ct := lib.Tracks[0], lib.CatalogTracks[0]
+			track.AlbumUuid, track.ArtistUuid, track.Uuid = nil, nil, ""
+			ct.CatalogUuid, ct.ObservedAt, ct.TrackUuid, ct.Uuid = "", nil, "", ""
+			for i := range lib.Cues {
+				lib.Cues[i].AnalysisUuid = ""
+			}
+			var names []string
+			for _, p := range lib.CatalogPlaylists {
+				names = append(names, p.Name)
+			}
+			for _, f := range lib.AnalysisFiles {
+				names = append(names, *f.Path+" "+*f.Sha256)
+			}
+			for _, f := range lib.ArtworkFiles {
+				names = append(names, *f.Kind)
+			}
+			return []any{track, ct, lib.Cues, *lib.Artists[0].Name, *lib.Albums[0].Name, *lib.Analyses[0].Key, len(lib.CatalogPlaylistTracks)}, names
+		}
+		gotRows, gotNames := plain(got)
+		wantRows, wantNames := plain(want)
+		require.Equal(t, wantRows, gotRows)
+		require.Equal(t, wantNames, gotNames)
+	})
+	t.Run("damaged", func(t *testing.T) {
+		good, err := pdb.Build(tables(700, "x"))
+		require.NoError(t, err)
+		le := binary.LittleEndian
+		broken := append([]byte(nil), good...)
+		first := int(le.Uint32(broken[28+8:]))
+		second := int(le.Uint32(broken[4096*first+12:]))
+		le.PutUint32(broken[4096*second+12:], 0xffff)
+		part, err := pdb.ReadAll(broken)
+		require.NoError(t, err)
+		require.Less(t, len(part.Tables["content"].Rows), 700, "players show what is left")
+		root := t.TempDir()
+		file := filepath.Join(root, filepath.FromSlash(pdb.Path))
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o755))
+		require.NoError(t, os.WriteFile(file, broken, 0o644))
+		_, _, err = pdb.Source{Root: root}.Read(t.Context())
+		require.ErrorContains(t, err, "has no page")
+		require.NoError(t, os.WriteFile(file, good, 0o644))
+		lib, _, err := pdb.Source{Root: root}.Read(t.Context())
+		require.NoError(t, err)
+		require.Len(t, lib.Tracks, 700)
+		row := bytes.LastIndex(good, []byte("/\x00C\x00o\x00n\x00t\x00e\x00n\x00t\x00s\x00"))
+		require.Positive(t, row)
+		le.PutUint16(good[row-3:], 0xffff)
+		require.NoError(t, os.WriteFile(file, good, 0o644))
+		lib, report, err := pdb.Source{Root: root}.Read(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, 1, report.Damaged)
+		require.Nil(t, lib.Tracks[699].FilePath)
+		require.NotNil(t, lib.Tracks[698].FilePath)
+	})
+	t.Run("no database", func(t *testing.T) {
+		_, _, err := pdb.Source{Root: t.TempDir()}.Read(t.Context())
+		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 }
 

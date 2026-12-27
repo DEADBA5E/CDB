@@ -122,6 +122,17 @@ github.com/DEADBA5E/CDB/folder_test
     reordered in the library
     reordered then a file arrives
     version 1 library
+github.com/DEADBA5E/CDB/importer_test
+  TestImport
+    no catalog
+    nothing saved
+    refused by the source
+  TestSources
+    source
+      OneLibrary
+      PDB
+      Traktor
+      iTunes
 github.com/DEADBA5E/CDB/internal/artwork_test
   TestFit
     formats
@@ -166,6 +177,17 @@ github.com/DEADBA5E/CDB/internal/command
     long lines
     rejects
     without deadbea7
+  TestImportDrive
+    analyze
+    databases
+      both
+      only an export.pdb
+      the OneLibrary by name
+      the export.pdb by name
+    drive with a library of its music
+    drive with several libraries
+    empty library on the drive
+    rejects
   TestImportSkipped
     nothing skipped
     summary
@@ -189,6 +211,17 @@ github.com/DEADBA5E/CDB/internal/command
     major version
     minor version
     wrong use of -o
+github.com/DEADBA5E/CDB/internal/convert
+  TestRating
+    out of 100
+      beyond five stars
+      half stars
+      less than half a star
+      negative
+      none
+      whole stars
+  TestURI
+    round trip
 github.com/DEADBA5E/CDB/internal/names_test
   TestBelow
     paths
@@ -359,7 +392,24 @@ github.com/DEADBA5E/CDB/onelib_test
       only the old sections
     the cue table goes first
     two tracks with the same files [slow]
+  TestDamaged
+    cues
+    entries
+    playlists
+    ratings
+    report
+    unknown numbers
+  TestDrivePaths
+    damaged
+      below a file
+      folder
+      missing
+      null byte
+      outside the drive
+      too long
+    unreadable drive
   TestImport
+    catalog
     version 1 library
   TestNative
     files
@@ -409,6 +459,10 @@ github.com/DEADBA5E/CDB/pdb_test
   TestRetag
     follows tracks
     rejects other files
+  TestSource
+    damaged
+    no database
+    same as the OneLibrary beside it
 github.com/DEADBA5E/CDB/source
   TestResolve
     empty-folder-gone
@@ -467,6 +521,11 @@ github.com/DEADBA5E/CDB/traktor_test
     out of range
       huge slot
       slot 8
+  TestDamagedCues
+    no position
+      empty
+      missing
+      unreadable
   TestDamagedGrid
     canceled
       while laying the grid
@@ -786,6 +845,15 @@ github.com/DEADBA5E/CDB/v2_test
   TestRules
     hot cue colors
     hot cues
+    stars
+      beyond five
+      five
+      four of an older library
+      half
+      negative
+      one
+      three and a half
+      unrated
     tempo and key
       analysis
       analysis without a key

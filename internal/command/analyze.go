@@ -3,18 +3,16 @@ package command
 import (
 	"bufio"
 	"context"
-	"database/sql"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/DEADBA5E/CDB/cli"
-	"github.com/DEADBA5E/CDB/itunes"
+	"github.com/DEADBA5E/CDB/importer"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 )
@@ -28,28 +26,17 @@ const (
 
 var analyzed = regexp.MustCompile(`^\s+\S+ (\d+)/(\d+) `)
 
-func isXML(path string) bool { return strings.EqualFold(filepath.Ext(path), ".xml") }
-
-func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool) error {
-	var skipped itunes.Skipped
-	return t.importFile(ctx, xml, out, analyze, itunes.ErrImported, "keep the library in the iTunes folder or next to a link to its media folder", func(db *sql.DB) (c cdb.Catalog, err error) {
-		c, skipped, err = itunes.Import(ctx, db, xml)
-		return c, err
-	}, func() { t.skipped(skipped, verbose) })
-}
-
-// ! importFile saves a library export into out as a new catalog with imp, and then reports what it
-// ! skipped and analyzes the library. A library made for an import that fails is removed. keep says
-// ! where to keep the library when none of its track files can be found to analyze.
-func (t tool) importFile(ctx context.Context, src, out string, analyze bool, imported error, keep string, imp func(*sql.DB) (cdb.Catalog, error), report func()) error {
+// ! importOrigin saves a library of other software into out as a new catalog, and then reports what it skipped and
+// ! analyzes the library. A library made for an import that fails is removed.
+func (t tool) importOrigin(ctx context.Context, o *origin, src, out string, analyze, verbose bool) error {
 	_, statErr := os.Stat(out)
 	db, err := cdb.Open(ctx, out)
 	if err != nil {
 		return err
 	}
-	catalog, err := imp(db)
+	catalog, skipped, err := importer.Import(ctx, db, o.source)
 	switch {
-	case errors.Is(err, imported) && analyze:
+	case errors.Is(err, importer.ErrImported) && analyze:
 		fmt.Fprintf(t.out, "%s\n  already imported from %s\n", out, src)
 	case err != nil:
 		err = errors.CombineErrors(err, db.Close())
@@ -65,16 +52,16 @@ func (t tool) importFile(ctx context.Context, src, out string, analyze bool, imp
 			return errors.CombineErrors(err, db.Close())
 		}
 		fmt.Fprintf(t.out, "%s\n  %d tracks and %d playlists imported from %s\n", out, tracks, playlists, src)
-		report()
+		report(t.out, skipped, verbose)
 	}
 	reachable, err := filesUnder(ctx, db, filepath.Dir(out))
 	if err = errors.CombineErrors(err, db.Close()); err != nil || !analyze {
 		return err
 	}
 	if reachable {
-		keep = ""
+		return t.analyze(ctx, out, "")
 	}
-	return t.analyze(ctx, out, keep)
+	return t.analyze(ctx, out, o.keep)
 }
 
 // ! filesUnder looks for one track file that exists, so a library whose track paths lead nowhere is

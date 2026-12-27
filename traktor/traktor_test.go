@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DEADBA5E/CDB/importer"
 	"github.com/DEADBA5E/CDB/traktor"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
@@ -145,7 +146,9 @@ func TestRead(t *testing.T) {
 		require.Zero(t, e.Playtime)
 		require.Zero(t, e.BPM)
 		require.True(t, e.ImportDate.IsZero())
-		require.Equal(t, []traktor.Cue{{HotCue: -1}}, e.Cues)
+		require.Len(t, e.Cues, 1)
+		require.Equal(t, int64(-1), e.Cues[0].HotCue)
+		require.True(t, math.IsNaN(e.Cues[0].Start))
 		_, track := one(t, e)
 		require.Equal(t, "a\uFFFDb", *track.Title)
 	})
@@ -722,6 +725,24 @@ func TestNotANumber(t *testing.T) {
 	})
 }
 
+func TestDamagedCues(t *testing.T) {
+	t.Run("no position", func(t *testing.T) {
+		for _, tc := range []struct{ name, start string }{{name: "unreadable", start: `START="junk"`}, {name: "empty", start: `START=""`}, {name: "missing"}} {
+			t.Run(tc.name, func(t *testing.T) {
+				c, err := traktor.Read(t.Context(), strings.NewReader(`<NML VERSION="19"><COLLECTION><ENTRY TITLE="a"><LOCATION DIR="/:" FILE="a.mp3" VOLUME="HD"></LOCATION>`+
+					`<INFO PLAYTIME_FLOAT="4"></INFO><TEMPO BPM="120"></TEMPO><CUE_V2 TYPE="0" `+tc.start+` HOTCUE="0"></CUE_V2><CUE_V2 TYPE="4" `+tc.start+` HOTCUE="-1"></CUE_V2>`+
+					`<CUE_V2 TYPE="0" START="0" HOTCUE="1"></CUE_V2></ENTRY></COLLECTION></NML>`))
+				require.NoError(t, err)
+				lib, skipped := toCDB(t, c, traktor.Options{Root: t.TempDir()})
+				require.Len(t, lib.Cues, 1, "a cue at the start of the track stays")
+				require.Equal(t, int64(2), *lib.Cues[0].HotCue)
+				require.Empty(t, lib.BeatGrids)
+				require.Len(t, skipped.Cues, 2)
+			})
+		}
+	})
+}
+
 func TestArtists(t *testing.T) {
 	t.Run("case and normalization", func(t *testing.T) {
 		root := t.TempDir()
@@ -832,10 +853,11 @@ func TestImport(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer db.Close()
-		catalog, skipped, err := traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
+		catalog, report, err := importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: fixtureOptions(t)})
 		require.NoError(t, err)
 		require.Equal(t, traktor.CatalogKind, catalog.Kind)
-		require.Len(t, skipped.NoFile[traktor.FileMissing], 1)
+		require.Equal(t, []string{"1 missing file", "1 file outside the library folder"}, []string{report.NoFile[0].String(), report.NoFile[1].String()})
+		require.Equal(t, []string{"Sets/Friday: Macintosh HD/:Users/:dj/:Music/:never.mp3 (unknown)"}, report.Skipped[2].Items)
 		got, err := cdb.Load(t.Context(), db)
 		require.NoError(t, err)
 		require.Len(t, got.CatalogTracks, 5)
@@ -848,10 +870,10 @@ func TestImport(t *testing.T) {
 		require.NoError(t, err)
 		defer db.Close()
 		opts := fixtureOptions(t)
-		_, _, err = traktor.Import(t.Context(), db, fixture, opts)
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: opts})
 		require.NoError(t, err)
-		_, _, err = traktor.Import(t.Context(), db, fixture, opts)
-		require.ErrorIs(t, err, traktor.ErrImported)
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: opts})
+		require.ErrorIs(t, err, importer.ErrImported)
 	})
 	t.Run("copy into a second library", func(t *testing.T) {
 		data, err := os.ReadFile(fixture)
@@ -862,14 +884,14 @@ func TestImport(t *testing.T) {
 		first, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer first.Close()
-		_, _, err = traktor.Import(t.Context(), first, fixture, opts)
+		_, _, err = importer.Import(t.Context(), first, traktor.Source{File: fixture, Options: opts})
 		require.NoError(t, err)
-		_, _, err = traktor.Import(t.Context(), first, copied, opts)
-		require.ErrorIs(t, err, traktor.ErrHasTracks)
+		_, _, err = importer.Import(t.Context(), first, traktor.Source{File: copied, Options: opts})
+		require.ErrorIs(t, err, importer.ErrHasTracks)
 		second, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer second.Close()
-		catalog, _, err := traktor.Import(t.Context(), second, copied, opts)
+		catalog, _, err := importer.Import(t.Context(), second, traktor.Source{File: copied, Options: opts})
 		require.NoError(t, err)
 		require.True(t, strings.HasSuffix(*catalog.SourceUri, filepath.ToSlash(copied)), *catalog.SourceUri)
 		var tracks int
@@ -880,14 +902,14 @@ func TestImport(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer db.Close()
-		_, _, err = traktor.Import(t.Context(), db, fixture, traktor.Options{Root: t.TempDir()})
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: traktor.Options{Root: t.TempDir()}})
 		require.ErrorIs(t, err, traktor.ErrNoFiles)
 		require.ErrorContains(t, err, "use -map to say where its files are now")
 		var catalogs, tracks int
 		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT (SELECT count(*) FROM catalogs WHERE kind = ?), (SELECT count(*) FROM tracks)", traktor.CatalogKind).Scan(&catalogs, &tracks))
 		require.Zero(t, catalogs, "nothing is saved, so the import can run again")
 		require.Zero(t, tracks)
-		_, _, err = traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: fixtureOptions(t)})
 		require.NoError(t, err)
 	})
 	t.Run("empty collection", func(t *testing.T) {
@@ -896,7 +918,7 @@ func TestImport(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer db.Close()
-		catalog, _, err := traktor.Import(t.Context(), db, nml, traktor.Options{Root: t.TempDir()})
+		catalog, _, err := importer.Import(t.Context(), db, traktor.Source{File: nml, Options: traktor.Options{Root: t.TempDir()}})
 		require.NoError(t, err, "an empty collection comes in empty, as an iTunes export with no tracks does")
 		require.Equal(t, traktor.CatalogKind, catalog.Kind)
 	})
@@ -913,21 +935,21 @@ func TestImport(t *testing.T) {
 		defer db.Close()
 		_, err = db.ExecContext(t.Context(), "INSERT INTO tracks (uuid) VALUES (?)", cdb.NewUUID())
 		require.NoError(t, err)
-		_, _, err = traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
-		require.ErrorIs(t, err, traktor.ErrHasTracks)
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: fixtureOptions(t)})
+		require.ErrorIs(t, err, importer.ErrHasTracks)
 	})
 	t.Run("no library folder", func(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer db.Close()
-		_, _, err = traktor.Import(t.Context(), db, fixture, traktor.Options{})
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: fixture, Options: traktor.Options{}})
 		require.ErrorContains(t, err, "no library folder")
 	})
 	t.Run("missing collection", func(t *testing.T) {
 		db, err := cdb.OpenMemory(t.Context())
 		require.NoError(t, err)
 		defer db.Close()
-		_, _, err = traktor.Import(t.Context(), db, filepath.Join(t.TempDir(), "collection.nml"), fixtureOptions(t))
+		_, _, err = importer.Import(t.Context(), db, traktor.Source{File: filepath.Join(t.TempDir(), "collection.nml"), Options: fixtureOptions(t)})
 		require.ErrorIs(t, err, os.ErrNotExist)
 	})
 	t.Run("windows source", func(t *testing.T) {

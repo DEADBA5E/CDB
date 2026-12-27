@@ -7,6 +7,7 @@ import (
 	"testing/fstest"
 	"unicode/utf16"
 
+	"github.com/DEADBA5E/CDB/importer"
 	"github.com/DEADBA5E/CDB/onelib"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
@@ -92,7 +93,7 @@ func TestCues(t *testing.T) {
 		for name, b := range files {
 			disk[name] = &fstest.MapFile{Data: b}
 		}
-		lib, err := onelib.ToCDB(onelib.Tables{Tables: map[string]*onelib.Table{"content": {Rows: []onelib.Row{content}}, "cue": {Rows: table}}}, disk)
+		lib, _, err := onelib.ToCDB(t.Context(), onelib.Tables{Tables: map[string]*onelib.Table{"content": {Rows: []onelib.Row{content}}, "cue": {Rows: table}}}, disk)
 		require.NoError(t, err)
 		require.Len(t, lib.Analyses, 1)
 		for i := range lib.Cues {
@@ -150,14 +151,14 @@ func TestCues(t *testing.T) {
 			t.Run(tc.name, func(t *testing.T) {
 				t.Parallel()
 				db := open(t)
-				catalog, err := onelib.Import(t.Context(), db, fixture)
+				catalog, _, err := importer.Import(t.Context(), db, onelib.Source{Root: fixture})
 				require.NoError(t, err)
 				_, err = db.Exec(tc.change)
 				require.NoError(t, err)
 				out, tables := export(t, db, catalog.Uuid)
 				require.Len(t, tables.Tables["cue"].Rows, tc.table)
 				again := open(t)
-				_, err = onelib.Import(t.Context(), again, out)
+				_, _, err = importer.Import(t.Context(), again, onelib.Source{Root: out})
 				require.NoError(t, err)
 				cues := imported(t, again).Cues
 				require.Len(t, cues, 4)
@@ -181,7 +182,7 @@ func TestCues(t *testing.T) {
 		require.NoError(t, cdb.Save(t.Context(), db, lib))
 		out, _ := export(t, db, "")
 		again := open(t)
-		_, err := onelib.Import(t.Context(), again, out)
+		_, _, err := importer.Import(t.Context(), again, onelib.Source{Root: out})
 		require.NoError(t, err)
 		var times []int64
 		for _, c := range imported(t, again).Cues {

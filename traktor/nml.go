@@ -70,7 +70,7 @@ type Entry struct {
 	TrackNumber int64
 }
 
-// ! A Cue's Start and Len are in milliseconds. HotCue is the slot from 0, or -1 when it has none.
+// ! A Cue's Start and Len are in milliseconds, and Start is NaN when the collection has none. HotCue is the slot from 0, or -1 when it has none.
 type Cue struct {
 	HotCue int64
 	Len    float64
@@ -265,7 +265,7 @@ func (p *parser) entry(e xmlEntry) Entry {
 		if !ok {
 			hot = -1
 		}
-		out.Cues = append(out.Cues, Cue{HotCue: hot, Len: p.float(c.Len), Name: c.Name, Start: p.float(c.Start), Type: p.integer(c.Type)})
+		out.Cues = append(out.Cues, Cue{HotCue: hot, Len: p.float(c.Len), Name: c.Name, Start: p.position(c.Start), Type: p.integer(c.Type)})
 	}
 	return out
 }
@@ -296,6 +296,16 @@ func (p *parser) float(s string) float64 {
 	if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 		p.coerced++
 		return 0
+	}
+	return f
+}
+
+// ! position is not a number when it is missing or damaged, because 0 is the start of the track.
+func (p *parser) position(s string) float64 {
+	coerced := p.coerced
+	f := p.float(s)
+	if strings.TrimSpace(s) == "" || p.coerced != coerced {
+		return math.NaN()
 	}
 	return f
 }

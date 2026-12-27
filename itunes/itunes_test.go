@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DEADBA5E/CDB/importer"
 	"github.com/DEADBA5E/CDB/itunes"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
@@ -498,9 +499,12 @@ func TestImport(t *testing.T) {
 		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
 		require.NoError(t, err)
 		t.Cleanup(func() { db.Close() })
-		catalog, skipped, err := itunes.Import(t.Context(), db, fixture)
+		catalog, report, err := importer.Import(t.Context(), db, itunes.Source{File: fixture})
 		require.NoError(t, err)
-		require.Equal(t, read(t).Skipped(), skipped)
+		require.Equal(t, importer.Groups{
+			{Items: []string{"Episode 1 (/Users/dj/Music/iTunes Media/Podcasts/Episode 1.mp3)"}, Many: "podcasts", One: "podcast"},
+		}, report.Skipped[:1])
+		require.Len(t, report.Skipped, 7)
 		lib, err := cdb.Load(t.Context(), db)
 		require.NoError(t, err)
 		require.Len(t, lib.Catalogs, 2)
@@ -517,10 +521,10 @@ func TestImport(t *testing.T) {
 		db, err := cdb.Open(t.Context(), file)
 		require.NoError(t, err)
 		t.Cleanup(func() { db.Close() })
-		_, _, err = itunes.Import(t.Context(), db, fixture)
+		_, _, err = importer.Import(t.Context(), db, itunes.Source{File: fixture})
 		require.NoError(t, err)
-		_, _, err = itunes.Import(t.Context(), db, fixture)
-		require.ErrorIs(t, err, itunes.ErrImported)
+		_, _, err = importer.Import(t.Context(), db, itunes.Source{File: fixture})
+		require.ErrorIs(t, err, importer.ErrImported)
 		require.ErrorContains(t, err, "library.xml was already imported into ")
 		require.ErrorContains(t, err, "main.cdb")
 	})
@@ -536,11 +540,11 @@ func TestImport(t *testing.T) {
 		db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
 		require.NoError(t, err)
 		t.Cleanup(func() { db.Close() })
-		_, _, err = itunes.Import(t.Context(), db, fixture)
+		_, _, err = importer.Import(t.Context(), db, itunes.Source{File: fixture})
 		require.NoError(t, err)
 		for _, file := range []string{copied, linked} {
-			_, _, err = itunes.Import(t.Context(), db, file)
-			require.ErrorIs(t, err, itunes.ErrImported, file)
+			_, _, err = importer.Import(t.Context(), db, itunes.Source{File: file})
+			require.ErrorIs(t, err, importer.ErrImported, file)
 		}
 		var catalogs int
 		require.NoError(t, db.QueryRowContext(t.Context(), "SELECT count(*) FROM catalogs").Scan(&catalogs))
@@ -553,8 +557,8 @@ func TestImport(t *testing.T) {
 		other, err := itunes.ToCDB(library([]itunes.Track{song(1)}))
 		require.NoError(t, err)
 		require.NoError(t, cdb.Save(t.Context(), db, other))
-		_, _, err = itunes.Import(t.Context(), db, fixture)
-		require.ErrorIs(t, err, itunes.ErrHasTracks)
+		_, _, err = importer.Import(t.Context(), db, itunes.Source{File: fixture})
+		require.ErrorIs(t, err, importer.ErrHasTracks)
 		require.ErrorContains(t, err, "main.cdb already has tracks from another source")
 		require.ErrorContains(t, err, "library.xml into a new library")
 		var tracks int

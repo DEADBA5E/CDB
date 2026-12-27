@@ -2,121 +2,43 @@ package itunes
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
-	"net/url"
 	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
+	"github.com/DEADBA5E/CDB/importer"
+	"github.com/DEADBA5E/CDB/internal/convert"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
-	"golang.org/x/text/cases"
-	"golang.org/x/text/unicode/norm"
 )
 
-var (
-	ErrHasTracks = errors.New("already has tracks")
-	ErrImported  = errors.New("already imported")
-)
+// ! Source is an iTunes or Music.app library, from its XML export.
+type Source struct{ File string }
 
-// ! Import saves the library file into db, which must have no tracks yet, as a new catalog, and reports
-// ! what it left out.
-func Import(ctx context.Context, db *sql.DB, file string) (cdb.Catalog, Skipped, error) {
-	if err := cdb.CheckWritable(ctx, db); err != nil {
-		return cdb.Catalog{}, Skipped{}, errors.Wrap(err, "itunes")
-	}
-	l, err := ReadFile(ctx, file)
+func (s Source) Read(ctx context.Context) (cdb.Library, importer.Report, error) {
+	l, err := ReadFile(ctx, s.File)
 	if err != nil {
-		return cdb.Catalog{}, Skipped{}, err
+		return cdb.Library{}, importer.Report{}, err
 	}
 	lib, err := ToCDB(l)
-	if err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := checkNew(ctx, db, lib.Catalogs[0], l.Path); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := checkEmpty(ctx, db, l.Path); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	if err := cdb.Save(ctx, db, lib); err != nil {
-		return cdb.Catalog{}, Skipped{}, err
-	}
-	return lib.Catalogs[0], l.Skipped(), nil
+	return lib, l.report(), err
 }
 
-func checkNew(ctx context.Context, db *sql.DB, c cdb.Catalog, xml string) error {
-	if c.SourceUri == nil {
-		return nil
-	}
-	path, id, _ := strings.Cut(*c.SourceUri, "#")
-	rows, err := db.QueryContext(ctx, "SELECT kind, source_uri FROM catalogs WHERE source_uri IS NOT NULL")
-	if err != nil {
-		return errors.Wrap(err, "itunes")
-	}
-	defer rows.Close()
-	var imported bool
-	for rows.Next() && !imported {
-		var kind, uri string
-		if err := rows.Scan(&kind, &uri); err != nil {
-			return errors.Wrap(err, "itunes")
-		}
-		p, i, _ := strings.Cut(uri, "#")
-		imported = p == path || kind == CatalogKind && id != "" && i == id
-	}
-	if err := rows.Err(); err != nil {
-		return errors.Wrap(err, "itunes")
-	}
-	if !imported {
-		return nil
-	}
-	return errors.Newf("itunes: %s was %w into %s", xml, ErrImported, libraryFile(ctx, db))
-}
-
-// ! checkEmpty refuses a library that has tracks from another source: an import makes a track for each
-// ! of its files, so a file the library already has would be listed twice.
-func checkEmpty(ctx context.Context, db *sql.DB, xml string) error {
-	var tracks bool
-	if err := db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM tracks)").Scan(&tracks); err != nil {
-		return errors.Wrap(err, "itunes")
-	}
-	if !tracks {
-		return nil
-	}
-	return errors.Newf("itunes: %s %w from another source, which would be listed twice; import %s into a new library", libraryFile(ctx, db), ErrHasTracks, xml)
-}
-
-func libraryFile(ctx context.Context, db *sql.DB) string {
-	var file string
-	if err := db.QueryRowContext(ctx, "SELECT file FROM pragma_database_list WHERE name='main'").Scan(&file); err != nil || file == "" {
-		return "this library"
-	}
-	return file
-}
-
-type importer struct {
-	albums        map[string]string
-	artists       map[string]string
+type builder struct {
 	catalog       cdb.Catalog
 	catalogTracks map[int64]string
+	entities      *convert.Entities
 	lib           cdb.Library
 	observed      *cdb.Time
 }
 
 func ToCDB(l Library) (cdb.Library, error) {
-	now := cdb.Now()
-	im := &importer{
-		albums:        map[string]string{},
-		artists:       map[string]string{},
-		catalog:       cdb.Catalog{CreatedAt: &now, Kind: CatalogKind, Name: new(catalogName(l.Path)), UpdatedAt: &now, Uuid: cdb.NewUUID()},
-		catalogTracks: map[int64]string{},
-		observed:      timestamp(l.Date),
-	}
+	im := &builder{catalog: convert.NewCatalog(CatalogKind, catalogName(l.Path)), catalogTracks: map[int64]string{}, observed: convert.Timestamp(l.Date)}
+	im.entities = convert.NewEntities(&im.lib)
 	if l.Path != "" {
-		im.catalog.SourceUri = new(sourceURI(l.Path, l.PersistentID))
+		im.catalog.SourceUri = new(convert.FileURI(l.Path, l.PersistentID))
 	}
 	im.lib.Catalogs = []cdb.Catalog{im.catalog}
 	for _, t := range l.Tracks {
@@ -131,6 +53,9 @@ func ToCDB(l Library) (cdb.Library, error) {
 	return im.lib, nil
 }
 
+// ! bestRating is five stars.
+const bestRating = 100
+
 func catalogName(file string) string {
 	if file == "" {
 		return "iTunes Library"
@@ -139,51 +64,51 @@ func catalogName(file string) string {
 	return strings.TrimSuffix(base, filepath.Ext(base))
 }
 
-func (im *importer) track(t Track, rel string) error {
+func (im *builder) track(t Track, rel string) error {
 	filePath := t.FilePath()
 	ids, err := json.Marshal(map[string]any{"persistent_id": t.PersistentID, "track_id": t.ID})
 	if err != nil {
 		return errors.Wrap(err, "itunes: external ids")
 	}
 	ct := cdb.CatalogTrack{
-		AddedAt:     timestamp(t.DateAdded),
-		Album:       text(t.Album),
-		AlbumArtist: text(t.AlbumArtist),
-		Artist:      text(t.Artist),
-		Bitrate:     positive(t.BitRate),
-		Bpm100:      positive(t.BPM * 100),
+		AddedAt:     convert.Timestamp(t.DateAdded),
+		Album:       convert.Text(t.Album),
+		AlbumArtist: convert.Text(t.AlbumArtist),
+		Artist:      convert.Text(t.Artist),
+		Bitrate:     convert.Positive(t.BitRate),
+		Bpm100:      convert.Positive(t.BPM * 100),
 		CatalogUuid: im.catalog.Uuid,
-		Comment:     text(t.Comments),
-		Composer:    text(t.Composer),
-		DiscNumber:  positive(t.DiscNumber),
-		Duration:    positive((t.TotalTime + 500) / 1000),
+		Comment:     convert.Text(t.Comments),
+		Composer:    convert.Text(t.Composer),
+		DiscNumber:  convert.Positive(t.DiscNumber),
+		Duration:    convert.Positive((t.TotalTime + 500) / 1000),
 		ExternalIds: new(string(ids)),
 		FileName:    new(path.Base(filePath)),
 		FilePath:    &filePath,
-		FileSize:    positive(t.Size),
+		FileSize:    convert.Positive(t.Size),
 		FileUri:     &t.Location,
-		Genre:       text(t.Genre),
+		Genre:       convert.Text(t.Genre),
 		ObservedAt:  im.observed,
-		PlayCount:   positive(t.PlayCount),
+		PlayCount:   convert.Positive(t.PlayCount),
 		Provider:    Provider,
-		ReleasedAt:  day(t.ReleaseDate),
-		SampleRate:  positive(t.SampleRate),
-		Title:       text(t.Name),
-		TrackNumber: positive(t.TrackNumber),
+		ReleasedAt:  convert.Day(t.ReleaseDate),
+		SampleRate:  convert.Positive(t.SampleRate),
+		Title:       convert.Text(t.Name),
+		TrackNumber: convert.Positive(t.TrackNumber),
 		Uuid:        cdb.NewUUID(),
-		Year:        positive(t.Year),
+		Year:        convert.Positive(t.Year),
 	}
 	if !t.RatingComputed {
-		ct.Rating = positive(t.Rating)
+		ct.Rating = convert.Rating(t.Rating, bestRating)
 	}
 	track := cdb.Track{
 		AddedAt:      ct.AddedAt,
-		AlbumUuid:    im.album(ct.Album, ct.AlbumArtist, path.Dir(filePath)),
-		ArtistUuid:   im.artist(ct.Artist),
+		AlbumUuid:    im.entities.Album(ct.Album, ct.AlbumArtist, path.Dir(filePath)),
+		ArtistUuid:   im.entities.Artist(ct.Artist),
 		Bitrate:      ct.Bitrate,
 		Bpm100:       ct.Bpm100,
 		Comment:      ct.Comment,
-		ComposerUuid: im.artist(ct.Composer),
+		ComposerUuid: im.entities.Artist(ct.Composer),
 		DiscNumber:   ct.DiscNumber,
 		Duration:     ct.Duration,
 		FileSize:     ct.FileSize,
@@ -210,39 +135,7 @@ func (im *importer) track(t Track, rel string) error {
 	return nil
 }
 
-func (im *importer) artist(name *string) *string {
-	if name == nil {
-		return nil
-	}
-	k := cases.Fold().String(norm.NFC.String(*name))
-	uuid, ok := im.artists[k]
-	if !ok {
-		uuid = cdb.NewUUID()
-		im.artists[k] = uuid
-		im.lib.Artists = append(im.lib.Artists, cdb.Artist{Name: name, Uuid: uuid})
-	}
-	return &uuid
-}
-
-func (im *importer) album(name, artist *string, dir string) *string {
-	if name == nil {
-		return nil
-	}
-	artistUUID := im.artist(artist)
-	k := dir + "\x00" + *name
-	if artistUUID != nil {
-		k = *artistUUID + "\x00" + *name
-	}
-	uuid, ok := im.albums[k]
-	if !ok {
-		uuid = cdb.NewUUID()
-		im.albums[k] = uuid
-		im.lib.Albums = append(im.lib.Albums, cdb.Album{ArtistUuid: artistUUID, Name: name, Uuid: uuid})
-	}
-	return &uuid
-}
-
-func (im *importer) playlists(lists []Playlist) {
+func (im *builder) playlists(lists []Playlist) {
 	keys := playlistKeys(lists)
 	pids := map[string]int{}
 	for _, p := range lists {
@@ -265,11 +158,7 @@ func (im *importer) playlists(lists []Playlist) {
 			parents[keys[i]] = parent
 		}
 	}
-	for i := range lists {
-		breakCycle(keys[i], parents)
-	}
 	var nodes []cdb.CatalogPlaylist
-	positions := map[string]int64{}
 	for i, p := range lists {
 		uuid, ok := uuids[keys[i]]
 		if !ok {
@@ -282,8 +171,6 @@ func (im *importer) playlists(lists []Playlist) {
 		if parent, ok := parents[keys[i]]; ok {
 			cp.ParentUuid = new(uuids[parent])
 		}
-		positions[orEmpty(cp.ParentUuid)]++
-		cp.Position = positions[orEmpty(cp.ParentUuid)]
 		nodes = append(nodes, cp)
 		if p.Folder {
 			continue
@@ -298,7 +185,8 @@ func (im *importer) playlists(lists []Playlist) {
 			im.lib.CatalogPlaylistTracks = append(im.lib.CatalogPlaylistTracks, cdb.CatalogPlaylistTrack{CatalogTrackUuid: ct, CatalogUuid: im.catalog.Uuid, PlaylistUuid: uuid, Position: position})
 		}
 	}
-	im.lib.CatalogPlaylists = parentsFirst(nodes)
+	im.lib.CatalogPlaylists = convert.Tree(nodes)
+	convert.Number(im.lib.CatalogPlaylists)
 }
 
 // ! playlistKeys identifies each playlist by its persistent ID, or by its playlist ID or place in the
@@ -321,81 +209,4 @@ func playlistKeys(lists []Playlist) []string {
 		}
 	}
 	return keys
-}
-
-func breakCycle(key string, parents map[string]string) {
-	seen := map[string]bool{key: true}
-	for p := parents[key]; p != ""; p = parents[p] {
-		if p == key {
-			delete(parents, key)
-			return
-		}
-		if seen[p] {
-			return
-		}
-		seen[p] = true
-	}
-}
-
-func parentsFirst(nodes []cdb.CatalogPlaylist) []cdb.CatalogPlaylist {
-	children := map[string][]cdb.CatalogPlaylist{}
-	for _, p := range nodes {
-		children[orEmpty(p.ParentUuid)] = append(children[orEmpty(p.ParentUuid)], p)
-	}
-	out := make([]cdb.CatalogPlaylist, 0, len(nodes))
-	var walk func(parent string)
-	walk = func(parent string) {
-		for _, p := range children[parent] {
-			out = append(out, p)
-			walk(p.Uuid)
-		}
-	}
-	walk("")
-	return out
-}
-
-func day(t time.Time) *cdb.Time {
-	if t.IsZero() {
-		return nil
-	}
-	y, m, d := t.UTC().Date()
-	return new(cdb.NewTime(time.Date(y, m, d, 0, 0, 0, 0, time.UTC)))
-}
-
-func timestamp(t time.Time) *cdb.Time {
-	if t.IsZero() {
-		return nil
-	}
-	return new(cdb.NewTime(t))
-}
-
-func positive(n int64) *int64 {
-	if n <= 0 {
-		return nil
-	}
-	return &n
-}
-
-func text(s string) *string {
-	if s = strings.TrimSpace(s); s == "" {
-		return nil
-	}
-	return &s
-}
-
-func orEmpty(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}
-
-// ! sourceURI names the XML file, and the library in it by its persistent ID as the fragment, so a copy
-// ! or link of the same export is known as imported.
-func sourceURI(p, persistentID string) string {
-	p = filepath.ToSlash(p)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p
-	}
-	return (&url.URL{Fragment: persistentID, Path: p, Scheme: "file"}).String()
 }
