@@ -1,0 +1,24 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "712279236e8c269d943caa2d9cf945c1105f940e",
+  "cost_usd": 1.5268323000000001,
+  "findings": [
+    {
+      "file": "migrate/migrate.go",
+      "line": 111,
+      "message": "Version 2 is stricter than the version 1 schema and views, so some files v1.Open accepts can't be converted. Two pqt2_raw, pssi_raw or three_band_scales waveforms of one analysis collide on the analysis_files key (analysis_uuid, kind); a NULL catalogs.kind or non-JSON activities.dest_json also breaks a constraint. The whole conversion then fails with a raw SQLite error and there is no other upgrade path. Normalize or skip such rows, and test it; I can't tell how common they are in real files.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/migrate.go",
+      "line": 22,
+      "message": "The help promises a \"version 2 copy\", but V1ToV2 drops every activity_changes row. Neither the help, the command's output nor the commit message says so; only doc/spec.md does. Someone who deletes the version 1 file after converting loses the per-row change history without warning, so state it in the help or print it.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Splits the module into v1, v2 and migrate packages, adds additive minor versions with an explicit transactional upgrade, and adds \"cdb migrate\" and \"cdb version\". I found no blocking problem from reading the code (tests were not run); two points about the version 1 conversion are worth addressing.",
+  "tree": "c0dea1c7230f203e754df4e3283a2aabab198ec6",
+  "version": 1
+}
