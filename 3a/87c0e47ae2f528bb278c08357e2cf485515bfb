@@ -1,0 +1,24 @@
+{
+  "base": "aaa375e4766085f2b533f9ebf279271f85d104ba",
+  "commit": "33f2fa1aa905204c947f25a9d45c494a1511d08c",
+  "cost_usd": 0.3293784,
+  "findings": [
+    {
+      "file": "internal/command/pack.go",
+      "line": 53,
+      "message": "packFile still stats the file before and after packing when -vacuum is off, but only uses the sizes with -vacuum. A failing stat after a successful pack makes the command exit with an error over a number it never prints. Stat only when vacuum is set.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/pack.go",
+      "line": 68,
+      "message": "fileSize compares the unrounded value with 1024 but prints it with %.1f, so sizes just under a unit boundary (for example 1048575 bytes) print as \"1024.0 KB\" rather than \"1.0 MB\". Nothing tests this function's boundaries.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5",
+  "summary": "The change checks the size that packed waveform frames declare before decompressing them, rejects a PackWaveforms batch below 1, and has cdb pack print file sizes only with -vacuum. It is safe: the early size check rejects the same blobs the old post-decompression check did, and the new tests cover the hostile blob and both bad batch values.",
+  "tree": "3a87c0e47ae2f528bb278c08357e2cf485515bfb",
+  "version": 1
+}
