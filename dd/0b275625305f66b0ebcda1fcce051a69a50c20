@@ -1,0 +1,18 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "ca8571dfbe411e911f1fa4755839119d5e401dfd",
+  "cost_usd": 1.4946765000000002,
+  "findings": [
+    {
+      "file": "onelib/import.go",
+      "line": 183,
+      "message": "Drive ratings are only checked for being positive, so values above 5 are stored as they are. The commit message says earlier exports wrote iTunes and Traktor ratings of 20 to 100 to drives, so importing such a drive (OneLibrary or export.pdb) stores 80 in a column now specified as 1 to 5, and a new export passes it on again. Convert values above 5 with convert.Stars(rating, 100), or drop and report them, and add a test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Puts iTunes, Traktor, OneLibrary and export.pdb imports behind one importer.Source with shared rules, lets cdb import read rekordbox drives, and changes ratings to 1 to 5 stars. It looks safe from reading the code (I did not run the tests); the one gap is ratings on drives that older CDB versions exported.",
+  "tree": "dd0b275625305f66b0ebcda1fcce051a69a50c20",
+  "version": 1
+}
