@@ -1,24 +1,30 @@
 {
   "base": "bec7b3edc0f9c1329f2dc991c602e1c24992fdfa",
-  "commit": "09d581dd389005aefaee5bd61b95fa2a9180feb7",
-  "cost_usd": 0.555957,
+  "commit": "0b034c2518910b7b500acc68267b63ff6a411a7b",
+  "cost_usd": 0.8404229,
   "findings": [
     {
       "file": "internal/command/analyze.go",
-      "line": 23,
-      "message": "The install hint uses github.com/DEADBA5E/DEADBEA7, but README.md line 28 links deadbea7 at github.com/DEADBA5E/BEA7. I could not check which one exists; if the README is right, people without deadbea7 get an install command that fails. Make the two agree.",
+      "line": 56,
+      "message": "filesUnder runs on every XML import, but its result is only used with -analyze. When no track file exists under the library's folder, a plain import stats every track (slow on network volumes) and discards the answer, and a query error there fails an import that is already saved. Return after closing the db when analyze is false, and check only when analyzing.",
       "severity": "advice"
     },
     {
       "file": "internal/command/analyze.go",
-      "line": 56,
-      "message": "filesUnder runs even without -analyze, where its result is discarded. A plain XML import whose files aren't under the library folder stats every track for nothing, which can be slow on a network volume, and a query error or Ctrl-C there makes an already saved import exit 1. Call it only when analyze is set.",
+      "line": 88,
+      "message": "When -analyze is given but deadbea7 isn't installed, or no track files are reachable (line 92), the command prints a note to stderr and exits 0, which the help defines as success. A script can't tell that the analysis it asked for never ran. Return cli.ErrReported after the message, or document in the help that this case exits 0.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/analyze_test.go",
+      "line": 90,
+      "message": "No test checks that a failed XML import removes the library it just created (analyze.go:44). This case creates bad.cdb in an inline TempDir and never asserts that it is gone, so a regression that leaves an empty library behind would pass. Keep the path and assert require.NoFileExists.",
       "severity": "advice"
     }
   ],
   "reviewed": true,
   "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
-  "summary": "cdb import now accepts iTunes XML exports, reports what it skipped, and can run deadbea7 on the saved library with -analyze. I found no data-loss or correctness bug by reading the code (tests were not run); the points below are minor.",
+  "summary": "Lets cdb import read an iTunes/Music.app XML export into a library named by -o, and adds -analyze to run deadbea7 on the saved library. I found no data-loss or correctness bugs from reading the code (tests were not run); the findings are minor.",
   "tree": "981af1e70118223f6d4ce61309334f74f378a2ae",
   "version": 1
 }

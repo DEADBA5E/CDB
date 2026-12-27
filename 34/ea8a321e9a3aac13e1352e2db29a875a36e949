@@ -1,0 +1,36 @@
+{
+  "base": "0b034c2518910b7b500acc68267b63ff6a411a7b",
+  "commit": "c2bf6979f45d5a308a92054f96dd1e9ae94e1f69",
+  "cost_usd": 1.2281506,
+  "findings": [
+    {
+      "file": "source/tracks.go",
+      "line": 30,
+      "message": "Rows without a file_uri are skipped, but folder.Sync clears file_uri exactly when a file is gone. For such a track, rel is the track's own path or, if that is nil, its UUID, not the first row's path as the comment promises. Asked(rel) then rejects the UUID for any scoped folder, so the missing track can be dropped instead of reported. The \"gone\" test only covers a row that still has a file_uri.",
+      "severity": "advice"
+    },
+    {
+      "file": "pdb/read.go",
+      "line": 156,
+      "message": "decode builds its error with errors.Newf before any check, so each successfully read string formats a message and captures a stack trace. ReadAll decodes about ten strings per track, which adds needless work on large libraries. Create the error only on the failing paths.",
+      "severity": "advice"
+    },
+    {
+      "file": "anlz/cues.go",
+      "line": 146,
+      "message": "A hot_cue above 9 gets slot 0 from HotCueSlot, so FromCDB silently turns that hot cue into a memory cue in the analysis files. The OneLibrary export of the same cue keeps it as a hot cue (kind 12 in TestCueNumbers), so the two outputs disagree. Drop or report such cues, and add a test for it.",
+      "severity": "advice"
+    },
+    {
+      "file": "c2bf697",
+      "line": 0,
+      "message": "The commit combines the tempo, key and color rules, a PDB reader and writer, an analysis file rewriter, a public test library and source lookup in about 2,900 lines. The behavior change to existing OneLibrary imports and exports is hard to review or revert apart from the new packages. Splitting out the rules and onelib change would fix that.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds shared rules for tempo, key and hot cues, new pdb, anlz and cdbtest packages, and track lookup in source, and moves OneLibrary hot cue colors to color_code. I read the code but didn't run the tests, and found no blocking problems, only a lookup that differs from its comment and some smaller advice.",
+  "tree": "34ea8a321e9a3aac13e1352e2db29a875a36e949",
+  "version": 1
+}

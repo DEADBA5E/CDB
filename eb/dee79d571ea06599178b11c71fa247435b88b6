@@ -1,0 +1,42 @@
+{
+  "base": "0b034c2518910b7b500acc68267b63ff6a411a7b",
+  "commit": "1200ce4578587e4f07f599bc245a589bf8424c1e",
+  "cost_usd": 1.4680537,
+  "findings": [
+    {
+      "file": "source/tracks.go",
+      "line": 31,
+      "message": "Audio takes rel from the first row that has a path, whichever candidate file is found. A track with an iTunes row (file_path \"/Volumes/Other/x.wav\" or \"iTunes Media/...\", which also has a file_uri) before its folder row returns the folder's file with the iTunes path. Asked(rel) then wrongly leaves out a track that was asked for. Keep each candidate's rel with it and return the one that matched; no test has more than one row.",
+      "severity": "blocking"
+    },
+    {
+      "file": "pdb/pdb.go",
+      "line": 238,
+      "message": "text(..., maxPath) silently cuts path and analysisDataFilePath at 1024 UTF-16 units. An ASCII path of 1025 or more still fits in a page after the cut, so Build succeeds with a path to a file that doesn't exist instead of returning the \"path of a track is too long\" error. Paths should be rejected, never shortened.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/export.go",
+      "line": 409,
+      "message": "HotCueSlot returns 0 for a hot_cue above 9, so such a cue is now exported with kind 0, as a memory cue that carries a hot cue palette code in colorTableIndex. Import accepts any kind above 0 and export used to write it back unchanged, so this silently turns hot cues into memory cues. Keep the original number or leave the cue out, and test it.",
+      "severity": "advice"
+    },
+    {
+      "file": "pdb/readall.go",
+      "line": 22,
+      "message": "ReadAll says it returns the whole library, but it omits isrc, isHotCueAutoLoadOn and isKuvoDeliverStatusOn, which Build writes and OneLibrary has columns for. Reading a PDB and building it again loses ISRCs and turns hot cue auto load off. Read these strings too, or document the omission.",
+      "severity": "advice"
+    },
+    {
+      "file": "source/tracks.go",
+      "line": 72,
+      "message": "Used calls slices.DeleteFunc on the caller's slice, which shifts its elements and zeroes the tail. A caller that passes lib.CatalogPlaylists and uses it afterwards sees reordered and blank playlists, though the doc comment reads like a pure filter. Build a new slice or clone first.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds the pdb, anlz and cdbtest packages plus shared player rules, and makes OneLibrary export use the selected analysis and hot cue color_code. It is mostly sound, but source.Audio can return a path that doesn't belong to the file it found. I read the code only and ran no tests.",
+  "tree": "ebdee79d571ea06599178b11c71fa247435b88b6",
+  "version": 1
+}

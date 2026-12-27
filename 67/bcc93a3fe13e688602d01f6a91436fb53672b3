@@ -1,0 +1,30 @@
+{
+  "base": "ba726115067608080a27ee421c79e8dbb3f6649b",
+  "commit": "95518ac30fa0af874f9265a9fdd494ae731e1c63",
+  "cost_usd": 1.1724693,
+  "findings": [
+    {
+      "file": "traktor/import.go",
+      "line": 258,
+      "message": "Duplicates are keyed on the resolved path, but Resolve drops the volume when a file is not found. Two different tracks at the same path on different unmounted, unmapped disks (/:Music/:01.mp3 on DISK A and DISK B) both resolve to /Music/01.mp3. The second is skipped as a duplicate, losing its tags and cues, and its playlist entries point to the first track. Only dedupe by path when the file was found, or include the volume in the key; no test covers this.",
+      "severity": "blocking"
+    },
+    {
+      "file": "traktor/import.go",
+      "line": 407,
+      "message": "hotCueSlot reimplements cdb.HotCueNumber, which came in from main with this merge to be the shared rule for numbering hot cues. Use cdb.HotCueNumber(c.HotCue + 1) and drop the copy, so the numbering can't diverge between imports and exports.",
+      "severity": "advice"
+    },
+    {
+      "file": "traktor/import.go",
+      "line": 122,
+      "message": "checkEmpty, libraryFile, parentsFirst, the artist lookup, timestamp, positive, text and orEmpty are near-verbatim copies of those in itunes/import.go. This change already extracts names and xmlclean for both imports; these should move to a shared internal package too, or a fix to one import will miss the other.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds Traktor .nml import through `cdb import` with -map, and shares key parsing, name matching and XML cleaning with the other imports. It is mostly sound, but tracks that share a path on different unmounted disks are wrongly merged as duplicates, which loses data.",
+  "tree": "67bcc93a3fe13e688602d01f6a91436fb53672b3",
+  "version": 1
+}

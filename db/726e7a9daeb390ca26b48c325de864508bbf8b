@@ -1,0 +1,24 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "ff72eef4a318788d0df959cf51759b5728265150",
+  "cost_usd": 1.6474205,
+  "findings": [
+    {
+      "file": "internal/convert/convert.go",
+      "line": 190,
+      "message": "URIPath and FileURI copy folder.URIPath/uriPath and folder's fileURI, and Text, Positive and OrEmpty also have near copies in folder/folder.go. Catalog source URIs are now written and parsed by two implementations that can drift apart, such as on Windows volume handling. Have folder use internal/convert, which doesn't import folder, so there is no cycle.",
+      "severity": "advice"
+    },
+    {
+      "file": "ff72eef",
+      "line": 0,
+      "message": "The message lists the removed Import functions but not the other breaking Go API changes: onelib.ToCDB now also returns an importer.Report, and ErrImported and ErrHasTracks moved from itunes and traktor to importer. Callers that use these stop compiling with no hint in the release notes.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Puts iTunes, Traktor, OneLibrary and export.pdb behind one importer.Source with shared import rules, adds rekordbox drives to cdb import, and stores ratings as 1 to 5 stars. From reading the code (no tests were run) I found no blocking problems; two pieces of advice follow.",
+  "tree": "db726e7a9daeb390ca26b48c325de864508bbf8b",
+  "version": 1
+}

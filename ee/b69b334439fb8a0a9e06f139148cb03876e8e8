@@ -1,0 +1,18 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "d1bf9a504a9e148068972916e01dccabe7447b4c",
+  "cost_usd": 1.4565196999999999,
+  "findings": [
+    {
+      "file": "onelib/import.go",
+      "line": 98,
+      "message": "ToCDB takes no context, and its content loop reads up to three analysis files and two artwork files per track; pdb.Source.Read ignores its context entirely. cli.Main catches SIGINT with NotifyContext, so now that cdb import reads drives, Ctrl-C does nothing until every file has been read, which can be long on a large USB drive. Pass ctx to ToCDB and check ctx.Err() per track, as traktor.ToCDB does.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Puts the iTunes, Traktor, OneLibrary and export.pdb imports behind one importer.Source with shared rules, adds rekordbox drives to cdb import, and stores ratings as 1 to 5 stars. From reading the code (tests not run) I found no data-loss or correctness bug; the one gap is that a drive import can't be interrupted while it reads the drive's files.",
+  "tree": "eeb69b334439fb8a0a9e06f139148cb03876e8e8",
+  "version": 1
+}
