@@ -67,7 +67,7 @@ func ReadShape(ctx context.Context, db Queryer) (Shape, error) {
 		return nil, err
 	}
 	err = queryEach(ctx, db, shapeTables+`,x AS MATERIALIZED (SELECT name,sql FROM main.sqlite_schema WHERE type='index')
-SELECT t.name,i.name,i."unique",i.origin,i.partial,coalesce(x.sql,''),(SELECT group_concat(name,',') FROM pragma_index_info(i.name,'main')) FROM t JOIN pragma_index_list(t.name,'main') i JOIN x ON x.name=i.name`, func(rows *sql.Rows) error {
+SELECT t.name,i.name,i."unique",i.origin,i.partial,coalesce(x.sql,''),(SELECT coalesce(group_concat(coalesce(name,''),','),'') FROM pragma_index_info(i.name,'main')) FROM t JOIN pragma_index_list(t.name,'main') i JOIN x ON x.name=i.name`, func(rows *sql.Rows) error {
 		var name, index, origin, statement, columns string
 		var partial, unique int
 		if err := rows.Scan(&name, &index, &unique, &origin, &partial, &statement, &columns); err != nil {

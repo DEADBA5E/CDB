@@ -160,13 +160,44 @@ func TestMigrate(t *testing.T) {
 		}
 	})
 
-	t.Run("negative minor version", func(t *testing.T) {
+	t.Run("incomplete versions", func(t *testing.T) {
+		for _, tc := range []struct{ change, name, want string }{
+			{change: "UPDATE schema_versions SET minor = -5", name: "negative", want: "minor version -5"},
+			{change: "INSERT INTO schema_versions (applied_at, minor) VALUES ('', -1), ('', 3)", name: "negative in a gap", want: "minor version 3"},
+			{change: "INSERT INTO schema_versions (applied_at, minor) VALUES ('', 3)", name: "skipped", want: "minor version 3"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				db, path := baseline(t)
+				require.NoError(t, db.Close())
+				change(t, path, tc.change)
+				before := bytesOf(t, path)
+				require.ErrorContains(t, cdb.Migrate(t.Context(), path), tc.want)
+				_, err := cdb.OpenQuick(t.Context(), path)
+				require.ErrorContains(t, err, tc.want)
+				require.Equal(t, before, bytesOf(t, path))
+			})
+		}
+	})
+
+	t.Run("expression index", func(t *testing.T) {
 		db, path := baseline(t)
 		require.NoError(t, db.Close())
-		change(t, path, "UPDATE schema_versions SET minor = -5")
-		require.ErrorContains(t, cdb.Migrate(t.Context(), path), "minor version -5")
-		_, err := cdb.OpenQuick(t.Context(), path)
-		require.ErrorContains(t, err, "minor version -5")
+		change(t, path, "CREATE INDEX tracks_lower ON tracks(lower(title), uuid); CREATE INDEX tracks_upper ON tracks(upper(title))")
+		db, err := cdb.Open(t.Context(), path)
+		require.NoError(t, err)
+		require.NoError(t, db.Close())
+	})
+
+	t.Run("made by another program first", func(t *testing.T) {
+		path := released(t)
+		before := bytesOf(t, path)
+		db, err := sql.Open("sqlite", path)
+		require.NoError(t, err)
+		defer db.Close()
+		made, err := cdb.Create(t.Context(), db)
+		require.NoError(t, err)
+		require.False(t, made)
+		require.Equal(t, before, bytesOf(t, path))
 	})
 
 	t.Run("other files", func(t *testing.T) {

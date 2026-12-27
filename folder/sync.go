@@ -712,10 +712,10 @@ func setCover(ctx context.Context, tx *sql.Tx, track string, art *cdb.ArtworkFil
 	if err := tx.QueryRowContext(ctx, "SELECT coalesce(min(file_index) FILTER (WHERE provider=?), max(file_index)+1, 0) FROM artwork_files WHERE track_uuid=?", Provider, track).Scan(&index); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, "DELETE FROM artwork_files WHERE track_uuid=? AND provider=?", track, Provider); err != nil || art == nil {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM artwork_files WHERE track_uuid=? AND provider=? AND (? OR file_index<>?)", track, Provider, art == nil, index); err != nil || art == nil {
 		return err
 	}
 	file := *art
 	file.FileIndex, file.TrackUuid = index, track
-	return cdb.New(tx).InsertArtworkFile(ctx, cdb.InsertArtworkFileParams(file))
+	return cdb.New(tx).UpsertArtworkFile(ctx, cdb.UpsertArtworkFileParams(file))
 }

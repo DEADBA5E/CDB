@@ -60,12 +60,14 @@ func TestAdditive(t *testing.T) {
 			{name: "type change", up: fmt.Sprintf(rebuildArtists, "name BLOB, uuid TEXT NOT NULL PRIMARY KEY", "name, uuid"), want: []string{"column artists.name changed or missing", "rows changed"}},
 			{name: "not null without default", up: fmt.Sprintf(rebuildArtists, "name TEXT, uuid TEXT NOT NULL PRIMARY KEY, x TEXT NOT NULL", "name, uuid, ''"), want: []string{"new column artists.x is NOT NULL without a default", "older writer can't insert into artists"}},
 			{name: "unique index", up: "CREATE UNIQUE INDEX tracks_title ON tracks(title, uuid);", want: []string{"new unique or partial index tracks_title"}},
+			{name: "expression index", up: "CREATE INDEX tracks_mood ON tracks(json_extract(comment, '$.mood'));", want: []string{"new index tracks_mood is on an expression"}},
+			{name: "table without rowids", up: "CREATE TABLE notes (uuid TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID;", want: []string{"new table notes is WITHOUT ROWID"}},
 			{name: "trigger", up: "CREATE TRIGGER tracks_insert BEFORE INSERT ON tracks BEGIN SELECT RAISE(ABORT, 'no'); END;", want: []string{"new trigger tracks_insert", "older writer can't insert into tracks"}},
 			{name: "update", up: "UPDATE tracks SET title = 'changed';", want: []string{"rows changed", "data of tracks changed"}},
 			{name: "check in capitals", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NULL OR TITLE <> '');", want: []string{"added columns of tracks check existing column title"}},
 			{name: "check in backticks", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NULL OR `Title` <> '');", want: []string{"added columns of tracks check existing column title"}},
 			{name: "check on another column", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NULL OR track_number > 0);", want: []string{"added columns of tracks check existing column track_number"}},
-			{name: "records another version", up: "INSERT INTO schema_versions (applied_at, minor) VALUES ('2026-12-27T00:00:00.000Z', 99)", want: []string{"records version 2.99"}},
+			{name: "records another version", up: "INSERT INTO schema_versions (applied_at, minor) VALUES ('2026-12-27T00:00:00.000Z', 99)", want: []string{"cdb: schema_versions has minor version 99"}},
 			{name: "major version", up: "PRAGMA user_version = 3;", want: []string{"pragma user_version changed"}},
 			{name: "pragma", up: "PRAGMA application_id = 7;", want: []string{"pragma application_id changed"}},
 			{name: "restrictive foreign key", up: "CREATE TABLE notes (uuid TEXT PRIMARY KEY, track_uuid TEXT REFERENCES tracks(uuid));", want: []string{"foreign key of notes to tracks neither cascades nor sets null on delete"}},
@@ -133,9 +135,8 @@ func additiveProblems(ctx context.Context, prior []migration, next migration) ([
 	problems := before.compare(after)
 	major, minor, err := cdbfile.Version(ctx, conn)
 	if err != nil {
-		return nil, err
-	}
-	if minor != next.minor {
+		problems = append(problems, err.Error())
+	} else if minor != next.minor {
 		problems = append(problems, fmt.Sprintf("records version %d.%d, not %d.%d", major, minor, Major, next.minor))
 	}
 	if changesAfter-changesBefore != 1 {
@@ -271,6 +272,16 @@ func (before catalog) compare(after catalog) []string {
 		for _, name := range checked(inserted) {
 			if existing[name] {
 				problems = append(problems, "added columns of "+table+" check existing column "+name)
+			}
+		}
+	}
+	for _, table := range slices.Sorted(maps.Keys(after.tables)) {
+		if _, ok := before.tables[table]; !ok && strings.Split(after.tables[table], "|")[1] == "int64:1" {
+			problems = append(problems, "new table "+table+" is WITHOUT ROWID")
+		}
+		for index, shape := range after.indexes[table] {
+			if _, ok := before.indexes[table][index]; !ok && strings.Contains(shape, ":-2:") {
+				problems = append(problems, "new index "+index+" is on an expression")
 			}
 		}
 	}

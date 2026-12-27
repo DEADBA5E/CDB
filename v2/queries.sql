@@ -42,6 +42,11 @@ SELECT * FROM tracks ORDER BY rowid;
 INSERT INTO artwork_files (data, file_index, kind, mime, path, provider, sha256, track_uuid)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
+-- name: UpsertArtworkFile :exec
+INSERT INTO artwork_files (data, file_index, kind, mime, path, provider, sha256, track_uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (track_uuid, file_index) DO UPDATE SET data=excluded.data, kind=excluded.kind, mime=excluded.mime, path=excluded.path, provider=excluded.provider, sha256=excluded.sha256;
+
 -- name: ListArtworkFiles :many
 SELECT * FROM artwork_files ORDER BY rowid;
 
@@ -126,16 +131,16 @@ INSERT INTO catalog_playlist_tracks (catalog_track_uuid, catalog_uuid, playlist_
 VALUES (?, ?, ?, ?);
 
 -- name: ListCatalogPlaylistTracks :many
-SELECT * FROM catalog_playlist_tracks ORDER BY rowid;
+SELECT * FROM catalog_playlist_tracks ORDER BY playlist_uuid, position;
 
 -- name: ListPlaylistTracks :many
 SELECT * FROM catalog_playlist_tracks WHERE playlist_uuid = ? ORDER BY position;
 
--- name: DeletePlaylistTracks :exec
-DELETE FROM catalog_playlist_tracks WHERE playlist_uuid = ?;
+-- name: DeletePlaylistTrack :exec
+DELETE FROM catalog_playlist_tracks WHERE playlist_uuid = ? AND position = ?;
 
--- name: SetPlaylistTrack :exec
-UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?;
+-- name: SetPlaylistTrackPosition :exec
+UPDATE catalog_playlist_tracks SET position = sqlc.arg(to_position) WHERE playlist_uuid = sqlc.arg(playlist_uuid) AND position = sqlc.arg(from_position);
 
 -- name: ListTrackSummaries :many
 SELECT p.uuid AS playlist_uuid, p.name AS playlist, pt.position, ct.uuid AS catalog_track_uuid, ct.catalog_uuid, ct.track_uuid, ct.file_path, t.title, ar.name AS artist, t.bpm_100, t."key", t.duration,

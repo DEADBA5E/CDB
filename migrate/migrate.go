@@ -20,11 +20,10 @@ import (
 var v1ToV2 string
 
 // ! V1ToV2 writes a version 2 copy of the version 1 library src to dst, which must not exist yet. It never
-// ! changes src, and leaves no dst when it fails.
+// ! changes src, and leaves no dst when it fails. SQLite leaves empty -wal and -shm files beside a src that
+// ! is in WAL mode, and can't read one from a read-only disk.
 func V1ToV2(ctx context.Context, src, dst string) error {
-	if _, err := os.Lstat(dst); err == nil {
-		return errors.Wrapf(fs.ErrExist, "%s", dst)
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	if err := absent(dst); err != nil {
 		return err
 	}
 	from, err := v1.Open(ctx, src)
@@ -47,7 +46,30 @@ func V1ToV2(ctx context.Context, src, dst string) error {
 	if err := errors.CombineErrors(copyV1(ctx, src, to), to.Close()); err != nil {
 		return errors.Wrapf(err, "%s", src)
 	}
+	return publish(made, dst)
+}
+
+// ! publish links the file, which fails if dst was made in the meantime, unlike a rename. Some disks, such
+// ! as exFAT ones, have no links.
+func publish(made, dst string) error {
+	if err := os.Link(made, dst); err == nil || errors.Is(err, fs.ErrExist) {
+		return err
+	}
+	if err := absent(dst); err != nil {
+		return err
+	}
 	return os.Rename(made, dst)
+}
+
+func absent(path string) error {
+	_, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		err = errors.Wrapf(fs.ErrExist, "%s", path)
+	}
+	return err
 }
 
 func copyV1(ctx context.Context, src string, to *sql.DB) error {

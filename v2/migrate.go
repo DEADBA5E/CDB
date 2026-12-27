@@ -83,7 +83,8 @@ func isEmpty(ctx context.Context, db DBTX) (bool, error) {
 }
 
 // ! apply takes the write lock before it reads the version, so that of several processes only one creates
-// ! or migrates a file, and no connection sees it halfway.
+// ! or migrates a file, and no connection sees it halfway. One that is creating leaves a file that
+// ! another process made in the meantime alone.
 func apply(ctx context.Context, db *sql.DB, creating bool) (applied bool, err error) {
 	known, err := migrations()
 	if err != nil {
@@ -107,6 +108,8 @@ func apply(ctx context.Context, db *sql.DB, creating bool) (applied bool, err er
 	next := int64(0)
 	if empty, err := isEmpty(ctx, conn); err != nil {
 		return false, err
+	} else if creating && !empty {
+		return false, nil
 	} else if !empty {
 		major, minor, err := cdbfile.Version(ctx, conn)
 		if err != nil {

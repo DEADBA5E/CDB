@@ -72,15 +72,25 @@ SELECT strftime('%Y-%m-%dT%H:%M:%fZ', date) AS analyzed_at, audio_path, provider
 FROM v1.analyses
 ORDER BY rowid;
 
--- Waveform rows that aren't waveforms in version 2 are kept as files of the analysis.
+-- Waveform rows that aren't waveforms in version 2 are kept as files of the analysis. An analysis can
+-- have several of one kind in version 1 but not in version 2, so the later ones are numbered: pssi_raw_2.
 INSERT INTO analysis_files (analysis_uuid, data, kind, path, sha256)
-SELECT a.uuid AS analysis_uuid, f.data,
-  CASE f.kind WHEN 'dat' THEN 'DAT' WHEN 'ext' THEN 'EXT' WHEN 'twoex' THEN '2EX' ELSE f.kind END AS kind, f.path, f.sha256
-FROM v1.analysis_files f JOIN v1.analyses a ON a.id = f.analysis_id
-UNION ALL
-SELECT a.uuid AS analysis_uuid, w.data, w.kind, NULL AS path, NULL AS sha256
-FROM v1.waveforms w JOIN v1.analyses a ON a.id = w.analysis_id
-WHERE w.kind IN ('pqt2_raw', 'pssi_raw', 'three_band_scales');
+SELECT analysis_uuid, data, CASE n WHEN 1 THEN kind ELSE kind || '_' || n END AS kind, path, sha256
+FROM (
+  SELECT analysis_uuid, data, kind, path, sha256, waveform_id,
+    row_number() OVER (PARTITION BY analysis_uuid, kind ORDER BY waveform_id) AS n
+  FROM (
+    SELECT a.uuid AS analysis_uuid, f.data,
+      CASE f.kind WHEN 'dat' THEN 'DAT' WHEN 'ext' THEN 'EXT' WHEN 'twoex' THEN '2EX' ELSE f.kind END AS kind,
+      f.path, f.sha256, NULL AS waveform_id
+    FROM v1.analysis_files f JOIN v1.analyses a ON a.id = f.analysis_id
+    UNION ALL
+    SELECT a.uuid AS analysis_uuid, w.data, w.kind, NULL AS path, NULL AS sha256, w.waveform_id
+    FROM v1.waveforms w JOIN v1.analyses a ON a.id = w.analysis_id
+    WHERE w.kind IN ('pqt2_raw', 'pssi_raw', 'three_band_scales')
+  )
+)
+ORDER BY analysis_uuid, waveform_id;
 
 INSERT INTO beats (analysis_uuid, beats_json)
 SELECT a.uuid AS analysis_uuid, (

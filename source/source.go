@@ -168,6 +168,7 @@ func severalLibraries(dir string, libs []string) error {
 }
 
 // ! covering finds the nearest library in a folder above file that was imported from a folder holding it.
+// ! It skips version 1 libraries: the ones that can be read never came from a folder.
 func covering(ctx context.Context, file string) (Source, bool, error) {
 	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
 		libs, err := libraries(dir)

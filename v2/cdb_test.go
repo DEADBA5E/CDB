@@ -412,6 +412,22 @@ func TestQueries(t *testing.T) {
 	})
 }
 
+// ! notes lists a column that this version doesn't know, in playlist order, with -1 for null.
+func notes(t *testing.T, db *sql.DB, playlist string) []int64 {
+	t.Helper()
+	rows, err := db.Query("SELECT coalesce(note, -1) FROM catalog_playlist_tracks WHERE playlist_uuid = ? ORDER BY position", playlist)
+	require.NoError(t, err)
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var note int64
+		require.NoError(t, rows.Scan(&note))
+		out = append(out, note)
+	}
+	require.NoError(t, rows.Err())
+	return out
+}
+
 func TestSetPlaylistTracks(t *testing.T) {
 	const (
 		playlist = "00000000-0000-7000-8000-00000000f002"
@@ -447,6 +463,13 @@ func TestSetPlaylistTracks(t *testing.T) {
 				require.Equal(t, tc.after, tracks(t, db))
 			})
 		}
+	})
+
+	t.Run("keeps newer columns", func(t *testing.T) {
+		db, path := baseline(t)
+		change(t, path, "ALTER TABLE catalog_playlist_tracks ADD COLUMN note INTEGER; UPDATE catalog_playlist_tracks SET note = position")
+		require.NoError(t, cdb.SetPlaylistTracks(t.Context(), db, playlist, now, []string{b, a, b, a}))
+		require.Equal(t, []int64{1, 0, -1, 2}, notes(t, db, playlist))
 	})
 
 	t.Run("changed since", func(t *testing.T) {
@@ -514,6 +537,13 @@ func TestMovePlaylistTrack(t *testing.T) {
 				require.NoError(t, cdb.Validate(t.Context(), db))
 			})
 		}
+	})
+
+	t.Run("keeps newer columns", func(t *testing.T) {
+		db, path := baseline(t)
+		change(t, path, "ALTER TABLE catalog_playlist_tracks ADD COLUMN note INTEGER; UPDATE catalog_playlist_tracks SET note = position")
+		require.NoError(t, cdb.MovePlaylistTrack(t.Context(), db, playlist, 2, 0))
+		require.Equal(t, []int64{2, 0, 1}, notes(t, db, playlist))
 	})
 
 	t.Run("no such entry", func(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/DEADBA5E/CDB/internal/v1test"
@@ -90,6 +91,17 @@ func TestV1ToV2(t *testing.T) {
 		require.Equal(t, got.Catalogs[0].Uuid, got.CatalogPlaylists[1].CatalogUuid)
 	})
 
+	t.Run("several files of a kind", func(t *testing.T) {
+		got := convert(t, v1test.File(t, "..", "INSERT INTO waveforms (analysis_id, waveform_id, kind, data) VALUES (7, 9, 'three_band_scales', X'09'), (7, 10, 'three_band_scales', X'0A')"))
+		files := map[string][]byte{}
+		for _, f := range got.AnalysisFiles {
+			files[f.Kind] = f.Data
+		}
+		require.Equal(t, []byte{8}, files["three_band_scales"])
+		require.Equal(t, []byte{9}, files["three_band_scales_2"])
+		require.Equal(t, []byte{10}, files["three_band_scales_3"])
+	})
+
 	t.Run("pending writes", func(t *testing.T) {
 		src := v1test.File(t, "..", "")
 		writer, err := sql.Open("sqlite", src)
@@ -130,5 +142,24 @@ func TestV1ToV2(t *testing.T) {
 		got, err := os.ReadFile(dst)
 		require.NoError(t, err)
 		require.Equal(t, "mine", string(got))
+	})
+
+	t.Run("made at once", func(t *testing.T) {
+		src, dst := v1test.File(t, "..", ""), filepath.Join(t.TempDir(), "new.cdb")
+		var wait sync.WaitGroup
+		errs := make([]error, 4)
+		for i := range errs {
+			wait.Go(func() { errs[i] = migrate.V1ToV2(t.Context(), src, dst) })
+		}
+		wait.Wait()
+		made := 0
+		for _, err := range errs {
+			if err == nil {
+				made++
+				continue
+			}
+			require.ErrorIs(t, err, fs.ErrExist)
+		}
+		require.Equal(t, 1, made)
 	})
 }

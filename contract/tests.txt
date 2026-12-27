@@ -65,6 +65,7 @@ github.com/DEADBA5E/CDB/folder_test
     album added
     album with one url renumbered
     another song without a url
+    artwork keeps newer columns
     artwork removed
     closed subfolder
     copy deleted and the other retagged
@@ -317,12 +318,14 @@ github.com/DEADBA5E/CDB/migrate_test
   TestV1ToV2
     existing file
     keeps the library
+    made at once
     main catalog's rows
     new uuids each time
     pending writes
     rejects
       invalid file
       version 2
+    several files of a kind
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt
@@ -431,6 +434,7 @@ github.com/DEADBA5E/CDB/source
     unplugged
   TestVersion1
     asks for a migration
+    skipped above a folder
 github.com/DEADBA5E/CDB/source_test
   TestTracks
     Asked
@@ -645,12 +649,14 @@ github.com/DEADBA5E/CDB/v2
       check in capitals
       check on another column
       drop
+      expression index
       major version
       not null without default
       pragma
       records another version
       rename
       restrictive foreign key
+      table without rowids
       trigger
       type change
       unique index
@@ -721,11 +727,16 @@ github.com/DEADBA5E/CDB/v2_test
     at once
       create
       migrate
+    expression index
     failure changes nothing
       broken migration
       invalid file
       migration without its version
-    negative minor version
+    incomplete versions
+      negative
+      negative in a gap
+      skipped
+    made by another program first
     newer minor version
     older file reads as the latest
       quick
@@ -736,6 +747,7 @@ github.com/DEADBA5E/CDB/v2_test
     other files
     released file
   TestMovePlaylistTrack
+    keeps newer columns
     no such entry
     order
       down
@@ -784,6 +796,7 @@ github.com/DEADBA5E/CDB/v2_test
       folder
       playlist with a child
     changed since
+    keeps newer columns
     playlist gone
     saved
       add

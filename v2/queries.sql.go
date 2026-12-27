@@ -9,12 +9,17 @@ import (
 	"context"
 )
 
-const deletePlaylistTracks = `-- name: DeletePlaylistTracks :exec
-DELETE FROM catalog_playlist_tracks WHERE playlist_uuid = ?
+const deletePlaylistTrack = `-- name: DeletePlaylistTrack :exec
+DELETE FROM catalog_playlist_tracks WHERE playlist_uuid = ? AND position = ?
 `
 
-func (q *Queries) DeletePlaylistTracks(ctx context.Context, playlistUuid string) error {
-	_, err := q.db.ExecContext(ctx, deletePlaylistTracks, playlistUuid)
+type DeletePlaylistTrackParams struct {
+	PlaylistUuid string `json:"playlist_uuid"`
+	Position     int64  `json:"position"`
+}
+
+func (q *Queries) DeletePlaylistTrack(ctx context.Context, arg DeletePlaylistTrackParams) error {
+	_, err := q.db.ExecContext(ctx, deletePlaylistTrack, arg.PlaylistUuid, arg.Position)
 	return err
 }
 
@@ -1157,7 +1162,7 @@ func (q *Queries) ListCatalogFiles(ctx context.Context) ([]CatalogFile, error) {
 }
 
 const listCatalogPlaylistTracks = `-- name: ListCatalogPlaylistTracks :many
-SELECT catalog_track_uuid, catalog_uuid, playlist_uuid, position FROM catalog_playlist_tracks ORDER BY rowid
+SELECT catalog_track_uuid, catalog_uuid, playlist_uuid, position FROM catalog_playlist_tracks ORDER BY playlist_uuid, position
 `
 
 func (q *Queries) ListCatalogPlaylistTracks(ctx context.Context) ([]CatalogPlaylistTrack, error) {
@@ -1762,18 +1767,49 @@ func (q *Queries) SetActivityStatus(ctx context.Context, arg SetActivityStatusPa
 	return err
 }
 
-const setPlaylistTrack = `-- name: SetPlaylistTrack :exec
-UPDATE catalog_playlist_tracks SET catalog_track_uuid = ? WHERE playlist_uuid = ? AND position = ?
+const setPlaylistTrackPosition = `-- name: SetPlaylistTrackPosition :exec
+UPDATE catalog_playlist_tracks SET position = ?1 WHERE playlist_uuid = ?2 AND position = ?3
 `
 
-type SetPlaylistTrackParams struct {
-	CatalogTrackUuid string `json:"catalog_track_uuid"`
-	PlaylistUuid     string `json:"playlist_uuid"`
-	Position         int64  `json:"position"`
+type SetPlaylistTrackPositionParams struct {
+	ToPosition   int64  `json:"to_position"`
+	PlaylistUuid string `json:"playlist_uuid"`
+	FromPosition int64  `json:"from_position"`
 }
 
-func (q *Queries) SetPlaylistTrack(ctx context.Context, arg SetPlaylistTrackParams) error {
-	_, err := q.db.ExecContext(ctx, setPlaylistTrack, arg.CatalogTrackUuid, arg.PlaylistUuid, arg.Position)
+func (q *Queries) SetPlaylistTrackPosition(ctx context.Context, arg SetPlaylistTrackPositionParams) error {
+	_, err := q.db.ExecContext(ctx, setPlaylistTrackPosition, arg.ToPosition, arg.PlaylistUuid, arg.FromPosition)
+	return err
+}
+
+const upsertArtworkFile = `-- name: UpsertArtworkFile :exec
+INSERT INTO artwork_files (data, file_index, kind, mime, path, provider, sha256, track_uuid)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (track_uuid, file_index) DO UPDATE SET data=excluded.data, kind=excluded.kind, mime=excluded.mime, path=excluded.path, provider=excluded.provider, sha256=excluded.sha256
+`
+
+type UpsertArtworkFileParams struct {
+	Data      []byte  `json:"data"`
+	FileIndex int64   `json:"file_index"`
+	Kind      *string `json:"kind"`
+	Mime      *string `json:"mime"`
+	Path      *string `json:"path"`
+	Provider  *string `json:"provider"`
+	Sha256    *string `json:"sha256"`
+	TrackUuid string  `json:"track_uuid"`
+}
+
+func (q *Queries) UpsertArtworkFile(ctx context.Context, arg UpsertArtworkFileParams) error {
+	_, err := q.db.ExecContext(ctx, upsertArtworkFile,
+		arg.Data,
+		arg.FileIndex,
+		arg.Kind,
+		arg.Mime,
+		arg.Path,
+		arg.Provider,
+		arg.Sha256,
+		arg.TrackUuid,
+	)
 	return err
 }
 

@@ -92,7 +92,7 @@ func Probe(ctx context.Context, path string) (major, minor int64, err error) {
 }
 
 // ! Version is the user_version of a file and the highest minor version in its schema_versions table,
-// ! or 0 without one.
+// ! or 0 without one. It fails if a version 2 file skips a minor version, since it then lacks what that adds.
 func Version(ctx context.Context, db Queryer) (major, minor int64, err error) {
 	if err := db.QueryRowContext(ctx, "PRAGMA main.user_version").Scan(&major); err != nil {
 		return 0, 0, err
@@ -101,9 +101,10 @@ func Version(ctx context.Context, db Queryer) (major, minor int64, err error) {
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM main.sqlite_schema WHERE type='table' AND name='schema_versions'").Scan(&tables); err != nil || tables == 0 {
 		return major, 0, err
 	}
-	err = db.QueryRowContext(ctx, "SELECT coalesce(max(minor),0) FROM main.schema_versions").Scan(&minor)
-	if err == nil && minor < 0 {
-		err = errors.Newf("cdb minor version %d", minor)
+	var complete bool
+	err = db.QueryRowContext(ctx, "SELECT coalesce(max(minor),0),count(*)=coalesce(max(minor),0) AND coalesce(min(minor),1)=1 FROM main.schema_versions").Scan(&minor, &complete)
+	if err == nil && major == 2 && !complete {
+		err = errors.Newf("cdb: schema_versions has minor version %d but not every one from 1 to it", minor)
 	}
 	return major, minor, err
 }

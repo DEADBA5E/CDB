@@ -7,13 +7,13 @@ For anyone who reads or writes `.cdb` files, with the Go packages here or withou
 | | Major, as in **2**.1 | Minor, as in 2.**1** |
 | --- | --- | --- |
 | Where | `PRAGMA user_version` | `SELECT max(minor) FROM schema_versions`; 0 if there is no such table |
-| Can change | Anything | Adds tables, plain indexes, and columns that are nullable or have a default |
+| Can change | Anything | Adds tables, indexes that aren't unique, partial or on an expression, and columns that are nullable or have a default |
 | Upgrade | Copy to a new file | In place |
 | A program that doesn't know it | Refuses the file | Reads and writes it |
 
 An older program may see less in a file of a newer minor version, such as no value where a new column holds it, but never something wrong. A change that can't promise that is a new major version.
 
-`goose_db_version`, in files from CDB 0.6 and earlier, means nothing. CDB 0.6 and earlier can't open files of version 2.1 or later.
+`goose_db_version`, in files from CDB 0.6 and earlier, means nothing. CDB 0.6 needs that table, so it can open a file upgraded from 2.0 to 2.1 but not one made at 2.1 or later.
 
 ## Read and write files
 
@@ -28,7 +28,7 @@ An older program may see less in a file of a newer minor version, such as no val
 
 ## Create and upgrade files
 
-The files in [`v2/migrations`](../v2/migrations) are plain SQL, numbered by minor version. Each one records its own version. To create a file, run them all, in order. To upgrade one, run those after its minor version. Use one transaction, and stop at the first error:
+The files in [`v2/migrations`](../v2/migrations) are plain SQL, numbered by minor version. Each one records its own version. To create a file, run them all, in order. To upgrade one, run every one after its minor version, in order. A file whose `schema_versions` skips a number lacks what that version adds, and the Go package refuses it. Use one transaction, and stop at the first error:
 
 ```sh
 sqlite3 -bail main.cdb "BEGIN IMMEDIATE" ".read v2/migrations/01_schema_versions.sql" "COMMIT"
