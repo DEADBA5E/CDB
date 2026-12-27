@@ -65,6 +65,16 @@ func TestTool(t *testing.T) {
 		}
 	})
 
+	t.Run("flags start from the defaults on each run", func(t *testing.T) {
+		var got []string
+		var stdout, stderr bytes.Buffer
+		tl := tool(&got)
+		require.Zero(t, tl.Run(t.Context(), []string{"play", "-loud", "a"}, &stdout, &stderr))
+		require.Equal(t, []string{"a", "loudly"}, got)
+		require.Zero(t, tl.Run(t.Context(), []string{"play", "b"}, &stdout, &stderr))
+		require.Equal(t, []string{"b"}, got)
+	})
+
 	t.Run("help", func(t *testing.T) {
 		for _, args := range [][]string{{"-h"}, {"--help"}, {"help"}, {"play", "-h"}, {"play", "a", "-help"}} {
 			var got []string

@@ -11,7 +11,8 @@ var rekordboxKeys = []string{
 // ! unsorted: index is the semitone above A, spelled as rekordbox shows it
 var roots = []string{"A", "Bb", "B", "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab"}
 
-var aliases = map[string]string{"A#": "Bb", "C#": "Db", "D#": "Eb", "G#": "Ab", "Gb": "F#"}
+// ! letters are the semitones of the natural notes above A.
+var letters = map[byte]int{'a': 0, 'b': 2, 'c': 3, 'd': 5, 'e': 7, 'f': 8, 'g': 10}
 
 func KeyFromRekordboxCode(code int) (string, bool) {
 	if code < 0 || code >= len(rekordboxKeys) {
@@ -29,25 +30,39 @@ func RekordboxKeyCode(camelot string) (int, bool) {
 	return 0, false
 }
 
+// ! KeyFromName reads a key in Camelot, such as 8A, or by name: a note, a sharp or flat, and m, min
+// ! or minor for minor, or M, maj, major or nothing for major, such as Am, G#min, Dbmaj or C. A note
+// ! with no suffix must be a capital, so a stray tag such as d or ab is not read as a key; min, maj,
+// ! minor and major can be in any case.
 func KeyFromName(name string) (string, bool) {
 	name = strings.TrimSpace(name)
 	if code, ok := RekordboxKeyCode(name); ok {
 		return rekordboxKeys[code], true
 	}
-	minor := strings.HasSuffix(name, "m")
-	root := strings.TrimSuffix(name, "m")
-	if a, ok := aliases[root]; ok {
-		root = a
+	s := strings.NewReplacer("\u266f", "#", "\u266d", "b").Replace(strings.Join(strings.Fields(name), ""))
+	if s == "" {
+		return "", false
 	}
-	for i, r := range roots {
-		if r == root {
-			if minor {
-				i += 12
-			}
-			return KeyFromRekordboxCode(i)
-		}
+	semitone, ok := letters[s[0]|0x20]
+	if !ok {
+		return "", false
 	}
-	return "", false
+	capital := s[0] < 'a'
+	switch s = s[1:]; {
+	case strings.HasPrefix(s, "#"):
+		semitone, s = semitone+1, s[1:]
+	case strings.HasPrefix(s, "b"):
+		semitone, s = semitone-1, s[1:]
+	}
+	code := (semitone + 12) % 12
+	switch {
+	case s == "" && capital, s == "M", strings.EqualFold(s, "maj"), strings.EqualFold(s, "major"):
+	case s == "m", strings.EqualFold(s, "min"), strings.EqualFold(s, "minor"):
+		code += 12
+	default:
+		return "", false
+	}
+	return KeyFromRekordboxCode(code)
 }
 
 func KeyName(camelot string) (string, bool) {

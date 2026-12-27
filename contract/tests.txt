@@ -32,6 +32,7 @@ github.com/DEADBA5E/CDB/cdbtest_test
       PDB
 github.com/DEADBA5E/CDB/cli
   TestTool
+    flags start from the defaults on each run
     help
     runs
       failure
@@ -168,6 +169,43 @@ github.com/DEADBA5E/CDB/internal/command
     nothing skipped
     summary
     verbose
+  TestImportTraktor
+    analyze
+    analyze with the files gone
+    imports
+    no maps
+    rejects
+      map for a folder
+      map without equals
+      map without old
+      missing collection
+      no library
+    runs again
+    track with no file
+    verbose
+github.com/DEADBA5E/CDB/internal/names_test
+  TestBelow
+    paths
+      below
+      case
+      no root
+      normal forms
+      outside
+      rest as written
+      root itself
+      trailing slash
+      up and out
+  TestKey
+    same names
+github.com/DEADBA5E/CDB/internal/xmlclean_test
+  TestReader
+    replaces
+      clean
+      control character
+      invalid utf-8
+      references to control characters
+      text and whitespace
+      valid references
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced
@@ -391,6 +429,175 @@ github.com/DEADBA5E/CDB/source_test
       saved address
       track's own path
     Used
+github.com/DEADBA5E/CDB/traktor_test
+  TestArtists
+    case and normalization
+  TestBitrate
+    formats
+      aac
+      aac at an impossible rate
+      lossless
+      lossy at a cd's rate
+      mp3 at an impossible rate
+      mp4 at an impossible rate
+      pcm
+      wma at an impossible rate
+  TestCueSlots
+    out of range
+      huge slot
+      slot 8
+  TestDamagedGrid
+    canceled
+      while laying the grid
+      while reading cues
+    finishes
+      fastest tempo for years
+      five minutes
+      marker after the end
+      marker before the start
+      marker far after the end
+      marker far before the start
+  TestGrid
+    markers
+      beats before the marker
+      fractions
+      marker before the start
+      markers restart the grid
+      no length
+      no marker
+      no tempo
+  TestGridMarkers
+    hot cue slots
+      far past the last slot
+      grid only
+      past the last slot
+      slot A
+      slot D
+      slot H
+  TestImport
+    already imported
+    canceled
+    copy into a second library
+    empty collection
+    library with other tracks
+    missing collection
+    no file found
+    no library folder
+    valid library
+    windows source
+  TestKey
+    notations
+      Am
+      B
+      Bm
+      C
+      Cm
+      Db
+      G
+      camelot
+      flat major
+      lower case
+      major by name
+      minor by name
+      name
+      none
+      number out of range
+      open key major
+      open key minor
+      sharp m
+      sharp major
+      sharp minor
+      unknown
+  TestLibraryFolder
+    case and normalization
+  TestLocation
+    key
+    paths
+      boot volume
+      colon in a name
+      no file
+      slash in a name
+      unicode
+      volume root
+  TestNoLocation
+    entries without a location
+  TestNotANumber
+    tempo and length
+      huge
+      infinite
+      nan
+      negative
+      negative infinity
+      zero
+  TestParseMap
+    maps
+      equals in new
+      no equals
+      no new
+      no old
+      paths
+      root
+      trailing slashes
+      volume
+  TestRanking
+    stars
+      beyond five stars
+      five stars
+      four and a half stars
+      four stars
+      none
+      one star
+      three stars
+      two and a half stars
+      two stars
+  TestRead
+    coerced values
+    cues
+    entry fields
+    header
+    not a collection
+    playlists
+  TestResolve
+    paths
+      any volume
+      case
+      first match wins
+      no file
+      no maps
+      normal forms
+      order
+      other volume
+      prefix
+      trailing slashes
+      volume
+      volume and folder
+      whole names only
+      whole path
+      windows drive
+      windows drive map
+  TestResolveVolumes
+    paths
+      as written first
+      nowhere
+      on its volume
+  TestSamePath
+    two disks
+      both gone
+      both there
+      one there
+  TestToCDB
+    beat grid
+    catalog
+    cues
+    fields
+    imported
+    key alone
+    paths
+    playlist entries
+    playlist tree
+    skipped
+    without a file
+    year only
 github.com/DEADBA5E/CDB_test
   TestBeats
     baseline
@@ -417,9 +624,42 @@ github.com/DEADBA5E/CDB_test
     from name
       12b
       8A
+      A#maj
+      Am
+      Amin
+      B
+      B#m
       Bb
+      C#m
+      CM
+      Cb
+      Cm
+      Cmaj
+      Dbmaj
       Dm
+      E minor
+      F major
       F#m
+      F♯m
+      G#min
+      Gb
+      am
+      bbm
+      c#min
+      dMAJOR
+    not a key
+      #m
+      13A
+      Am7
+      Cmajor7
+      H
+      Mm
+      a
+      ab
+      bb
+      c#
+      d
+      e minor7
   TestMovePlaylistTrack
     no such entry
     order

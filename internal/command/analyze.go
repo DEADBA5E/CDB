@@ -3,6 +3,7 @@ package command
 import (
 	"bufio"
 	"context"
+	"database/sql"
 	"fmt"
 	"io"
 	"os"
@@ -30,15 +31,26 @@ var analyzed = regexp.MustCompile(`^\s+\S+ (\d+)/(\d+) `)
 func isXML(path string) bool { return strings.EqualFold(filepath.Ext(path), ".xml") }
 
 func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool) error {
+	var skipped itunes.Skipped
+	return t.importFile(ctx, xml, out, analyze, itunes.ErrImported, "keep the library in the iTunes folder or next to a link to its media folder", func(db *sql.DB) (c cdb.Catalog, err error) {
+		c, skipped, err = itunes.Import(ctx, db, xml)
+		return c, err
+	}, func() { t.skipped(skipped, verbose) })
+}
+
+// ! importFile saves a library export into out as a new catalog with imp, and then reports what it
+// ! skipped and analyzes the library. A library made for an import that fails is removed. keep says
+// ! where to keep the library when none of its track files can be found to analyze.
+func (t tool) importFile(ctx context.Context, src, out string, analyze bool, imported error, keep string, imp func(*sql.DB) (cdb.Catalog, error), report func()) error {
 	_, statErr := os.Stat(out)
 	db, err := cdb.Open(ctx, out)
 	if err != nil {
 		return err
 	}
-	catalog, skipped, err := itunes.Import(ctx, db, xml)
+	catalog, err := imp(db)
 	switch {
-	case errors.Is(err, itunes.ErrImported) && analyze:
-		fmt.Fprintf(t.out, "%s\n  already imported from %s\n", out, xml)
+	case errors.Is(err, imported) && analyze:
+		fmt.Fprintf(t.out, "%s\n  already imported from %s\n", out, src)
 	case err != nil:
 		err = errors.CombineErrors(err, db.Close())
 		if os.IsNotExist(statErr) {
@@ -52,14 +64,17 @@ func (t tool) itunes(ctx context.Context, xml, out string, analyze, verbose bool
 		if err != nil {
 			return errors.CombineErrors(err, db.Close())
 		}
-		fmt.Fprintf(t.out, "%s\n  %d tracks and %d playlists imported from %s\n", out, tracks, playlists, xml)
-		t.skipped(skipped, verbose)
+		fmt.Fprintf(t.out, "%s\n  %d tracks and %d playlists imported from %s\n", out, tracks, playlists, src)
+		report()
 	}
 	reachable, err := filesUnder(ctx, db, filepath.Dir(out))
 	if err = errors.CombineErrors(err, db.Close()); err != nil || !analyze {
 		return err
 	}
-	return t.analyze(ctx, out, reachable)
+	if reachable {
+		keep = ""
+	}
+	return t.analyze(ctx, out, keep)
 }
 
 // ! filesUnder looks for one track file that exists, so a library whose track paths lead nowhere is
@@ -83,15 +98,16 @@ func filesUnder(ctx context.Context, db cdb.DBTX, root string) (bool, error) {
 }
 
 // ! analyze runs deadbea7 on the saved library, which DEADBEA7 builds on CDB and so can't be linked in.
-// ! Its per-track lines become a short count; its errors and summary pass through.
-func (t tool) analyze(ctx context.Context, library string, reachable bool) error {
+// ! Its per-track lines become a short count; its errors and summary pass through. When none of the
+// ! library's track files can be found, keep says where to keep the library instead.
+func (t tool) analyze(ctx context.Context, library, keep string) error {
 	bin, err := exec.LookPath(analyzer)
 	if err != nil {
 		fmt.Fprintf(t.err, "cdb: to analyze the library, install deadbea7: %s\n", analyzerInstall)
 		return nil
 	}
-	if !reachable {
-		fmt.Fprintf(t.err, "cdb: no track files under %s to analyze; keep the library in the iTunes folder or next to a link to its media folder\n", filepath.Dir(library))
+	if keep != "" {
+		fmt.Fprintf(t.err, "cdb: no track files under %s to analyze; %s\n", filepath.Dir(library), keep)
 		return nil
 	}
 	cmd := exec.CommandContext(ctx, bin, "analyze", "-fill", library)

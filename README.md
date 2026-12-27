@@ -16,6 +16,7 @@ Import a folder of music, then query it:
 go install github.com/DEADBA5E/CDB/cmd/cdb@latest
 cdb import ~/Music
 cdb import -analyze -o ~/Music/iTunes/main.cdb ~/Music/iTunes/"iTunes Library.xml"
+cdb import -o ~/Music/traktor.cdb -map /Users/old/Music=$HOME/Music collection.nml
 
 sqlite3 -header -column ~/Music/main.cdb "
   SELECT t.title, a.name AS artist, coalesce(n.bpm_100, t.bpm_100) / 100.0 AS bpm, coalesce(n.key, t.key) AS key
