@@ -1,4 +1,4 @@
-package onelib
+package anlz
 
 import (
 	"cmp"
@@ -11,12 +11,11 @@ import (
 )
 
 const (
-	anlzMagic     = "PMAI"
-	hotCueList    = 1
-	lastPlainSlot = 3
-	loopCue       = 2
-	minTag        = 12
-	noLoop        = 0xffffffff
+	KindHot    = "hot_cue"
+	KindMemory = "memory_cue"
+
+	hotCueList = 1
+	provider   = "rekordbox"
 )
 
 // ! eachTag visits the sections of an analysis file, and the entries of a section, which look the same. It stops at
@@ -32,12 +31,12 @@ func eachTag(b []byte, visit func(name string, header int, tag []byte)) {
 	}
 }
 
-// ! anlzCues reads the cues of a track from its analysis files, which is where rekordbox keeps them on a drive: its cue
+// ! Cues reads the cues of a track from its analysis files, which is where rekordbox keeps them on a drive: its cue
 // ! table is empty. The PCO2 sections have all of them, with colors and comments. Older files only have PCOB.
-func anlzCues(files []cdb.AnalysisFile) []cdb.Cue {
+func Cues(files []cdb.AnalysisFile) []cdb.Cue {
 	var full, plain []cdb.Cue
 	for _, f := range files {
-		if len(f.Data) < minTag || string(f.Data[:4]) != anlzMagic {
+		if len(f.Data) < minTag || string(f.Data[:4]) != "PMAI" {
 			continue
 		}
 		start := int64(binary.BigEndian.Uint32(f.Data[4:]))
@@ -102,7 +101,7 @@ func extendedCue(name string, b []byte) (cdb.Cue, bool) {
 		c.Comment = &s
 	}
 	if color := b[text+n:]; len(color) >= 4 && (color[0] != 0 || color[1] != 0 || color[2] != 0 || color[3] != 0) {
-		c.ColorBlue, c.ColorCode, c.ColorGreen, c.ColorRed = ptr(int64(color[3])), ptr(int64(color[0])), ptr(int64(color[2])), ptr(int64(color[1]))
+		c.ColorBlue, c.ColorCode, c.ColorGreen, c.ColorRed = new(int64(color[3])), new(int64(color[0])), new(int64(color[2])), new(int64(color[1]))
 	}
 	return c, true
 }
@@ -118,15 +117,12 @@ func plainCue(name string, b []byte) (cdb.Cue, bool) {
 // ! newCue numbers hot cues as rekordbox does in its databases, and as the other tools for CDB do: A to C are 1 to 3, and
 // ! D to H are 5 to 9. In analysis files they are 1 to 8.
 func newCue(slot uint32, kind byte, time, loop uint32) cdb.Cue {
-	c := cdb.Cue{Kind: ptr(CueMemory), ListType: ptr[int64](0), Source: ptr(Provider), TimeMs: ptr(int64(time))}
+	c := cdb.Cue{Kind: new(KindMemory), ListType: new(int64(0)), Source: new(provider), TimeMs: new(int64(time))}
 	if slot > 0 {
-		c.HotCue, c.Kind, c.ListType = ptr(int64(slot)), ptr(CueHot), ptr[int64](hotCueList)
-		if slot > lastPlainSlot {
-			*c.HotCue++
-		}
+		c.HotCue, c.Kind, c.ListType = new(cdb.HotCueNumber(int64(slot))), new(KindHot), new(int64(hotCueList))
 	}
-	if kind == loopCue && loop != noLoop {
-		c.LoopTimeMs = ptr(int64(loop))
+	if kind == cueLoop && loop != NoLoop {
+		c.LoopTimeMs = new(int64(loop))
 	}
 	return c
 }
@@ -136,4 +132,35 @@ func nonzero(v int64) *int64 {
 		return nil
 	}
 	return &v
+}
+
+// ! FromCDB is a library's cue as an analysis file holds it.
+func FromCDB(c cdb.Cue) Cue {
+	number := func(p *int64) int64 {
+		if p == nil {
+			return 0
+		}
+		return max(*p, 0)
+	}
+	out := Cue{
+		ColorID: byte(number(c.ColorID)), Denominator: uint16(number(c.LoopDenominator)), Hot: uint32(cdb.HotCueSlot(number(c.HotCue))),
+		LoopMs: NoLoop, Numerator: uint16(number(c.LoopNumerator)), TimeMs: uint32(number(c.TimeMs)),
+	}
+	if out.Hot > 0 {
+		code := c.HotCueColor()
+		out.Color = Color{Blue: byte(number(c.ColorBlue)), Code: byte(code), Green: byte(number(c.ColorGreen)), Red: byte(number(c.ColorRed))}
+		if rgb, ok := cdb.CueColor(code); ok && c.ColorRed == nil && c.ColorGreen == nil && c.ColorBlue == nil {
+			out.Color.Red, out.Color.Green, out.Color.Blue = rgb[0], rgb[1], rgb[2]
+		}
+		if number(c.ColorCode) == 0 {
+			out.ColorID = 0
+		}
+	}
+	if c.Comment != nil {
+		out.Comment = *c.Comment
+	}
+	if end := number(c.LoopTimeMs); end > 0 {
+		out.LoopMs = uint32(end)
+	}
+	return out
 }

@@ -14,6 +14,7 @@ import (
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/cockroachdb/errors"
 
+	"github.com/DEADBA5E/CDB/anlz"
 	"github.com/DEADBA5E/CDB/internal/artwork"
 )
 
@@ -158,12 +159,19 @@ func FromCDB(lib cdb.Library, catalogUUID string) (Tables, map[string][]byte, er
 }
 
 func (e *exporter) selectTracks() {
-	byUUID := map[string]cdb.Track{}
-	for _, t := range e.lib.Tracks {
-		byUUID[t.Uuid] = t
+	selected := map[string]cdb.Analysis{}
+	for _, a := range e.lib.Analyses {
+		if a.Selected == 1 {
+			selected[a.TrackUuid] = a
+		}
+	}
+	byUUID, tracks := map[string]cdb.Track{}, make([]cdb.Track, len(e.lib.Tracks))
+	for i, t := range e.lib.Tracks {
+		tracks[i] = t.Analyzed(selected[t.Uuid])
+		byUUID[t.Uuid] = tracks[i]
 	}
 	if e.catalog == nil {
-		e.tracks = e.lib.Tracks
+		e.tracks = tracks
 	} else {
 		seen := map[string]bool{}
 		for _, ct := range e.lib.CatalogTracks {
@@ -390,14 +398,21 @@ func (e *exporter) cues() {
 	for _, t := range e.tracks {
 		analysis := e.selected[t.Uuid]
 		cues := e.cuesByAnalysis[analysis]
-		if sameCues(cues, anlzCues(e.found(analysis))) {
+		if sameCues(cues, anlz.Cues(e.found(analysis))) {
 			continue
 		}
 		for _, c := range cues {
 			n++
 			var kind int64
-			if c.HotCue != nil {
-				kind = *c.HotCue
+			color := val(c.ColorID)
+			if c.HotCue != nil && *c.HotCue > 0 {
+				color, kind = nil, *c.HotCue
+				if slot := cdb.HotCueSlot(kind); slot > 0 {
+					kind = cdb.HotCueNumber(slot)
+				}
+				if code := c.HotCueColor(); code > 0 {
+					color = code
+				}
 			}
 			out := int64(-1)
 			if c.LoopTimeMs != nil {
@@ -410,7 +425,7 @@ func (e *exporter) cues() {
 			e.table("cue").Rows = append(e.table("cue").Rows, Row{
 				"beatLoopDenominator": val(c.LoopDenominator),
 				"beatLoopNumerator":   val(c.LoopNumerator),
-				"colorTableIndex":     val(c.ColorID),
+				"colorTableIndex":     color,
 				"content_id":          e.trackIDs[t.Uuid],
 				"cueComment":          val(c.Comment),
 				"cue_id":              n,

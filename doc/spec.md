@@ -33,6 +33,8 @@ Timestamp columns end in `_at` and are declared `DATETIME`. They hold UTC [RFC 3
 
 Tempos are integers named `bpm_100`: BPM multiplied by 100, so 128.5 BPM is `12850`. Keys are [Camelot](https://mixedinkey.com/camelot-wheel/) values, `1A` to `12B`.
 
+Programs that show or export a track use the tempo and key of its selected analysis, and those in `tracks` only where that analysis has none or there is no analysis. In Go, `Track.Analyzed` does this.
+
 ## Files
 
 CDB files use the `.cdb` extension. One schema serves two layouts:
@@ -152,7 +154,7 @@ Canonical tracks, shared by every source that has them.
 | `album_uuid` | TEXT | Album for the track, when known. |
 | `artist_uuid` | TEXT | Primary artist for the track, when known. |
 | `bitrate` | INTEGER | Audio bitrate in kbps. |
-| `bpm_100` | INTEGER | Tempo: BPM multiplied by 100. |
+| `bpm_100` | INTEGER | Tempo from the file or its source: BPM multiplied by 100. Used when the selected analysis has none. |
 | `color` | TEXT | Track color tag. |
 | `comment` | TEXT | Freeform track comment tag. |
 | `composer_uuid` | TEXT | Composer artist, when known. |
@@ -163,7 +165,7 @@ Canonical tracks, shared by every source that has them.
 | `file_size` | INTEGER | Source file size in bytes. |
 | `genre` | TEXT | Track genre tag. |
 | `isrc` | TEXT | Canonical ISRC, when promoted from source metadata. |
-| `key` | TEXT | Musical key stored as a Camelot value. |
+| `key` | TEXT | Camelot key from the file or its source. Used when the selected analysis has none. |
 | `mix_name` | TEXT | Mix, subtitle, or version tag. |
 | `original_artist_uuid` | TEXT | Original artist, when known. |
 | `play_count` | INTEGER | Source play count. |
@@ -242,13 +244,13 @@ Cues and loops of an analysis.
 | --- | --- | --- |
 | `analysis_uuid` | TEXT, primary key | Analysis the cue belongs to. |
 | `color_blue` | INTEGER | Blue component of the cue color, 0 to 255. |
-| `color_code` | INTEGER | Provider color code for a hot cue, as in ANLZ PCO2. |
+| `color_code` | INTEGER | Color of a hot cue: its index in rekordbox's palette, from 1. |
 | `color_green` | INTEGER | Green component of the cue color, 0 to 255. |
-| `color_id` | INTEGER | Provider color table index. |
+| `color_id` | INTEGER | Color of a memory cue: 1 to 8, as track colors. |
 | `color_red` | INTEGER | Red component of the cue color, 0 to 255. |
 | `comment` | TEXT | Cue name or comment. |
 | `cue_index` | INTEGER, primary key | Order of the cue within the analysis, from 0. |
-| `hot_cue` | INTEGER | Hot cue slot, where 1 is A; null or 0 for a memory cue. |
+| `hot_cue` | INTEGER | 1 to 3 for hot cues A to C and 5 to 9 for D to H, as in rekordbox; null or 0 for a memory cue. |
 | `kind` | TEXT | Cue type, such as hot_cue or memory_cue. |
 | `list_type` | INTEGER | ANLZ cue list: 0 for memory cues, 1 for hot cues. |
 | `loop_denominator` | INTEGER | Denominator of the loop length in beats. |

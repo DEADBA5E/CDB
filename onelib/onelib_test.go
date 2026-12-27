@@ -262,7 +262,7 @@ func TestNative(t *testing.T) {
 		Catalogs:      []cdb.Catalog{{Kind: onelib.CatalogKind, Name: ptr("USB"), Uuid: catalog}},
 		Cues: []cdb.Cue{
 			{AnalysisUuid: analysis, CueIndex: 0, Kind: ptr(onelib.CueMemory), Source: ptr(onelib.Provider), TimeMs: ptr[int64](1500)},
-			{AnalysisUuid: analysis, ColorID: ptr[int64](3), Comment: ptr("drop"), CueIndex: 1, HotCue: ptr[int64](1), Kind: ptr(onelib.CueHot), Source: ptr(onelib.Provider), TimeMs: ptr[int64](60000)},
+			{AnalysisUuid: analysis, ColorCode: ptr[int64](3), Comment: ptr("drop"), CueIndex: 1, HotCue: ptr[int64](1), Kind: ptr(onelib.CueHot), Source: ptr(onelib.Provider), TimeMs: ptr[int64](60000)},
 			{AnalysisUuid: analysis, CueIndex: 2, HotCue: ptr[int64](5), Kind: ptr(onelib.CueHot), LoopDenominator: ptr[int64](1), LoopNumerator: ptr[int64](4), LoopTimeMs: ptr[int64](67500), Source: ptr(onelib.Provider), TimeMs: ptr[int64](60000)},
 		},
 		Tracks: []cdb.Track{{
@@ -318,4 +318,32 @@ func TestNative(t *testing.T) {
 
 func ptr[T any](v T) *T {
 	return &v
+}
+
+func TestCueNumbers(t *testing.T) {
+	t.Run("export", func(t *testing.T) {
+		for _, tc := range []struct {
+			hotCue int64
+			name   string
+			want   int64
+		}{
+			{hotCue: 3, name: "C", want: 3},
+			{hotCue: 4, name: "D as a slot", want: 5},
+			{hotCue: 9, name: "H", want: 9},
+			{hotCue: 12, name: "unknown", want: 12},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				lib := cdb.Library{
+					Analyses:      []cdb.Analysis{{Selected: 1, TrackUuid: "track", Uuid: "analysis"}},
+					CatalogTracks: []cdb.CatalogTrack{{CatalogUuid: "usb", TrackUuid: "track", Uuid: "row"}},
+					Catalogs:      []cdb.Catalog{{Kind: onelib.CatalogKind, Uuid: "usb"}},
+					Cues:          []cdb.Cue{{AnalysisUuid: "analysis", HotCue: &tc.hotCue, TimeMs: new(int64(1))}},
+					Tracks:        []cdb.Track{{FilePath: new("a.mp3"), Uuid: "track"}},
+				}
+				tables, _, err := onelib.FromCDB(lib, "usb")
+				require.NoError(t, err)
+				require.Equal(t, tc.want, tables.Tables["cue"].Rows[0]["kind"])
+			})
+		}
+	})
 }

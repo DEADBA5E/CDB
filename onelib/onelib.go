@@ -14,20 +14,20 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/CDB/anlz"
 )
 
 const (
 	CatalogKind   = "onelibrary"
-	CueHot        = "hot_cue"
-	CueMemory     = "memory_cue"
+	CueHot        = anlz.KindHot
+	CueMemory     = anlz.KindMemory
 	LibraryPath   = "PIONEER/rekordbox/exportLibrary.db"
 	Provider      = "rekordbox"
 	artworkKind   = "artwork"
 	dateFormat    = "2006-01-02"
 	thumbnailKind = "thumbnail"
 )
-
-var anlzExts = []string{"DAT", "EXT", "2EX"}
 
 //go:embed defaults.json
 var defaultsJSON []byte
