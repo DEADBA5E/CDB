@@ -348,6 +348,38 @@ func TestDryMigrate(t *testing.T) {
 		require.Equal(t, before, bytesOf(t, path))
 	})
 
+	t.Run("migration that fails", func(t *testing.T) {
+		path := released(t)
+		withNext(t, "ALTER TABLE tracks ADD COLUMN title TEXT;\n"+nextMigration)
+		before := bytesOf(t, path)
+		minor, steps, dryErr := cdb.DryMigrate(t.Context(), path)
+		var failed *cdb.MigrationError
+		require.ErrorAs(t, dryErr, &failed)
+		require.Equal(t, int64(2), failed.Minor)
+		require.Zero(t, minor)
+		require.Len(t, steps, 1)
+		require.Equal(t, before, bytesOf(t, path))
+		err := cdb.Migrate(t.Context(), path)
+		require.Equal(t, dryErr.Error(), err.Error())
+		require.ErrorContains(t, err, "2.2: FAILS: SQL logic error: duplicate column name: title")
+		require.Equal(t, before, bytesOf(t, path))
+	})
+
+	t.Run("result that fails the checks", func(t *testing.T) {
+		path := released(t)
+		change(t, path, "UPDATE catalogs SET kind = 'folder' WHERE kind = 'main'")
+		before := bytesOf(t, path)
+		_, steps, dryErr := cdb.DryMigrate(t.Context(), path)
+		var uncommitted *cdb.CommitError
+		require.ErrorAs(t, dryErr, &uncommitted)
+		require.ErrorContains(t, dryErr, "would not commit: cdb requires exactly one main catalog row")
+		require.Len(t, steps, 1)
+		require.Equal(t, before, bytesOf(t, path))
+		err := cdb.Migrate(t.Context(), path)
+		require.Equal(t, dryErr.Error(), err.Error())
+		require.Equal(t, before, bytesOf(t, path))
+	})
+
 	t.Run("version 1", func(t *testing.T) {
 		_, _, err := cdb.DryMigrate(t.Context(), v1test.File(t, "..", ""))
 		require.ErrorIs(t, err, cdb.ErrVersion)
