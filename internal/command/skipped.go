@@ -13,6 +13,7 @@ var skipReasons = []struct{ many, one, reason string }{
 	{many: "videos", one: "video", reason: itunes.SkipVideo},
 	{many: "audiobooks", one: "audiobook", reason: itunes.SkipAudiobook},
 	{many: "iTunes U items", one: "iTunes U item", reason: itunes.SkipITunesU},
+	{many: "voice memos", one: "voice memo", reason: itunes.SkipVoiceMemo},
 	{many: "cloud or streaming tracks", one: "cloud or streaming track", reason: itunes.SkipRemote},
 	{many: "tracks with no file", one: "track with no file", reason: itunes.SkipNoLocation},
 	{many: "non-audio files", one: "non-audio file", reason: itunes.SkipNotAudio},
