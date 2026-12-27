@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"fmt"
+	"math"
 	"os"
 
 	"github.com/DEADBA5E/CDB/cli"
@@ -50,10 +51,26 @@ func (t tool) packFile(ctx context.Context, file string, vacuum bool) error {
 	if err = errors.CombineErrors(err, db.Close()); err != nil {
 		return errors.Wrapf(err, "%s", file)
 	}
-	after, err := os.Stat(file)
-	if err != nil {
-		return err
+	sizes := ""
+	if vacuum {
+		after, err := os.Stat(file)
+		if err != nil {
+			return err
+		}
+		sizes = fmt.Sprintf(", %s to %s", fileSize(before.Size()), fileSize(after.Size()))
 	}
-	_, err = fmt.Fprintf(t.out, "%s: packed %d waveforms, %d MB to %d MB\n", file, n, before.Size()>>20, after.Size()>>20)
+	_, err = fmt.Fprintf(t.out, "%s: packed %d waveforms%s\n", file, n, sizes)
 	return err
+}
+
+// ! fileSize is n bytes in KB, MB or GB with one decimal. A unit is kept while the value rounds below 1024.
+func fileSize(n int64) string {
+	size, unit := float64(n)/1024, "KB"
+	for _, larger := range []string{"MB", "GB"} {
+		if math.Round(size*10) < 10240 {
+			break
+		}
+		size, unit = size/1024, larger
+	}
+	return fmt.Sprintf("%.1f %s", size, unit)
 }

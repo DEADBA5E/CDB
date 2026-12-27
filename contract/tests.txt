@@ -235,6 +235,13 @@ github.com/DEADBA5E/CDB/internal/command
       no file
       older version
       version 1
+    sizes
+      empty
+      gigabytes
+      just under a megabyte
+      kilobytes
+      rounds up to a gigabyte
+      rounds up to a megabyte
 github.com/DEADBA5E/CDB/internal/convert
   TestRating
     out of 100
