@@ -1,0 +1,18 @@
+{
+  "base": "aaa375e4766085f2b533f9ebf279271f85d104ba",
+  "commit": "b3a642cfcc4f65005930fe386ee7d888bdf549d5",
+  "cost_usd": 0.3081076,
+  "findings": [
+    {
+      "file": "b039832",
+      "line": 0,
+      "message": "The message says a hostile blob that declares a large size is rejected without allocating up to 256 MB. That only holds when the row has both entry_bytes and entry_count: without them, UnpackWaveform still allocates whatever the frames declare. Readers may assume a protection that is not there, so the message should name that condition, as the doc comment does.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5",
+  "summary": "The change checks the size packed waveforms declare before decompressing them, rejects a PackWaveforms batch below 1, documents that Load leaves packed rows with a nil Data, and makes cdb pack print file sizes only with -vacuum, in KB, MB or GB. It is safe: the logic and tests check out, and the one finding is about commit message wording.",
+  "tree": "b865ac314dda65f5c461274e94fd3bd968aed976",
+  "version": 1
+}
