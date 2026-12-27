@@ -538,7 +538,9 @@ github.com/DEADBA5E/CDB_test
       B#m
       Bb
       C#m
+      CM
       Cb
+      Cm
       Cmaj
       Dbmaj
       Dm
@@ -550,12 +552,21 @@ github.com/DEADBA5E/CDB_test
       Gb
       am
       bbm
+      c#min
+      dMAJOR
     not a key
       #m
       13A
       Am7
       Cmajor7
       H
+      Mm
+      a
+      ab
+      bb
+      c#
+      d
+      e minor7
   TestMovePlaylistTrack
     no such entry
     order

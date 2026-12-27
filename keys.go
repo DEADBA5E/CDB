@@ -30,21 +30,24 @@ func RekordboxKeyCode(camelot string) (int, bool) {
 	return 0, false
 }
 
-// ! KeyFromName reads a key in Camelot, such as 8A, or by name in any case: a note, a sharp or flat,
-// ! and m, min or minor, or nothing, maj or major, such as Am, G#min, Dbmaj or C.
+// ! KeyFromName reads a key in Camelot, such as 8A, or by name: a note, a sharp or flat, and m, min
+// ! or minor for minor, or M, maj, major or nothing for major, such as Am, G#min, Dbmaj or C. A note
+// ! with no suffix must be a capital, so a stray tag such as d or ab is not read as a key; min, maj,
+// ! minor and major can be in any case.
 func KeyFromName(name string) (string, bool) {
 	name = strings.TrimSpace(name)
 	if code, ok := RekordboxKeyCode(name); ok {
 		return rekordboxKeys[code], true
 	}
-	s := strings.NewReplacer("\u266f", "#", "\u266d", "b").Replace(strings.ToLower(strings.Join(strings.Fields(name), "")))
+	s := strings.NewReplacer("\u266f", "#", "\u266d", "b").Replace(strings.Join(strings.Fields(name), ""))
 	if s == "" {
 		return "", false
 	}
-	semitone, ok := letters[s[0]]
+	semitone, ok := letters[s[0]|0x20]
 	if !ok {
 		return "", false
 	}
+	capital := s[0] < 'a'
 	switch s = s[1:]; {
 	case strings.HasPrefix(s, "#"):
 		semitone, s = semitone+1, s[1:]
@@ -52,9 +55,9 @@ func KeyFromName(name string) (string, bool) {
 		semitone, s = semitone-1, s[1:]
 	}
 	code := (semitone + 12) % 12
-	switch s {
-	case "", "maj", "major":
-	case "m", "min", "minor":
+	switch {
+	case s == "" && capital, s == "M", strings.EqualFold(s, "maj"), strings.EqualFold(s, "major"):
+	case s == "m", strings.EqualFold(s, "min"), strings.EqualFold(s, "minor"):
 		code += 12
 	default:
 		return "", false

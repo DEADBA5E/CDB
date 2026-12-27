@@ -328,6 +328,10 @@ func TestKeys(t *testing.T) {
 			{name: "E minor", want: "9A"},
 			{name: "F major", want: "7B"},
 			{name: "Cb", want: "1B"},
+			{name: "CM", want: "8B"},
+			{name: "Cm", want: "5A"},
+			{name: "c#min", want: "12A"},
+			{name: "dMAJOR", want: "10B"},
 			{name: "B#m", want: "5A"},
 			{name: "F\u266fm", want: "11A"},
 		}
@@ -340,7 +344,7 @@ func TestKeys(t *testing.T) {
 		}
 	})
 	t.Run("not a key", func(t *testing.T) {
-		for _, name := range []string{"H", "Am7", "Cmajor7", "13A", "#m"} {
+		for _, name := range []string{"H", "Am7", "Cmajor7", "13A", "#m", "d", "ab", "a", "bb", "c#", "e minor7", "Mm"} {
 			t.Run(name, func(t *testing.T) {
 				_, ok := cdb.KeyFromName(name)
 				require.False(t, ok)
