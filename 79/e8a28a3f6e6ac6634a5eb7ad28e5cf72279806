@@ -1,0 +1,24 @@
+{
+  "base": "7f5b2a779f80f761c35363e81c82a2b75cb48b2b",
+  "commit": "1c03c44766a33e3bc1081b50511d0935ee8185c4",
+  "cost_usd": 1.6364179999999997,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 187,
+      "message": "covering drops every musicFolder error that isn't a SQLite availability error, which now includes cdb.ErrVersion. If a version 1 library in a parent folder has a folder catalog, importing a subfolder or audio file below it silently makes a second library or sidecar. Before, it was found and refused as read-only, and the commit message says source asks for a conversion. Return ErrVersion here, or at least test and document the skip; TestVersion1 only covers naming the .cdb directly.",
+      "severity": "advice"
+    },
+    {
+      "file": "migrate/v1_to_v2.sql",
+      "line": 81,
+      "message": "Raw waveforms (pqt2_raw, pssi_raw, three_band_scales) become analysis_files keyed by (analysis_uuid, kind), but version 1 keys waveforms by (analysis_id, waveform_id), so one analysis may hold two rows of the same raw kind, e.g. from different source files. Such a valid v1 file fails the primary key and can't be converted at all; the old views just returned both rows. Deduplicate or disambiguate the kind, and add a test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Splits the format into v1 (read-only, own queries) and v2 (additive minor versions with explicit migration), and adds a SQL conversion from v1 to v2. I found no blocking problem from reading the code (I ran no tests), but two edge cases around version 1 files deserve handling.",
+  "tree": "79e8a28a3f6e6ac6634a5eb7ad28e5cf72279806",
+  "version": 1
+}
