@@ -1,0 +1,36 @@
+{
+  "base": "198f3e587448443e607582f28a0353080888129b",
+  "commit": "73e551b3a469fd1aee250a67fc1d54e298503904",
+  "cost_usd": 1.2985958000000002,
+  "findings": [
+    {
+      "file": "v2/waveform.go",
+      "line": 33,
+      "message": "UnpackWaveform rejects a packed row unless entry_bytes*entry_count equals the unpacked length, and that includes entry_bytes 0, which the spec says to read as 1. doc/spec.md's Packed waveforms section never states this rule. A writer following the spec that packs such a row (rows like this exist; PackWaveform skips them for this reason) produces a file the Go package reports as ErrCorrupt. Either put the restriction in the spec or relax the check.",
+      "severity": "advice"
+    },
+    {
+      "file": "v2/waveform.go",
+      "line": 101,
+      "message": "packBatch runs the UPDATE even when PackWaveform left the row raw. In that case it writes data_packed = NULL and data = NULL, which erases the waveform. It relies on the SQL filter matching PackWaveform exactly, and it doesn't: for TEXT data, length() counts characters while Go counts bytes. Skip rows where w.Data is still non-nil after PackWaveform.",
+      "severity": "advice"
+    },
+    {
+      "file": "wavepack/wavepack.go",
+      "line": 199,
+      "message": "The frame-count cap adds width(entryBytes, size), and width can grow up to size. A row with a huge entry_bytes therefore raises the cap to about size*65/64+8, so the 300,000 one-byte frames case gets through measure, allocating per-frame bookkeeping and running one DecodeAll per frame. The hostile test only tries entryBytes 1. Bound the per-plane allowance, for example by size/planeSize, and test a large entryBytes as well.",
+      "severity": "advice"
+    },
+    {
+      "file": "testdata/samples/v2.3.cdb",
+      "line": 0,
+      "message": "The v2.3 sample is built from testdata/baseline/data.sql, whose only waveform is 4 bytes and stays raw. The frozen 2.3 sample has no data_packed row, so a later wavepack change that can no longer read released blobs would go unnoticed. Add a packed waveform of 64 bytes or more to the sample before 2.3 ships.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5",
+  "summary": "Adds track and disc totals (v2.2) and imports them from iTunes, folders and Traktor. Adds wavepack, packed waveforms (v2.3) and `cdb pack`. No blocking bugs found; the gaps are a Go reader stricter than the spec, a destructive UPDATE in packBatch, a frame cap that can be bypassed, and a sample that pins no packed data.",
+  "tree": "4f6159147fca8a6d27f3ded3d81edbc47baa8fec",
+  "version": 1
+}
