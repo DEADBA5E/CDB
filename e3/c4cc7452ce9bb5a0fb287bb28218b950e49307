@@ -1,0 +1,18 @@
+{
+  "base": "fcc73497243327578fb7ea105c11232158837bff",
+  "commit": "cc6af9f6569cf9ab201f229bdba97970a87008f0",
+  "cost_usd": 1.3588817000000002,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 318,
+      "message": "Export still writes the raw rating, so a library imported from iTunes or Traktor before this change keeps sending 20 to 100 to players, and the commit message tells users to re-import and lose their edits. The importer already repairs such values with stars(); applying the same rule here would give existing libraries correct exports without a re-import.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Moves the iTunes, Traktor, OneLibrary and export.pdb imports onto a shared importer.Source with common conversion rules, and lets cdb import read rekordbox drives. From reading the code (no tests were run) I found no blocking problem; there is one suggestion about ratings in existing libraries.",
+  "tree": "e3c4cc7452ce9bb5a0fb287bb28218b950e49307",
+  "version": 1
+}
