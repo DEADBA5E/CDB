@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/traktor"
+	cdb "github.com/DEADBA5E/CDB/v2"
 )
 
 var traktorSkips = []struct{ many, one, reason string }{

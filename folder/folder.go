@@ -18,7 +18,7 @@ import (
 	"strings"
 	"time"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 	"github.com/tommyo123/mtag"
 

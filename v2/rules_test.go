@@ -1,9 +1,9 @@
-package cdb_test
+package v2_test
 
 import (
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
 

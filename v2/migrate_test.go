@@ -1,0 +1,259 @@
+package v2_test
+
+import (
+	"context"
+	"database/sql"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"testing/fstest"
+
+	"github.com/DEADBA5E/CDB/internal/v1test"
+	cdb "github.com/DEADBA5E/CDB/v2"
+	"github.com/stretchr/testify/require"
+)
+
+const nextMigration = `ALTER TABLE tracks ADD COLUMN mood TEXT;
+ALTER TABLE tracks ADD COLUMN plays INTEGER NOT NULL DEFAULT 3;
+CREATE TABLE notes (uuid TEXT NOT NULL PRIMARY KEY);
+INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), 2);`
+
+// ! released copies the version 2.0 sample, which CDB 0.6 wrote.
+func released(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile("../testdata/samples/v2.0.cdb")
+	require.NoError(t, err)
+	path := filepath.Join(t.TempDir(), "main.cdb")
+	require.NoError(t, os.WriteFile(path, data, 0o644))
+	return path
+}
+
+func bytesOf(t *testing.T, path string) []byte {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	return data
+}
+
+func change(t *testing.T, path, statement string) {
+	t.Helper()
+	db, err := sql.Open("sqlite", path)
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec(statement)
+	require.NoError(t, err)
+}
+
+// ! withNext adds a made-up next minor version to the real migrations.
+func withNext(t *testing.T, statements string) {
+	t.Helper()
+	files := fstest.MapFS{"migrations/02_next.sql": {Data: []byte(statements)}}
+	names, err := fs.Glob(os.DirFS("."), "migrations/*.sql")
+	require.NoError(t, err)
+	require.Len(t, names, 2, "renumber the next migration")
+	for _, name := range names {
+		files[name] = &fstest.MapFile{Data: bytesOf(t, name)}
+	}
+	cdb.SetMigrations(t, files)
+}
+
+func TestMigrate(t *testing.T) {
+	t.Run("released file", func(t *testing.T) {
+		path := released(t)
+		before := map[string][]map[string]any{}
+		ro, err := cdb.OpenReadOnly(t.Context(), path)
+		require.NoError(t, err)
+		for _, table := range tables {
+			before[table] = dump(t, ro, table)
+			require.NotEmpty(t, before[table], table)
+		}
+		require.NoError(t, ro.Close())
+		require.NoError(t, cdb.Migrate(t.Context(), path))
+		db, err := cdb.Open(t.Context(), path)
+		require.NoError(t, err)
+		defer db.Close()
+		for _, table := range tables {
+			require.Equal(t, before[table], dump(t, db, table), table)
+		}
+		once := bytesOf(t, path)
+		require.NoError(t, cdb.Migrate(t.Context(), path))
+		require.Equal(t, once, bytesOf(t, path))
+	})
+
+	t.Run("open doesn't migrate", func(t *testing.T) {
+		for name, open := range map[string]func(context.Context, string) (*sql.DB, error){"open": cdb.Open, "quick write": cdb.OpenQuickWrite} {
+			t.Run(name, func(t *testing.T) {
+				path := released(t)
+				before := bytesOf(t, path)
+				_, err := open(t.Context(), path)
+				require.ErrorIs(t, err, cdb.ErrNeedsMigration)
+				require.Equal(t, before, bytesOf(t, path))
+			})
+		}
+	})
+
+	t.Run("older file reads as the latest", func(t *testing.T) {
+		db, path := baseline(t)
+		require.NoError(t, db.Close())
+		withNext(t, nextMigration)
+		before := bytesOf(t, path)
+		for name, open := range map[string]func(context.Context, string) (*sql.DB, error){"quick": cdb.OpenQuick, "read-only": cdb.OpenReadOnly} {
+			t.Run(name, func(t *testing.T) {
+				db, err := open(t.Context(), path)
+				require.NoError(t, err)
+				defer db.Close()
+				var title string
+				var mood *string
+				var plays int
+				require.NoError(t, db.QueryRow("SELECT title, mood, plays FROM tracks").Scan(&title, &mood, &plays))
+				require.Equal(t, "Track", title)
+				require.Equal(t, 3, plays)
+				require.Nil(t, mood)
+				var notes int
+				require.NoError(t, db.QueryRow("SELECT count(*) FROM notes").Scan(&notes))
+				require.Zero(t, notes)
+				require.ErrorIs(t, cdb.CheckWritable(t.Context(), db), cdb.ErrNeedsMigration)
+				require.Equal(t, before, bytesOf(t, path))
+			})
+		}
+	})
+
+	t.Run("newer minor version", func(t *testing.T) {
+		db, path := baseline(t)
+		require.NoError(t, db.Close())
+		change(t, path, nextMigration+"UPDATE tracks SET mood = 'dark'")
+		before := bytesOf(t, path)
+		require.NoError(t, cdb.Migrate(t.Context(), path))
+		require.Equal(t, before, bytesOf(t, path))
+		db, err := cdb.Open(t.Context(), path)
+		require.NoError(t, err)
+		defer db.Close()
+		q := cdb.New(db)
+		tracks, err := q.ListTracks(t.Context())
+		require.NoError(t, err)
+		track := cdb.UpsertTrackParams(tracks[0])
+		track.Title = new("Edited")
+		require.NoError(t, q.UpsertTrack(t.Context(), track))
+		var title, mood string
+		require.NoError(t, db.QueryRow("SELECT title, mood FROM tracks").Scan(&title, &mood))
+		require.Equal(t, []string{"Edited", "dark"}, []string{title, mood})
+	})
+
+	t.Run("failure changes nothing", func(t *testing.T) {
+		for _, tc := range []struct{ change, name, next string }{
+			{change: "DELETE FROM catalogs WHERE kind='main'", name: "invalid file"},
+			{name: "broken migration", next: "ALTER TABLE tracks ADD COLUMN mood TEXT; SELECT nope;"},
+			{name: "migration without its version", next: "ALTER TABLE tracks ADD COLUMN mood TEXT;"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				path := released(t)
+				change(t, path, tc.change)
+				if tc.next != "" {
+					withNext(t, tc.next)
+				}
+				before := bytesOf(t, path)
+				require.Error(t, cdb.Migrate(t.Context(), path))
+				require.Equal(t, before, bytesOf(t, path))
+			})
+		}
+	})
+
+	t.Run("negative minor version", func(t *testing.T) {
+		db, path := baseline(t)
+		require.NoError(t, db.Close())
+		change(t, path, "UPDATE schema_versions SET minor = -5")
+		require.ErrorContains(t, cdb.Migrate(t.Context(), path), "minor version -5")
+		_, err := cdb.OpenQuick(t.Context(), path)
+		require.ErrorContains(t, err, "minor version -5")
+	})
+
+	t.Run("other files", func(t *testing.T) {
+		dir := t.TempDir()
+		missing := filepath.Join(dir, "missing.cdb")
+		require.Error(t, cdb.Migrate(t.Context(), missing))
+		require.NoFileExists(t, missing)
+		empty := filepath.Join(dir, "empty.cdb")
+		require.NoError(t, os.WriteFile(empty, nil, 0o644))
+		require.ErrorIs(t, cdb.Migrate(t.Context(), empty), cdb.ErrVersion)
+		other := filepath.Join(dir, "other.cdb")
+		change(t, other, "CREATE TABLE notes (x)")
+		before := bytesOf(t, other)
+		require.ErrorIs(t, cdb.Migrate(t.Context(), other), cdb.ErrVersion)
+		_, err := cdb.Open(t.Context(), other)
+		require.ErrorIs(t, err, cdb.ErrVersion)
+		require.Equal(t, before, bytesOf(t, other))
+	})
+
+	t.Run("at once", func(t *testing.T) {
+		for name, tc := range map[string]struct {
+			path string
+			run  func(context.Context, string) error
+		}{
+			"create": {path: filepath.Join(t.TempDir(), "new.cdb"), run: func(ctx context.Context, path string) error {
+				db, err := cdb.Open(ctx, path)
+				if err != nil {
+					return err
+				}
+				return db.Close()
+			}},
+			"migrate": {path: released(t), run: cdb.Migrate},
+		} {
+			t.Run(name, func(t *testing.T) {
+				var wait sync.WaitGroup
+				errs := make([]error, 8)
+				for i := range errs {
+					wait.Go(func() { errs[i] = tc.run(t.Context(), tc.path) })
+				}
+				wait.Wait()
+				for _, err := range errs {
+					require.NoError(t, err)
+				}
+				db, err := cdb.OpenReadOnly(t.Context(), tc.path)
+				require.NoError(t, err)
+				defer db.Close()
+				var versions int
+				require.NoError(t, db.QueryRow("SELECT count(*) FROM schema_versions").Scan(&versions))
+				require.Equal(t, 1, versions)
+			})
+		}
+	})
+}
+
+func TestVersion1(t *testing.T) {
+	opens := map[string]func(context.Context, string) error{"migrate": cdb.Migrate}
+	for name, open := range map[string]func(context.Context, string) (*sql.DB, error){"open": cdb.Open, "quick": cdb.OpenQuick, "quick write": cdb.OpenQuickWrite, "read-only": cdb.OpenReadOnly} {
+		opens[name] = func(ctx context.Context, path string) error {
+			_, err := open(ctx, path)
+			return err
+		}
+	}
+
+	t.Run("refused unchanged", func(t *testing.T) {
+		path := v1test.File(t, "..", "")
+		before := bytesOf(t, path)
+		for name, open := range opens {
+			require.ErrorIs(t, open(t.Context(), path), cdb.ErrVersion, name)
+			require.Equal(t, before, bytesOf(t, path), name)
+		}
+	})
+
+	t.Run("refused with an interrupted write", func(t *testing.T) {
+		src, path := v1test.File(t, "..", ""), filepath.Join(t.TempDir(), "copy.cdb")
+		writer, err := sql.Open("sqlite", src)
+		require.NoError(t, err)
+		defer writer.Close()
+		writer.SetMaxOpenConns(1)
+		_, err = writer.Exec("PRAGMA cache_size=1; BEGIN; UPDATE tracks SET title='Interrupted'; UPDATE waveforms SET data=zeroblob(100000)")
+		require.NoError(t, err)
+		file, journal := bytesOf(t, src), bytesOf(t, src+"-journal")
+		require.NoError(t, os.WriteFile(path, file, 0o644))
+		require.NoError(t, os.WriteFile(path+"-journal", journal, 0o644))
+		for name, open := range opens {
+			require.ErrorIs(t, open(t.Context(), path), cdb.ErrVersion, name)
+			require.Equal(t, file, bytesOf(t, path), name)
+			require.Equal(t, journal, bytesOf(t, path+"-journal"), name)
+		}
+	})
+}

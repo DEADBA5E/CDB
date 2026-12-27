@@ -7,8 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	"github.com/DEADBA5E/CDB/internal/v1test"
+	cdb "github.com/DEADBA5E/CDB/v2"
 )
 
 func writeMP3(t *testing.T, path, title string) {
@@ -351,6 +352,25 @@ func TestResolve(t *testing.T) {
 			if _, err := Resolve(t.Context(), []string{src}); err == nil || !strings.Contains(err.Error(), "is not there") {
 				t.Errorf("%s: error %v", src, err)
 			}
+		}
+	})
+}
+
+func TestOpen(t *testing.T) {
+	t.Run("version 1 library", func(t *testing.T) {
+		lib := v1test.File(t, "..", "")
+		got, err := Resolve(t.Context(), []string{lib})
+		if err != nil {
+			t.Fatal(err)
+		}
+		db, err := got[0].Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		tracks, err := cdb.New(db).ListTracks(t.Context())
+		if err != nil || len(tracks) != 2 {
+			t.Errorf("%d tracks, error %v", len(tracks), err)
 		}
 	})
 }

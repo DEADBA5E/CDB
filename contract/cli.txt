@@ -3,7 +3,9 @@ cdb keeps a library of DJ tracks and playlists in a .cdb file.
 
 Usage: cdb COMMAND [flags] [SRC]
 
-  import  Bring a library up to date with its music folder, or an iTunes or Traktor library
+  import   Bring a library up to date with its music folder, or an iTunes or Traktor library
+  migrate  Upgrade a library to the latest version of the format
+  version  Print the format version of a library
 
 SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, or a
 Traktor collection .nml (default: the current folder).
@@ -41,3 +43,18 @@ same command again to continue an analysis that was stopped.
                   looked for as written, then below /Volumes/VOLUME
   -o LIBRARY.cdb  library to import into, instead of the one SRC belongs to
   -v              list what an XML or .nml import skips, or imports without a file
+
+$ cdb migrate -h
+Usage: cdb migrate [flags] FILE...
+
+Upgrade each version 2 FILE in place to the latest minor version. One that fails is left as
+it was. Programs built with CDB 0.6 or earlier can't open an upgraded file.
+
+A version 1 FILE is never changed. Name the version 2 copy to make of it with -o.
+
+  -o NEW.cdb  new file for the version 2 copy of a version 1 FILE
+
+$ cdb version -h
+Usage: cdb version FILE...
+
+Print the version of the CDB format that each FILE has, such as 2.1.

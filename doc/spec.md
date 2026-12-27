@@ -8,9 +8,11 @@ CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and sou
 
 ## Version
 
-This specification is version 2. A CDB file records its schema version in SQLite `PRAGMA user_version`, and `user_version` equals the last applied [Goose](https://github.com/pressly/goose) migration in `goose_db_version`.
+This specification is version 2.1. A file has a major version in SQLite `PRAGMA user_version`, here 2, and a minor version, the highest `minor` in its `schema_versions` table. A file without that table has minor version 0.
 
-Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql). It is pre-release and may still change in place; there is no migration path for pre-release files. After 1.0, applied migrations are immutable: later versions append forward migrations and must preserve the populated [baseline fixture](../testdata/baseline/data.sql). Readers and writers reject files whose version, columns, foreign keys or indexes don't match a version they support, without changing them. The exception is `waveforms_kind`, which only speeds up reads: a version 2 file written before it was added opens without it, and a writer adds it when it opens the file.
+A minor version only adds to the schema, so a program made for any version 2 reads and writes every version 2 file. Another major version can change anything, so programs refuse the ones they don't know.
+
+The schema of version 2.0 is [`v2/migrations/00_base.sql`](../v2/migrations/00_base.sql), and each file after it makes the next minor version. [versions.md](versions.md) has the rules, and how to read, write and upgrade files without the Go package.
 
 ### Version 1
 
@@ -22,6 +24,8 @@ Version 1 is the schema in [`v1/schema.sql`](../v1/schema.sql), which [deadcatal
 - The main catalog's UUID is `main`.
 - `tracks.file_path` can be absolute, and a source observation without a path has its track's.
 - Activity changes hold version 1 column names and integer IDs.
+
+`cdb migrate -o NEW.cdb OLD.cdb` makes a version 2 copy. It gives new UUIDs to the artists, albums, catalog files and main catalog, and leaves out `activity_changes`.
 
 Files with other schemas that are marked version 1 or 2, from before deadcatalog 0.4 or CDB 0.4, are rejected.
 
@@ -70,7 +74,7 @@ Repeated playlist membership is intentional: position, not track identity, ident
 
 ## Schema
 
-<!-- schema: generated from migrations by `go test . -run TestSpec -update` -->
+<!-- schema: generated from migrations by `go test ./v2 -run TestSpec -update` -->
 
 ```mermaid
 flowchart TB
@@ -406,6 +410,15 @@ Rows an activity changed, in order.
 | `change_index` | INTEGER, primary key | Order of the change within the activity, from 0. |
 | `key_json` | TEXT | Primary key of the row, as a JSON object of column names and values. |
 | `table_name` | TEXT | Table of the row. |
+
+### `schema_versions`
+
+Minor versions applied to the file. A file without this table is version 2.0.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `applied_at` | DATETIME, required | When the migration was applied. |
+| `minor` | INTEGER, primary key | Minor version, the number of the migration file. |
 
 <!-- /schema -->
 

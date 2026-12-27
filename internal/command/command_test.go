@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/internal/v1test"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
 
@@ -86,7 +86,7 @@ func TestImport(t *testing.T) {
 				code, stdout, stderr := run(t, append(tc.args, v1)...)
 				require.Equal(t, 1, code)
 				require.Empty(t, stdout)
-				require.Contains(t, stderr, "cdb schema 1 is read-only")
+				require.Contains(t, stderr, "cdb version 1 is read-only")
 				require.NotContains(t, stderr, "use -o")
 				after, err := os.ReadFile(v1)
 				require.NoError(t, err)

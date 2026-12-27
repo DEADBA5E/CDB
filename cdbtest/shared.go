@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 
 	"github.com/DEADBA5E/CDB/anlz"

@@ -183,6 +183,11 @@ github.com/DEADBA5E/CDB/internal/command
     runs again
     track with no file
     verbose
+  TestMigrate
+    interrupted write
+    major version
+    minor version
+    wrong use of -o
 github.com/DEADBA5E/CDB/internal/names_test
   TestBelow
     paths
@@ -308,6 +313,14 @@ github.com/DEADBA5E/CDB/itunes_test
     paths
     playlist tree
     tracks without an id
+github.com/DEADBA5E/CDB/migrate_test
+  TestV1ToV2
+    existing file
+    keeps the library
+    new uuids each time
+    rejects
+      invalid file
+      version 2
 github.com/DEADBA5E/CDB/onelib_test
   TestCipher
     encrypt
@@ -392,6 +405,8 @@ github.com/DEADBA5E/CDB/pdb_test
     follows tracks
     rejects other files
 github.com/DEADBA5E/CDB/source
+  TestOpen
+    version 1 library
   TestResolve
     empty-folder-gone
     imported-elsewhere
@@ -598,7 +613,53 @@ github.com/DEADBA5E/CDB/traktor_test
     skipped
     without a file
     year only
-github.com/DEADBA5E/CDB_test
+github.com/DEADBA5E/CDB/v1_test
+  TestV1
+    cancelled
+    every connection
+    leaves an interrupted write
+      open
+      quick
+    leaves pending writes
+      open
+      quick
+    opens unchanged
+      open
+      quick
+    reads as current
+    rejects
+      earlier schema
+      no analysis uuid
+      version 2
+    shape
+    writes reject
+      move playlist track
+      save
+      set playlist tracks
+github.com/DEADBA5E/CDB/v2
+  TestAdditive
+    accepts
+      cascading table
+      check on itself
+      column names in strings
+      reference that sets null
+    migrations
+    rejects
+      check in backticks
+      check in capitals
+      check on another column
+      drop
+      major version
+      not null without default
+      pragma
+      records another version
+      rename
+      restrictive foreign key
+      trigger
+      type change
+      unique index
+      update
+github.com/DEADBA5E/CDB/v2_test
   TestBeats
     baseline
     encode rejects
@@ -660,6 +721,24 @@ github.com/DEADBA5E/CDB_test
       c#
       d
       e minor7
+  TestMigrate
+    at once
+      create
+      migrate
+    failure changes nothing
+      broken migration
+      invalid file
+      migration without its version
+    negative minor version
+    newer minor version
+    older file reads as the latest
+      quick
+      read-only
+    open doesn't migrate
+      open
+      quick write
+    other files
+    released file
   TestMovePlaylistTrack
     no such entry
     order
@@ -674,26 +753,21 @@ github.com/DEADBA5E/CDB_test
     new
       file
       memory
-    optional index while another writes
     rejects
-      changed optional index
+      added and dropped column
+      changed index
       dropped column
       dropped index
+      dropped plain index
       empty child index
       empty key
       folder entries
-      migration mismatch
       no main catalog
       playlist cycle
       version 0
       version 1
       version 3
       version 999
-    without an optional index
-      quick
-      quick write
-      read-only
-      write
   TestQueries
     one analysis
     quick open
@@ -729,32 +803,16 @@ github.com/DEADBA5E/CDB_test
       null
       number
       timestamp
-  TestV1
-    cancelled
-    every connection
-    leaves an interrupted write
-      open
-      quick
-      quick write
-      read only
-    leaves pending writes
-      open
-      quick
-      read only
-    migrate rejects
-    opens unchanged
-      open
-      quick
-      read only
-    quick write rejects
-    reads as current
+  TestVersion1
+    refused unchanged
+    refused with an interrupted write
+github.com/DEADBA5E/CDB_test
+  TestFileVersion
     rejects
-      earlier schema
-      earlier schema stamped 2
-      earlier version 2
-      no analysis uuid
-    shape
-    writes reject
-      move playlist track
-      save
-      set playlist tracks
+    unknown major version
+  TestSamples
+    latest version
+    open
+      v1.cdb
+      v2.0.cdb
+      v2.1.cdb

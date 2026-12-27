@@ -7,8 +7,8 @@ import (
 	"os"
 	"strings"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/internal/command"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"golang.org/x/tools/txtar"
 )
 
@@ -30,7 +30,7 @@ func dump(ctx context.Context) ([]byte, error) {
 		return nil, err
 	}
 	defer db.Close()
-	rows, err := db.QueryContext(ctx, "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name != 'goose_db_version' AND name NOT LIKE 'sqlite_%' ORDER BY type, name")
+	rows, err := db.QueryContext(ctx, "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type, name")
 	if err != nil {
 		return nil, err
 	}

@@ -1,27 +1,32 @@
-package cdb_test
+package v1_test
 
 import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
+	"github.com/DEADBA5E/CDB/internal/cdbfile"
 	"github.com/DEADBA5E/CDB/internal/v1test"
+	v1 "github.com/DEADBA5E/CDB/v1"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
+
+var update = flag.Bool("update", false, "rewrite golden files")
 
 func TestV1(t *testing.T) {
 	const analysis = "00000000-0000-7000-8000-000000001001"
 
 	t.Run("shape", func(t *testing.T) {
-		const path = "v1/shape.json"
-		db, err := sql.Open("sqlite", v1test.File(t, ".", ""))
+		const path = "shape.json"
+		db, err := sql.Open("sqlite", v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
-		shape, err := cdb.ReadShape(t.Context(), db)
+		shape, err := cdbfile.ReadShape(t.Context(), db)
 		require.NoError(t, err)
 		got, err := json.MarshalIndent(shape, "", "  ")
 		require.NoError(t, err)
@@ -32,7 +37,7 @@ func TestV1(t *testing.T) {
 		}
 		want, err := os.ReadFile(path)
 		require.NoError(t, err)
-		require.True(t, string(want) == string(got), "%s is stale; run go test . -run TestV1/shape -update", path)
+		require.True(t, string(want) == string(got), "%s is stale; run go test ./v1 -run TestV1/shape -update", path)
 	})
 
 	t.Run("opens unchanged", func(t *testing.T) {
@@ -40,19 +45,17 @@ func TestV1(t *testing.T) {
 			name string
 			open func(path string) (*sql.DB, error)
 		}{
-			{name: "open", open: func(path string) (*sql.DB, error) { return cdb.Open(t.Context(), path) }},
-			{name: "quick", open: func(path string) (*sql.DB, error) { return cdb.OpenQuick(t.Context(), path) }},
-			{name: "read only", open: func(path string) (*sql.DB, error) { return cdb.OpenReadOnly(t.Context(), path) }},
+			{name: "open", open: func(path string) (*sql.DB, error) { return v1.Open(t.Context(), path) }},
+			{name: "quick", open: func(path string) (*sql.DB, error) { return v1.OpenQuick(t.Context(), path) }},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				path := v1test.File(t, ".", "")
+				path := v1test.File(t, "..", "")
 				before, err := os.ReadFile(path)
 				require.NoError(t, err)
 				db, err := tc.open(path)
 				require.NoError(t, err)
 				defer db.Close()
-				require.NoError(t, cdb.Validate(t.Context(), db))
 				_, err = cdb.Load(t.Context(), db)
 				require.NoError(t, err)
 				_, err = db.Exec("DELETE FROM tracks")
@@ -72,13 +75,12 @@ func TestV1(t *testing.T) {
 			name string
 			open func(path string) (*sql.DB, error)
 		}{
-			{name: "open", open: func(path string) (*sql.DB, error) { return cdb.Open(t.Context(), path) }},
-			{name: "quick", open: func(path string) (*sql.DB, error) { return cdb.OpenQuick(t.Context(), path) }},
-			{name: "read only", open: func(path string) (*sql.DB, error) { return cdb.OpenReadOnly(t.Context(), path) }},
+			{name: "open", open: func(path string) (*sql.DB, error) { return v1.Open(t.Context(), path) }},
+			{name: "quick", open: func(path string) (*sql.DB, error) { return v1.OpenQuick(t.Context(), path) }},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				src, path := v1test.File(t, ".", ""), filepath.Join(t.TempDir(), "copy.cdb")
+				src, path := v1test.File(t, "..", ""), filepath.Join(t.TempDir(), "copy.cdb")
 				writer, err := sql.Open("sqlite", src)
 				require.NoError(t, err)
 				defer writer.Close()
@@ -113,14 +115,12 @@ func TestV1(t *testing.T) {
 			name string
 			open func(path string) (*sql.DB, error)
 		}{
-			{name: "open", open: func(path string) (*sql.DB, error) { return cdb.Open(t.Context(), path) }},
-			{name: "quick", open: func(path string) (*sql.DB, error) { return cdb.OpenQuick(t.Context(), path) }},
-			{name: "quick write", open: func(path string) (*sql.DB, error) { return cdb.OpenQuickWrite(t.Context(), path) }},
-			{name: "read only", open: func(path string) (*sql.DB, error) { return cdb.OpenReadOnly(t.Context(), path) }},
+			{name: "open", open: func(path string) (*sql.DB, error) { return v1.Open(t.Context(), path) }},
+			{name: "quick", open: func(path string) (*sql.DB, error) { return v1.OpenQuick(t.Context(), path) }},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				src, path := v1test.File(t, ".", ""), filepath.Join(t.TempDir(), "copy.cdb")
+				src, path := v1test.File(t, "..", ""), filepath.Join(t.TempDir(), "copy.cdb")
 				writer, err := sql.Open("sqlite", src)
 				require.NoError(t, err)
 				defer writer.Close()
@@ -148,13 +148,13 @@ func TestV1(t *testing.T) {
 	t.Run("cancelled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		_, err := cdb.Open(ctx, v1test.File(t, ".", ""))
+		_, err := v1.Open(ctx, v1test.File(t, "..", ""))
 		require.ErrorIs(t, err, context.Canceled)
 		require.NotContains(t, err.Error(), "without changing it")
 	})
 
 	t.Run("every connection", func(t *testing.T) {
-		db, err := cdb.Open(t.Context(), v1test.File(t, ".", ""))
+		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
 		for range 2 {
@@ -168,7 +168,7 @@ func TestV1(t *testing.T) {
 	})
 
 	t.Run("reads as current", func(t *testing.T) {
-		db, err := cdb.Open(t.Context(), v1test.File(t, ".", ""))
+		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
 		q := cdb.New(db)
@@ -227,25 +227,19 @@ func TestV1(t *testing.T) {
 			want   string
 		}{
 			{change: "ALTER TABLE tracks DROP COLUMN content_revision", name: "earlier schema", want: "schema shape for tracks"},
-			{change: "PRAGMA user_version=2", name: "earlier schema stamped 2", want: "mismatch"},
-			{change: "PRAGMA user_version=2; UPDATE goose_db_version SET version_id=2 WHERE version_id=1", name: "earlier version 2", want: "unsupported cdb"},
+			{change: "PRAGMA user_version=2", name: "version 2", want: "cdb version 2, not 1"},
 			{change: "UPDATE analyses SET uuid=NULL", name: "no analysis uuid", want: "analyses requires nonempty keys"},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
-				_, err := cdb.Open(t.Context(), v1test.File(t, ".", tc.change))
+				_, err := v1.Open(t.Context(), v1test.File(t, "..", tc.change))
 				require.ErrorContains(t, err, tc.want)
 			})
 		}
 	})
 
-	t.Run("quick write rejects", func(t *testing.T) {
-		_, err := cdb.OpenQuickWrite(t.Context(), v1test.File(t, ".", ""))
-		require.ErrorContains(t, err, "read-only")
-	})
-
 	t.Run("writes reject", func(t *testing.T) {
-		db, err := cdb.Open(t.Context(), v1test.File(t, ".", ""))
+		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
 		for _, tc := range []struct {
@@ -256,14 +250,7 @@ func TestV1(t *testing.T) {
 			{name: "save", write: func() error { return cdb.Save(t.Context(), db, cdb.Library{}) }},
 			{name: "set playlist tracks", write: func() error { return cdb.SetPlaylistTracks(t.Context(), db, v1test.Playlist, nil, nil) }},
 		} {
-			t.Run(tc.name, func(t *testing.T) { require.ErrorContains(t, tc.write(), "cdb schema 1 is read-only") })
+			t.Run(tc.name, func(t *testing.T) { require.ErrorContains(t, tc.write(), "cdb version 1 is read-only") })
 		}
-	})
-
-	t.Run("migrate rejects", func(t *testing.T) {
-		db, err := sql.Open("sqlite", v1test.File(t, ".", ""))
-		require.NoError(t, err)
-		defer db.Close()
-		require.ErrorContains(t, cdb.Migrate(t.Context(), db), "schema 1")
 	})
 }

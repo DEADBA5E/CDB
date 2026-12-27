@@ -7,8 +7,8 @@ import (
 	"testing/fstest"
 	"unicode/utf16"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/onelib"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
 

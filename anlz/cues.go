@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 )
 
 const (
