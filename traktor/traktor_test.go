@@ -269,6 +269,42 @@ func TestResolveVolumes(t *testing.T) {
 	})
 }
 
+func TestSamePath(t *testing.T) {
+	entry := func(title, volume string) traktor.Entry {
+		return traktor.Entry{Location: traktor.Location{Dir: "/:Music/:", File: "01.mp3", Volume: volume}, Title: title}
+	}
+	c := traktor.Collection{Entries: []traktor.Entry{entry("One", "DISK A"), entry("Two", "DISK B"), entry("One again", "DISK A")}}
+	t.Run("two disks", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			want []string
+			with []string
+		}{
+			{name: "both gone", want: []string{"One", "Two"}},
+			{name: "one there", want: []string{"One", "Two"}, with: []string{"DISK B/Music/01.mp3"}},
+			{name: "both there", want: []string{"One", "Two"}, with: []string{"DISK A/Music/01.mp3", "DISK B/Music/01.mp3"}},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				root := t.TempDir()
+				t.Cleanup(traktor.SetVolumes(root))
+				touch(t, root, tc.with...)
+				lib, skipped := toCDB(t, c, traktor.Options{Root: root})
+				var titles []string
+				for _, ct := range lib.CatalogTracks {
+					titles = append(titles, *ct.Title)
+				}
+				require.Equal(t, tc.want, titles)
+				require.Len(t, skipped.Entries[traktor.SkipDuplicate], 1)
+				db, err := cdb.Open(t.Context(), filepath.Join(t.TempDir(), "main.cdb"))
+				require.NoError(t, err)
+				defer db.Close()
+				require.NoError(t, cdb.Save(t.Context(), db, lib))
+				require.NoError(t, cdb.Validate(t.Context(), db))
+			})
+		}
+	})
+}
+
 func TestToCDB(t *testing.T) {
 	opts := fixtureOptions(t)
 	lib, skipped := toCDB(t, read(t), opts)

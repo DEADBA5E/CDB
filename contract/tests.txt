@@ -580,6 +580,11 @@ github.com/DEADBA5E/CDB/traktor_test
       as written first
       nowhere
       on its volume
+  TestSamePath
+    two disks
+      both gone
+      both there
+      one there
   TestToCDB
     beat grid
     catalog

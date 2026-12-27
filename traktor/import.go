@@ -255,7 +255,8 @@ func (im *importer) entry(e Entry) error {
 		im.skip(e, file, SkipDuplicate)
 		return nil
 	}
-	if ct, ok := im.files[names.Key(file)]; ok {
+	n, found := regularFile(file)
+	if ct, ok := im.files[names.Key(file)]; ok && found {
 		im.keys[key] = ct
 		im.skip(e, file, SkipDuplicate)
 		return nil
@@ -263,7 +264,7 @@ func (im *importer) entry(e Entry) error {
 	written := e.Location.written()
 	ctPath, size := written, (*int64)(nil)
 	rel, inside := relPath(im.opts.Root, file)
-	switch n, found := regularFile(file); {
+	switch {
 	case !inside:
 		im.skipped.NoFile[FileOutside] = append(im.skipped.NoFile[FileOutside], SkippedEntry{Entry: e, File: file})
 	case !found:
@@ -331,7 +332,10 @@ func (im *importer) entry(e Entry) error {
 	ct.TrackUuid = track.Uuid
 	im.lib.Tracks = append(im.lib.Tracks, track)
 	im.lib.CatalogTracks = append(im.lib.CatalogTracks, ct)
-	im.keys[key], im.files[names.Key(file)] = ct.Uuid, ct.Uuid
+	im.keys[key] = ct.Uuid
+	if found {
+		im.files[names.Key(file)] = ct.Uuid
+	}
 	return im.analysis(e, track)
 }
 
@@ -379,7 +383,7 @@ func (im *importer) cues(e Entry) ([]cdb.Cue, error) {
 			cue.Comment = text(c.Name)
 		}
 		if hot {
-			cue.HotCue, cue.Kind = new(hotCueSlot(c.HotCue)), new(CueHot)
+			cue.HotCue, cue.Kind = new(cdb.HotCueNumber(c.HotCue+1)), new(CueHot)
 		}
 		switch c.Type {
 		case CueTypeFadeIn:
@@ -401,15 +405,6 @@ func (im *importer) cues(e Entry) ([]cdb.Cue, error) {
 // ! hotCues is how many hot cue slots Traktor has; a cue on any other slot is a memory cue. A grid
 // ! marker on a hot cue slot is that hot cue as well as a downbeat of the grid.
 const hotCues = 8
-
-// ! hotCueSlot numbers Traktor's hot cues 1 to 8 as the other tools for CDB number hot cues A to H: 1 to 3,
-// ! then 5 to 9.
-func hotCueSlot(i int64) int64 {
-	if i >= 3 {
-		return i + 2
-	}
-	return i + 1
-}
 
 // ! maxGridSeconds is the longest track given a beat grid. With the fastest tempo CDB stores, it
 // ! bounds a grid to under 600,000 beats, however damaged the collection.
