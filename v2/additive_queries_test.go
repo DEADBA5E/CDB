@@ -29,7 +29,12 @@ type query struct {
 var writesNewColumns = map[queryName]struct {
 	minor int64
 	why   string
-}{}
+}{
+	"InsertCatalogTrack": {minor: 2, why: "writes catalog_tracks.track_count and disc_count"},
+	"InsertTrack":        {minor: 2, why: "writes tracks.track_count and disc_count"},
+	"UpsertCatalogTrack": {minor: 2, why: "writes catalog_tracks.track_count and disc_count"},
+	"UpsertTrack":        {minor: 2, why: "writes tracks.track_count and disc_count"},
+}
 
 // ! readArguments gives each read query that takes arguments ones that find rows of the baseline fixture.
 var readArguments = map[queryName][]any{

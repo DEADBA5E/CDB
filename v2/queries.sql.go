@@ -450,8 +450,8 @@ func (q *Queries) InsertCatalogPlaylistTrack(ctx context.Context, arg InsertCata
 }
 
 const insertCatalogTrack = `-- name: InsertCatalogTrack :exec
-INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year, track_count, disc_count)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertCatalogTrackParams struct {
@@ -494,6 +494,8 @@ type InsertCatalogTrackParams struct {
 	TrackUuid        string  `json:"track_uuid"`
 	Uuid             string  `json:"uuid"`
 	Year             *int64  `json:"year"`
+	TrackCount       *int64  `json:"track_count"`
+	DiscCount        *int64  `json:"disc_count"`
 }
 
 func (q *Queries) InsertCatalogTrack(ctx context.Context, arg InsertCatalogTrackParams) error {
@@ -537,6 +539,8 @@ func (q *Queries) InsertCatalogTrack(ctx context.Context, arg InsertCatalogTrack
 		arg.TrackUuid,
 		arg.Uuid,
 		arg.Year,
+		arg.TrackCount,
+		arg.DiscCount,
 	)
 	return err
 }
@@ -624,8 +628,8 @@ func (q *Queries) InsertPhrase(ctx context.Context, arg InsertPhraseParams) erro
 }
 
 const insertTrack = `-- name: InsertTrack :exec
-INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year, track_count, disc_count)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertTrackParams struct {
@@ -658,6 +662,8 @@ type InsertTrackParams struct {
 	TrackNumber        *int64  `json:"track_number"`
 	Uuid               string  `json:"uuid"`
 	Year               *int64  `json:"year"`
+	TrackCount         *int64  `json:"track_count"`
+	DiscCount          *int64  `json:"disc_count"`
 }
 
 func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) error {
@@ -691,6 +697,8 @@ func (q *Queries) InsertTrack(ctx context.Context, arg InsertTrackParams) error 
 		arg.TrackNumber,
 		arg.Uuid,
 		arg.Year,
+		arg.TrackCount,
+		arg.DiscCount,
 	)
 	return err
 }
@@ -1230,7 +1238,7 @@ func (q *Queries) ListCatalogPlaylists(ctx context.Context) ([]CatalogPlaylist, 
 }
 
 const listCatalogTracks = `-- name: ListCatalogTracks :many
-SELECT added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year FROM catalog_tracks ORDER BY rowid
+SELECT added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year, track_count, disc_count FROM catalog_tracks ORDER BY rowid
 `
 
 func (q *Queries) ListCatalogTracks(ctx context.Context) ([]CatalogTrack, error) {
@@ -1282,6 +1290,8 @@ func (q *Queries) ListCatalogTracks(ctx context.Context) ([]CatalogTrack, error)
 			&i.TrackUuid,
 			&i.Uuid,
 			&i.Year,
+			&i.TrackCount,
+			&i.DiscCount,
 		); err != nil {
 			return nil, err
 		}
@@ -1633,7 +1643,7 @@ func (q *Queries) ListTrackSummaries(ctx context.Context) ([]ListTrackSummariesR
 }
 
 const listTracks = `-- name: ListTracks :many
-SELECT added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year FROM tracks ORDER BY rowid
+SELECT added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year, track_count, disc_count FROM tracks ORDER BY rowid
 `
 
 func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
@@ -1675,6 +1685,8 @@ func (q *Queries) ListTracks(ctx context.Context) ([]Track, error) {
 			&i.TrackNumber,
 			&i.Uuid,
 			&i.Year,
+			&i.TrackCount,
+			&i.DiscCount,
 		); err != nil {
 			return nil, err
 		}
@@ -1845,9 +1857,9 @@ func (q *Queries) UpsertCatalogPlaylist(ctx context.Context, arg UpsertCatalogPl
 }
 
 const upsertCatalogTrack = `-- name: UpsertCatalogTrack :exec
-INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album=excluded.album, album_artist=excluded.album_artist, artist=excluded.artist, audio_fingerprint=excluded.audio_fingerprint, audio_sha256=excluded.audio_sha256, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, catalog_uuid=excluded.catalog_uuid, color=excluded.color, comment=excluded.comment, composer=excluded.composer, disc_number=excluded.disc_number, duration=excluded.duration, external_ids=excluded.external_ids, file_name=excluded.file_name, file_path=excluded.file_path, file_sha256=excluded.file_sha256, file_size=excluded.file_size, file_uri=excluded.file_uri, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, observed_at=excluded.observed_at, original_artist=excluded.original_artist, play_count=excluded.play_count, provider=excluded.provider, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer=excluded.remixer, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, track_uuid=excluded.track_uuid, year=excluded.year
+INSERT INTO catalog_tracks (added_at, album, album_artist, artist, audio_fingerprint, audio_sha256, bitrate, bpm_100, catalog_uuid, color, comment, composer, disc_number, duration, external_ids, file_name, file_path, file_sha256, file_size, file_uri, genre, isrc, "key", mix_name, observed_at, original_artist, play_count, provider, rating, record_label, released_at, remixer, sample_depth, sample_rate, title, track_number, track_uuid, uuid, year, track_count, disc_count)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album=excluded.album, album_artist=excluded.album_artist, artist=excluded.artist, audio_fingerprint=excluded.audio_fingerprint, audio_sha256=excluded.audio_sha256, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, catalog_uuid=excluded.catalog_uuid, color=excluded.color, comment=excluded.comment, composer=excluded.composer, disc_number=excluded.disc_number, duration=excluded.duration, external_ids=excluded.external_ids, file_name=excluded.file_name, file_path=excluded.file_path, file_sha256=excluded.file_sha256, file_size=excluded.file_size, file_uri=excluded.file_uri, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, observed_at=excluded.observed_at, original_artist=excluded.original_artist, play_count=excluded.play_count, provider=excluded.provider, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer=excluded.remixer, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, track_uuid=excluded.track_uuid, year=excluded.year, track_count=excluded.track_count, disc_count=excluded.disc_count
 `
 
 type UpsertCatalogTrackParams struct {
@@ -1890,6 +1902,8 @@ type UpsertCatalogTrackParams struct {
 	TrackUuid        string  `json:"track_uuid"`
 	Uuid             string  `json:"uuid"`
 	Year             *int64  `json:"year"`
+	TrackCount       *int64  `json:"track_count"`
+	DiscCount        *int64  `json:"disc_count"`
 }
 
 func (q *Queries) UpsertCatalogTrack(ctx context.Context, arg UpsertCatalogTrackParams) error {
@@ -1933,14 +1947,16 @@ func (q *Queries) UpsertCatalogTrack(ctx context.Context, arg UpsertCatalogTrack
 		arg.TrackUuid,
 		arg.Uuid,
 		arg.Year,
+		arg.TrackCount,
+		arg.DiscCount,
 	)
 	return err
 }
 
 const upsertTrack = `-- name: UpsertTrack :exec
-INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album_uuid=excluded.album_uuid, artist_uuid=excluded.artist_uuid, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, color=excluded.color, comment=excluded.comment, composer_uuid=excluded.composer_uuid, disc_number=excluded.disc_number, duration=excluded.duration, file_name=excluded.file_name, file_path=excluded.file_path, file_size=excluded.file_size, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, original_artist_uuid=excluded.original_artist_uuid, play_count=excluded.play_count, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer_uuid=excluded.remixer_uuid, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, year=excluded.year
+INSERT INTO tracks (added_at, album_uuid, artist_uuid, bitrate, bpm_100, color, comment, composer_uuid, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name, original_artist_uuid, play_count, rating, record_label, released_at, remixer_uuid, sample_depth, sample_rate, title, track_number, uuid, year, track_count, disc_count)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (uuid) DO UPDATE SET added_at=excluded.added_at, album_uuid=excluded.album_uuid, artist_uuid=excluded.artist_uuid, bitrate=excluded.bitrate, bpm_100=excluded.bpm_100, color=excluded.color, comment=excluded.comment, composer_uuid=excluded.composer_uuid, disc_number=excluded.disc_number, duration=excluded.duration, file_name=excluded.file_name, file_path=excluded.file_path, file_size=excluded.file_size, genre=excluded.genre, isrc=excluded.isrc, "key"=excluded."key", mix_name=excluded.mix_name, original_artist_uuid=excluded.original_artist_uuid, play_count=excluded.play_count, rating=excluded.rating, record_label=excluded.record_label, released_at=excluded.released_at, remixer_uuid=excluded.remixer_uuid, sample_depth=excluded.sample_depth, sample_rate=excluded.sample_rate, title=excluded.title, track_number=excluded.track_number, year=excluded.year, track_count=excluded.track_count, disc_count=excluded.disc_count
 `
 
 type UpsertTrackParams struct {
@@ -1973,6 +1989,8 @@ type UpsertTrackParams struct {
 	TrackNumber        *int64  `json:"track_number"`
 	Uuid               string  `json:"uuid"`
 	Year               *int64  `json:"year"`
+	TrackCount         *int64  `json:"track_count"`
+	DiscCount          *int64  `json:"disc_count"`
 }
 
 func (q *Queries) UpsertTrack(ctx context.Context, arg UpsertTrackParams) error {
@@ -2006,6 +2024,8 @@ func (q *Queries) UpsertTrack(ctx context.Context, arg UpsertTrackParams) error 
 		arg.TrackNumber,
 		arg.Uuid,
 		arg.Year,
+		arg.TrackCount,
+		arg.DiscCount,
 	)
 	return err
 }

@@ -90,6 +90,7 @@ func TestSamples(t *testing.T) {
 			{name: "v1.cdb", version: cdb.Version{Major: 1}},
 			{name: "v2.0.cdb", version: cdb.Version{Major: 2}},
 			{name: "v2.1.cdb", version: cdb.Version{Major: 2, Minor: 1}},
+			{name: "v2.2.cdb", version: cdb.Version{Major: 2, Minor: 2}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

@@ -24,6 +24,10 @@ func sample(t *testing.T, name string) string {
 }
 
 func TestMigrate(t *testing.T) {
+	minor, err := v2.Minor()
+	require.NoError(t, err)
+	latest := fmt.Sprintf("2.%d", minor)
+
 	t.Run("minor version", func(t *testing.T) {
 		file := sample(t, "v2.0.cdb")
 		code, _, stderr := run(t, "import", t.TempDir(), "-o", file)
@@ -31,11 +35,11 @@ func TestMigrate(t *testing.T) {
 		require.Contains(t, stderr, "run cdb migrate")
 		code, stdout, _ := run(t, "migrate", file)
 		require.Zero(t, code)
-		require.Equal(t, file+": version 2.0 to 2.1\n", stdout)
+		require.Equal(t, file+": version 2.0 to "+latest+"\n", stdout)
 		_, stdout, _ = run(t, "migrate", file)
-		require.Equal(t, file+": version 2.1\n", stdout)
+		require.Equal(t, file+": version "+latest+"\n", stdout)
 		_, stdout, _ = run(t, "version", file)
-		require.Equal(t, file+": 2.1\n", stdout)
+		require.Equal(t, file+": "+latest+"\n", stdout)
 	})
 
 	t.Run("interrupted write", func(t *testing.T) {
@@ -54,7 +58,7 @@ func TestMigrate(t *testing.T) {
 		code, stdout, stderr := run(t, "migrate", file)
 		require.Empty(t, stderr)
 		require.Zero(t, code)
-		require.Equal(t, file+": version 2.1\n", stdout)
+		require.Equal(t, file+": version "+latest+"\n", stdout)
 		db, err := v2.OpenReadOnly(t.Context(), file)
 		require.NoError(t, err)
 		defer db.Close()
@@ -70,7 +74,7 @@ func TestMigrate(t *testing.T) {
 		require.Contains(t, stderr, "cdb migrate -o")
 		code, stdout, _ := run(t, "migrate", "-o", out, file)
 		require.Zero(t, code)
-		require.Equal(t, out+": version 1.0 to 2.1\n", stdout)
+		require.Equal(t, out+": version 1.0 to "+latest+"\n", stdout)
 		code, _, _ = run(t, "migrate", "-o", out, file)
 		require.Equal(t, 1, code)
 	})
@@ -105,6 +109,7 @@ func alter(t *testing.T, path, statement string) {
 func TestDryRun(t *testing.T) {
 	steps := map[int]string{
 		1: "  2.1: +table schema_versions\n",
+		2: "  2.2: +catalog_tracks.track_count INTEGER NULL, +catalog_tracks.disc_count INTEGER NULL, +tracks.track_count INTEGER NULL, +tracks.disc_count INTEGER NULL\n",
 	}
 	minor, err := v2.Minor()
 	require.NoError(t, err)
@@ -191,7 +196,11 @@ func TestDryRun(t *testing.T) {
 		code := newTool(&out, &errs, true).Run(t.Context(), []string{"migrate", "-n", file}, &out, &errs)
 		require.Zero(t, code)
 		tag, labels, _ := strings.Cut(strings.TrimSpace(steps[int(minor)]), " ")
-		require.Equal(t, fmt.Sprintf("\x1b[1m%s: 2.%d, would migrate to 2.%d\x1b[0m\n  \x1b[36m%s\x1b[0m \x1b[32m%s\x1b[0m\n\x1b[2mnothing written\x1b[0m\n", file, minor-1, minor, tag, labels), out.String())
+		colored := strings.Split(labels, ", ")
+		for i, label := range colored {
+			colored[i] = "\x1b[32m" + label + "\x1b[0m"
+		}
+		require.Equal(t, fmt.Sprintf("\x1b[1m%s: 2.%d, would migrate to 2.%d\x1b[0m\n  \x1b[36m%s\x1b[0m %s\n\x1b[2mnothing written\x1b[0m\n", file, minor-1, minor, tag, strings.Join(colored, ", ")), out.String())
 		out.Reset()
 		code = newTool(&out, &errs, true).Run(t.Context(), []string{"migrate", file}, &out, &errs)
 		require.Zero(t, code)

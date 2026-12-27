@@ -148,7 +148,9 @@
       "track_number": 12,
       "track_uuid": "uuid-2",
       "uuid": "uuid-5",
-      "year": 2004
+      "year": 2004,
+      "track_count": null,
+      "disc_count": null
     }
   ],
   "Catalogs": [
@@ -268,7 +270,9 @@
       "title": "The Rapture - Sister Saviour (Blackstrobe Remix)",
       "track_number": 12,
       "uuid": "uuid-2",
-      "year": 2004
+      "year": 2004,
+      "track_count": null,
+      "disc_count": null
     }
   ],
   "VBRInfos": [],

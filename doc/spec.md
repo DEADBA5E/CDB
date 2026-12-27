@@ -8,7 +8,7 @@ CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and sou
 
 ## Version
 
-This specification is version 2.1. A file has a major version in SQLite `PRAGMA user_version`, here 2, and a minor version, the highest `minor` in its `schema_versions` table. A file without that table has minor version 0.
+This specification is version 2.2. A file has a major version in SQLite `PRAGMA user_version`, here 2, and a minor version, the highest `minor` in its `schema_versions` table. A file without that table has minor version 0.
 
 A minor version only adds to the schema, so a program made for any version 2 reads and writes every version 2 file. Another major version can change anything, so programs refuse the ones they don't know.
 
@@ -188,6 +188,8 @@ Canonical tracks, shared by every source that has them.
 | `track_number` | INTEGER | Track number within the release. |
 | `uuid` | TEXT, primary key | Stable canonical track identifier. |
 | `year` | INTEGER | Release year. |
+| `track_count` | INTEGER | Number of tracks on the disc or release. |
+| `disc_count` | INTEGER | Number of discs in the release. |
 
 ### `artwork_files`
 
@@ -356,6 +358,8 @@ A source's own view of a track. Several can resolve to one canonical track.
 | `track_uuid` | TEXT, required | Canonical track this source observation resolves to. |
 | `uuid` | TEXT, primary key | Stable catalog-track observation identifier. |
 | `year` | INTEGER | Source-observed release year. |
+| `track_count` | INTEGER | Source-observed number of tracks on the disc or release. |
+| `disc_count` | INTEGER | Source-observed number of discs in the release. |
 
 ### `catalog_playlists`
 

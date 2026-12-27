@@ -433,6 +433,9 @@ github.com/DEADBA5E/CDB/onelib_test
       playlist tracks
       playlists
       tracks
+  TestTotals
+    export
+    import
   TestWired
     files
       anlz 2ex
@@ -719,6 +722,7 @@ github.com/DEADBA5E/CDB/v2
       unique index on a new table
     classifies every change
     migrations
+    migrations need the version before
     queries
     rejects
       check hidden from the text
@@ -838,6 +842,7 @@ github.com/DEADBA5E/CDB/v2_test
       open
       quick write
     other files
+    out of order
     released file
   TestMovePlaylistTrack
     keeps newer columns
@@ -914,6 +919,12 @@ github.com/DEADBA5E/CDB/v2_test
       null
       number
       timestamp
+  TestTotals
+    below the number
+    not positive
+      negative tracks
+      zero discs
+      zero tracks
   TestVersion1
     refused unchanged
     refused with an interrupted write
@@ -996,3 +1007,4 @@ github.com/DEADBA5E/CDB_test
       v1.cdb
       v2.0.cdb
       v2.1.cdb
+      v2.2.cdb
