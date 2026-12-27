@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	"github.com/DEADBA5E/CDB/internal/v1test"
+	cdb "github.com/DEADBA5E/CDB/v2"
+	"github.com/cockroachdb/errors"
 )
 
 func writeMP3(t *testing.T, path, title string) {
@@ -351,6 +353,25 @@ func TestResolve(t *testing.T) {
 			if _, err := Resolve(t.Context(), []string{src}); err == nil || !strings.Contains(err.Error(), "is not there") {
 				t.Errorf("%s: error %v", src, err)
 			}
+		}
+	})
+}
+
+func TestVersion1(t *testing.T) {
+	t.Run("skipped above a folder", func(t *testing.T) {
+		parent := music(t)
+		if err := os.Rename(v1test.File(t, "..", ""), filepath.Join(parent, "old.cdb")); err != nil {
+			t.Fatal(err)
+		}
+		sub := filepath.Join(parent, "sub")
+		if got, err := Resolve(t.Context(), []string{sub}); err != nil || got[0].Library != filepath.Join(sub, DefaultLibrary) {
+			t.Errorf("got %+v, %v", got, err)
+		}
+	})
+	t.Run("asks for a migration", func(t *testing.T) {
+		_, err := Resolve(t.Context(), []string{v1test.File(t, "..", "")})
+		if !errors.Is(err, cdb.ErrVersion) || !strings.Contains(err.Error(), "cdb migrate -o") {
+			t.Errorf("error %v", err)
 		}
 	})
 }

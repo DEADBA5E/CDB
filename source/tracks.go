@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 
 	"github.com/DEADBA5E/CDB/folder"
 )

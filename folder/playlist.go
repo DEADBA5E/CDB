@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 )
 
@@ -214,8 +214,7 @@ func (im *importer) playlistTrack(playlist, track string, i int) cdb.CatalogPlay
 
 // ! The library can be reordered while files are read, so entries are read again before they are replaced.
 func (im *importer) refill(ctx context.Context, tx *sql.Tx, playlist string, entries func(old []string) []string) error {
-	q := cdb.New(tx)
-	rows, err := q.ListPlaylistTracks(ctx, playlist)
+	rows, err := cdb.New(tx).ListPlaylistTracks(ctx, playlist)
 	if err != nil {
 		return err
 	}
@@ -223,15 +222,7 @@ func (im *importer) refill(ctx context.Context, tx *sql.Tx, playlist string, ent
 	for _, r := range rows {
 		old = append(old, r.CatalogTrackUuid)
 	}
-	if err := q.DeletePlaylistTracks(ctx, playlist); err != nil {
-		return err
-	}
-	for i, uuid := range entries(old) {
-		if err := q.InsertCatalogPlaylistTrack(ctx, cdb.InsertCatalogPlaylistTrackParams(im.playlistTrack(playlist, uuid, i))); err != nil {
-			return err
-		}
-	}
-	return nil
+	return cdb.ReplacePlaylistTracks(ctx, tx, im.catalog.Uuid, playlist, entries(old))
 }
 
 func (im *importer) list(file string) (list, error) {

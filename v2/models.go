@@ -2,7 +2,7 @@
 // versions:
 //   sqlc v1.31.1
 
-package cdb
+package v2
 
 type Activity struct {
 	AppliedAt   *Time   `json:"applied_at"`
@@ -193,6 +193,11 @@ type Phrase struct {
 	Variant1     *int64  `json:"variant_1"`
 	Variant2     *int64  `json:"variant_2"`
 	Variant3     *int64  `json:"variant_3"`
+}
+
+type SchemaVersion struct {
+	AppliedAt Time  `json:"applied_at"`
+	Minor     int64 `json:"minor"`
 }
 
 type Track struct {

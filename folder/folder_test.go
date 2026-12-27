@@ -13,9 +13,10 @@ import (
 	"testing"
 	"time"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/internal/v1test"
+	v1 "github.com/DEADBA5E/CDB/v1"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 	"github.com/stretchr/testify/require"
 	"github.com/tommyo123/mtag"
@@ -818,6 +819,19 @@ func TestSync(t *testing.T) {
 		require.True(t, row().ObservedAt.After(before.ObservedAt.Time))
 	})
 
+	t.Run("artwork keeps newer columns", func(t *testing.T) {
+		s := newSynced(t)
+		file := s.path("Y/1. Two.flac")
+		_, err := s.db.ExecContext(t.Context(), "ALTER TABLE artwork_files ADD COLUMN note TEXT; UPDATE artwork_files SET note = sha256")
+		require.NoError(t, err)
+		setCover(t, file, 640)
+		require.NoError(t, os.Chtimes(file, time.Time{}, time.Now().Add(time.Second)))
+		require.Equal(t, 1, s.sync().Changed)
+		var changed, unnoted int
+		require.NoError(t, s.db.QueryRowContext(t.Context(), "SELECT count(*) FILTER (WHERE note <> sha256), count(*) FILTER (WHERE note IS NULL) FROM artwork_files").Scan(&changed, &unnoted))
+		require.Equal(t, []int{1, 0}, []int{changed, unnoted})
+	})
+
 	t.Run("artwork removed", func(t *testing.T) {
 		s := newSynced(t)
 		before := len(s.load().ArtworkFiles)
@@ -901,9 +915,14 @@ func TestWritePlaylist(t *testing.T) {
 
 	t.Run("reordered then a file arrives", func(t *testing.T) {
 		s, uuid := edit(t, "1. Two.flac\n2. One.flac\nlate.flac\n")
+		_, err := s.db.ExecContext(t.Context(), "ALTER TABLE catalog_playlist_tracks ADD COLUMN note INTEGER; UPDATE catalog_playlist_tracks SET note = position WHERE playlist_uuid=?", uuid)
+		require.NoError(t, err)
 		require.NoError(t, cdb.MovePlaylistTrack(t.Context(), s.db, uuid, 1, 2))
 		writeFLAC(t, s.path("Y/late.flac"), map[string][]string{"TITLE": {"Late"}})
 		s.sync()
+		var notes string
+		require.NoError(t, s.db.QueryRowContext(t.Context(), "SELECT json_group_array(note ORDER BY position) FROM catalog_playlist_tracks WHERE playlist_uuid=?", uuid).Scan(&notes))
+		require.Equal(t, "[2,1,null]", notes)
 		require.NoError(t, folder.WritePlaylist(t.Context(), s.db, uuid))
 		require.Equal(t, "2. One.flac\n1. Two.flac\nlate.flac\n", read(s))
 	})
@@ -967,10 +986,10 @@ func TestWritePlaylist(t *testing.T) {
 	})
 
 	t.Run("version 1 library", func(t *testing.T) {
-		db, err := cdb.Open(t.Context(), v1test.File(t, "..", ""))
+		db, err := v1.Open(t.Context(), v1test.File(t, "..", ""))
 		require.NoError(t, err)
 		defer db.Close()
-		require.ErrorContains(t, folder.WritePlaylist(t.Context(), db, v1test.Playlist), "cdb schema 1 is read-only")
+		require.ErrorContains(t, folder.WritePlaylist(t.Context(), db, v1test.Playlist), "cdb version 1 is read-only")
 	})
 
 	t.Run("read-only library", func(t *testing.T) {

@@ -2,7 +2,7 @@
 // versions:
 //   sqlc v1.31.1
 
-package cdb
+package v2
 
 import (
 	"context"

@@ -7,20 +7,21 @@ import (
 	"io"
 	"os"
 
-	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/cli"
 	"github.com/DEADBA5E/CDB/folder"
 	"github.com/DEADBA5E/CDB/source"
 	"github.com/DEADBA5E/CDB/traktor"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
 )
 
 type tool struct{ err, out io.Writer }
 
 func New(stdout, stderr io.Writer) cli.Tool {
+	t := tool{err: stderr, out: stdout}
 	return cli.Tool{
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
-		Commands: []cli.Command{tool{err: stderr, out: stdout}.importer()},
+		Commands: []cli.Command{t.importer(), t.migrate(), t.version()},
 		Name:     "cdb",
 		Notes:    "SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, or a\nTraktor collection .nml (default: the current folder).",
 		Usage:    "[SRC]",

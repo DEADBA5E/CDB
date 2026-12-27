@@ -1,0 +1,143 @@
+package v2
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"io/fs"
+	"strconv"
+	"strings"
+
+	"github.com/DEADBA5E/CDB/internal/cdbfile"
+	"github.com/cockroachdb/errors"
+)
+
+//go:embed migrations/*.sql
+var embedded embed.FS
+
+// ! migrationFiles holds the migrations folder, which tests replace with their own.
+var migrationFiles fs.FS = embedded
+
+type migration struct {
+	minor int64
+	sql   string
+}
+
+func migrations() ([]migration, error) {
+	names, err := fs.Glob(migrationFiles, "migrations/*.sql")
+	if err != nil {
+		return nil, err
+	}
+	var out []migration
+	for i, name := range names {
+		number, _, _ := strings.Cut(strings.TrimPrefix(name, "migrations/"), "_")
+		minor, err := strconv.ParseInt(number, 10, 64)
+		if err != nil || minor != int64(i) {
+			return nil, errors.Newf("cdb: %s is not migration %d", name, i)
+		}
+		data, err := fs.ReadFile(migrationFiles, name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, migration{minor: minor, sql: string(data)})
+	}
+	if len(out) == 0 {
+		return nil, errors.New("cdb: no migrations")
+	}
+	return out, nil
+}
+
+// ! Minor is the latest minor version this package knows, the one it writes.
+func Minor() (int64, error) {
+	known, err := migrations()
+	return int64(len(known)) - 1, err
+}
+
+// ! Migrate upgrades a library in place to the latest minor version, in one transaction that commits only
+// ! if the result is valid, so one that fails is left as it was. One of a newer minor version is left alone.
+func Migrate(ctx context.Context, path string) error {
+	db, err := connect(ctx, path, "rw")
+	if err != nil {
+		return errors.Wrapf(err, "%s", path)
+	}
+	_, err = apply(ctx, db, false)
+	return errors.Wrapf(errors.CombineErrors(err, db.Close()), "%s", path)
+}
+
+// ! create makes the schema in an empty file and reports whether it did.
+func create(ctx context.Context, db *sql.DB) (bool, error) {
+	if empty, err := isEmpty(ctx, db); err != nil || !empty {
+		return false, err
+	}
+	return apply(ctx, db, true)
+}
+
+func isEmpty(ctx context.Context, db DBTX) (bool, error) {
+	major, _, err := cdbfile.Version(ctx, db)
+	if err != nil || major != 0 {
+		return false, err
+	}
+	var tables int64
+	err = db.QueryRowContext(ctx, "SELECT count(*) FROM main.sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").Scan(&tables)
+	return tables == 0, err
+}
+
+// ! apply takes the write lock before it reads the version, so that of several processes only one creates
+// ! or migrates a file, and no connection sees it halfway. One that is creating leaves a file that
+// ! another process made in the meantime alone.
+func apply(ctx context.Context, db *sql.DB, creating bool) (applied bool, err error) {
+	known, err := migrations()
+	if err != nil {
+		return false, err
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return false, errors.Wrap(err, "cdb: migrate")
+	}
+	done := context.WithoutCancel(ctx)
+	defer func() {
+		if err != nil || !applied {
+			_, rollback := conn.ExecContext(done, "ROLLBACK")
+			applied, err = false, errors.CombineErrors(err, rollback)
+		}
+	}()
+	next := int64(0)
+	if empty, err := isEmpty(ctx, conn); err != nil {
+		return false, err
+	} else if creating && !empty {
+		return false, nil
+	} else if !empty {
+		major, minor, err := cdbfile.Version(ctx, conn)
+		if err != nil {
+			return false, err
+		}
+		if major != Major {
+			return false, versionError(major)
+		}
+		next = minor + 1
+	} else if !creating {
+		return false, versionError(0)
+	}
+	if next >= int64(len(known)) {
+		return false, nil
+	}
+	for _, m := range known[next:] {
+		if _, err := conn.ExecContext(ctx, m.sql); err != nil {
+			return false, errors.Wrapf(err, "cdb: migrate to %d.%d", Major, m.minor)
+		}
+	}
+	if err := Validate(ctx, conn); err != nil {
+		return false, errors.Wrap(err, "cdb: migrate")
+	}
+	if err := CheckWritable(ctx, conn); err != nil {
+		return false, err
+	}
+	if _, err := conn.ExecContext(done, "COMMIT"); err != nil {
+		return false, errors.Wrap(err, "cdb: migrate")
+	}
+	return true, nil
+}

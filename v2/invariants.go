@@ -1,4 +1,4 @@
-package cdb
+package v2
 
 import (
 	"context"
@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/DEADBA5E/CDB/internal/cdbfile"
 	"github.com/cockroachdb/errors"
 )
 
@@ -37,7 +38,7 @@ type playlist struct {
 	parent    string
 }
 
-func validateInvariants(ctx context.Context, db DBTX) error {
+func checkInvariants(ctx context.Context, db DBTX) error {
 	var owners int
 	if err := db.QueryRowContext(ctx, "SELECT count(*) FROM catalogs WHERE kind='main'").Scan(&owners); err != nil {
 		return err
@@ -49,10 +50,10 @@ func validateInvariants(ctx context.Context, db DBTX) error {
 		columns := keys[name]
 		conditions := make([]string, len(columns))
 		for i, col := range columns {
-			conditions[i] = sqlIdent(col) + " IS NULL OR trim(" + sqlIdent(col) + ")=''"
+			conditions[i] = cdbfile.Ident(col) + " IS NULL OR trim(" + cdbfile.Ident(col) + ")=''"
 		}
 		var invalid int
-		err := db.QueryRowContext(ctx, "SELECT 1 FROM "+sqlIdent(name)+" WHERE "+strings.Join(conditions, " OR ")+" LIMIT 1").Scan(&invalid)
+		err := db.QueryRowContext(ctx, "SELECT 1 FROM "+cdbfile.Ident(name)+" WHERE "+strings.Join(conditions, " OR ")+" LIMIT 1").Scan(&invalid)
 		if err == nil {
 			return errors.Errorf("%s requires nonempty keys: %s", name, strings.Join(columns, ", "))
 		}

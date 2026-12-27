@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	cdb "github.com/DEADBA5E/CDB"
+	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 
 	"github.com/DEADBA5E/CDB/cdbtest"

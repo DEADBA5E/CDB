@@ -32,14 +32,22 @@ sqlite3 -header -column ~/Music/main.cdb "
 
 [doc/spec.md](doc/spec.md) describes every table and column, and so does `.schema` in `sqlite3`.
 
-> Version 2 is pre-release. The schema can still change, with no migration path for existing files. Version 1 files, from DEADCA7 and deadcatalog, open read-only.
+Files made by an older version of CDB need an upgrade before they can be changed. Reading them needs none.
+
+```sh
+cdb version main.cdb           # main.cdb: 2.0
+cdb migrate main.cdb           # version 2, upgraded in place
+cdb migrate -o new.cdb old.cdb # version 1, from DEADCA7 or deadcatalog, copied to a new file
+```
+
+To read and write `.cdb` files from your own code in any language, start with [doc/versions.md](doc/versions.md).
 
 ### Use it from Go
 
-`go get github.com/DEADBA5E/CDB`, then move a playlist's 12th track to 3rd:
+`go get github.com/DEADBA5E/CDB`, import `cdb "github.com/DEADBA5E/CDB/v2"`, then move a playlist's 12th track to 3rd:
 
 ```go
-db, err := cdb.Open(ctx, "main.cdb") // creates or validates
+db, err := cdb.Open(ctx, "main.cdb") // creates or validates, never migrates
 if err != nil {
 	return err
 }
@@ -49,7 +57,10 @@ return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 
 | Package | Use |
 | --- | --- |
-| `cdb` | Open, check, query and save libraries |
+| `v2` | Open, check, query, save and migrate version 2 libraries |
+| `v1` | Read version 1 libraries, with their own schema and queries |
+| `migrate` | Convert a version 1 library to version 2 |
+| `cdb` | Tell which version a file has |
 | `folder` | Sync a library with a music folder, and write playlists back to `.m3u` |
 | `onelib` | Import and export rekordbox [OneLibrary](doc/onelib.md) USB drives |
 | `pdb` | Read and write `export.pdb`, the database older players read, from the same tables as `onelib` |
@@ -65,7 +76,7 @@ return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 ```sh
 go install tool     # god: checks, tests and reviews
 god hooks install
-god fix             # regenerate the query code after changing migrations/ or queries.sql
+god fix             # regenerate the query code after changing v2/migrations/ or a queries.sql
 god vet
 god test
 ```

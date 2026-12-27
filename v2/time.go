@@ -1,4 +1,4 @@
-package cdb
+package v2
 
 import (
 	"database/sql/driver"

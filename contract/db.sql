@@ -216,6 +216,10 @@ CREATE TABLE phrases ( -- Song structure of an analysis.
   variant_3 INTEGER, -- ANLZ k3 flag.
   PRIMARY KEY (analysis_uuid, phrase_index)
 );
+CREATE TABLE schema_versions ( -- Minor versions applied to the file. A file without this table is version 2.0.
+  applied_at DATETIME NOT NULL, -- When the migration was applied.
+  minor INTEGER NOT NULL PRIMARY KEY -- Minor version, the number of the migration file.
+);
 CREATE TABLE tracks ( -- Canonical tracks, shared by every source that has them.
   added_at DATETIME, -- When the source added the track.
   album_uuid TEXT REFERENCES albums(uuid), -- Album for the track, when known.
