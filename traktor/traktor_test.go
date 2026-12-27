@@ -500,6 +500,9 @@ func TestGridMarkers(t *testing.T) {
 			{hot: -1, name: "grid only"},
 			{hot: 0, name: "slot A", want: new(int64(1))},
 			{hot: 3, name: "slot D", want: new(int64(5))},
+			{hot: 7, name: "slot H", want: new(int64(9))},
+			{hot: 8, name: "past the last slot"},
+			{hot: 99999999999, name: "far past the last slot"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				lib, _ := one(t, traktor.Entry{BPM: 120, Cues: []traktor.Cue{{HotCue: tc.hot, Name: "Beat Marker", Start: 250, Type: traktor.CueTypeGrid}}, Playtime: 2})
@@ -518,6 +521,113 @@ func TestGridMarkers(t *testing.T) {
 	})
 }
 
+func TestCueSlots(t *testing.T) {
+	t.Run("out of range", func(t *testing.T) {
+		for _, tc := range []struct {
+			hot  int64
+			name string
+		}{
+			{hot: 8, name: "slot 8"},
+			{hot: 99999999999, name: "huge slot"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				lib, _ := one(t, traktor.Entry{Cues: []traktor.Cue{{HotCue: tc.hot, Start: 1000, Type: traktor.CueTypeCue}}})
+				require.Len(t, lib.Cues, 1)
+				require.Nil(t, lib.Cues[0].HotCue)
+				require.Equal(t, traktor.CueMemory, *lib.Cues[0].Kind)
+			})
+		}
+	})
+}
+
+func TestDamagedGrid(t *testing.T) {
+	t.Run("finishes", func(t *testing.T) {
+		for _, tc := range []struct {
+			beats    int
+			bpm      float64
+			marker   float64
+			name     string
+			playtime float64
+		}{
+			{bpm: 120, marker: -1e300, name: "marker far before the start", playtime: 300},
+			{bpm: 120, marker: 1e300, name: "marker far after the end", playtime: 300},
+			{bpm: 120, marker: 1e15, name: "marker after the end", playtime: 300},
+			{bpm: 120, marker: -1e15, name: "marker before the start", playtime: 300},
+			{bpm: 655, marker: 0, name: "fastest tempo for years", playtime: 2000000000},
+			{beats: 600, bpm: 120, marker: 0, name: "five minutes", playtime: 300},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				done := make(chan cdb.Library)
+				go func() {
+					lib, _ := one(t, traktor.Entry{BPM: tc.bpm, Cues: []traktor.Cue{{HotCue: -1, Start: tc.marker, Type: traktor.CueTypeGrid}}, Playtime: tc.playtime})
+					done <- lib
+				}()
+				select {
+				case lib := <-done:
+					if tc.beats == 0 {
+						require.Empty(t, lib.BeatGrids)
+						return
+					}
+					beats, err := cdb.DecodeBeats(lib.BeatGrids[0].BeatsJson)
+					require.NoError(t, err)
+					require.Len(t, beats, tc.beats)
+				case <-time.After(5 * time.Second):
+					t.Fatal("the grid never finishes")
+				}
+			})
+		}
+	})
+	t.Run("canceled", func(t *testing.T) {
+		for _, tc := range []struct {
+			cues []traktor.Cue
+			name string
+		}{
+			{cues: []traktor.Cue{{HotCue: 0, Start: 1000, Type: traktor.CueTypeCue}}, name: "while reading cues"},
+			{name: "while laying the grid"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				root := t.TempDir()
+				touch(t, root, "a.mp3")
+				e := traktor.Entry{BPM: 120, Cues: append(tc.cues, traktor.Cue{HotCue: -1, Type: traktor.CueTypeGrid}), Location: traktor.Location{Dir: "/:", File: "a.mp3", Volume: "HD"}, Playtime: 300}
+				ctx := &cancelAfter{Context: t.Context(), checks: 1}
+				if tc.cues == nil {
+					ctx.checks = 1 + len(e.Cues)
+				}
+				_, _, err := traktor.ToCDB(ctx, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+				require.ErrorIs(t, err, context.Canceled)
+			})
+		}
+	})
+}
+
+// ! cancelAfter is a context canceled once its Err has been checked a number of times.
+type cancelAfter struct {
+	context.Context
+	checks int
+}
+
+func (c *cancelAfter) Err() error {
+	if c.checks--; c.checks < 0 {
+		return context.Canceled
+	}
+	return nil
+}
+
+func TestNoLocation(t *testing.T) {
+	t.Run("entries without a location", func(t *testing.T) {
+		root := t.TempDir()
+		touch(t, root, "a.mp3")
+		c := traktor.Collection{Entries: []traktor.Entry{
+			{Location: traktor.Location{Dir: "/:", File: "a.mp3", Volume: "HD"}, Title: "Here"},
+			{Title: "First"},
+			{Title: "Second"},
+		}}
+		_, skipped := toCDB(t, c, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+		require.Len(t, skipped.Entries[traktor.SkipNoLocation], 2, "entries without a location are not duplicates of each other")
+		require.Empty(t, skipped.Entries[traktor.SkipDuplicate])
+	})
+}
+
 func TestBitrate(t *testing.T) {
 	t.Run("formats", func(t *testing.T) {
 		for _, tc := range []struct {
@@ -528,6 +638,8 @@ func TestBitrate(t *testing.T) {
 		}{
 			{bitrate: 2822400, file: "a.m4a", name: "aac at an impossible rate"},
 			{bitrate: 2822400, file: "a.MP3", name: "mp3 at an impossible rate"},
+			{bitrate: 2822400, file: "a.wma", name: "wma at an impossible rate"},
+			{bitrate: 2822400, file: "a.mp4", name: "mp4 at an impossible rate"},
 			{bitrate: 1411200, file: "a.ogg", name: "lossy at a cd's rate", want: 1411},
 			{bitrate: 256000, file: "a.m4a", name: "aac", want: 256},
 			{bitrate: 2822400, file: "a.wav", name: "pcm", want: 2822},
@@ -741,6 +853,16 @@ func TestImport(t *testing.T) {
 		require.Zero(t, tracks)
 		_, _, err = traktor.Import(t.Context(), db, fixture, fixtureOptions(t))
 		require.NoError(t, err)
+	})
+	t.Run("empty collection", func(t *testing.T) {
+		nml := filepath.Join(t.TempDir(), "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<NML VERSION="19"><COLLECTION ENTRIES="0"></COLLECTION></NML>`), 0o644))
+		db, err := cdb.OpenMemory(t.Context())
+		require.NoError(t, err)
+		defer db.Close()
+		catalog, _, err := traktor.Import(t.Context(), db, nml, traktor.Options{Root: t.TempDir()})
+		require.NoError(t, err, "an empty collection comes in empty, as an iTunes export with no tracks does")
+		require.Equal(t, traktor.CatalogKind, catalog.Kind)
 	})
 	t.Run("canceled", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())

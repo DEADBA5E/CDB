@@ -131,8 +131,12 @@ func checkEmpty(ctx context.Context, db *sql.DB, nml string) error {
 }
 
 // ! checkFiles refuses a collection none of whose files was found in the library folder, which comes
-// ! from maps that don't say where the files are now; the import can then run again with others.
+// ! from maps that don't say where the files are now; the import can then run again with others. A
+// ! collection with no tracks comes in empty, as an iTunes export with none does.
 func checkFiles(lib cdb.Library, nml string, opts Options) error {
+	if len(lib.Tracks) == 0 {
+		return nil
+	}
 	for _, t := range lib.Tracks {
 		if t.FilePath != nil {
 			return nil
@@ -154,6 +158,7 @@ type importer struct {
 	albums   map[string]string
 	artists  map[string]string
 	catalog  cdb.Catalog
+	ctx      context.Context
 	files    map[string]string
 	keys     map[string]string
 	lib      cdb.Library
@@ -175,6 +180,7 @@ func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skippe
 		albums:   map[string]string{},
 		artists:  map[string]string{},
 		catalog:  cdb.Catalog{CreatedAt: &now, Kind: CatalogKind, Name: new(catalogName(c.Path)), UpdatedAt: &now, Uuid: cdb.NewUUID()},
+		ctx:      ctx,
 		files:    map[string]string{},
 		keys:     map[string]string{},
 		observed: timestamp(c.Modified),
@@ -241,12 +247,12 @@ func (im *importer) skip(e Entry, file, reason string) {
 func (im *importer) entry(e Entry) error {
 	key := names.Key(e.Location.Key())
 	file := im.opts.Resolve(e.Location)
-	if _, ok := im.keys[key]; ok || im.reasons[key] != "" {
-		im.skip(e, file, SkipDuplicate)
-		return nil
-	}
 	if file == "" {
 		im.skip(e, file, SkipNoLocation)
+		return nil
+	}
+	if _, ok := im.keys[key]; ok || im.reasons[key] != "" {
+		im.skip(e, file, SkipDuplicate)
 		return nil
 	}
 	if ct, ok := im.files[names.Key(file)]; ok {
@@ -330,7 +336,14 @@ func (im *importer) entry(e Entry) error {
 }
 
 func (im *importer) analysis(e Entry, track cdb.Track) error {
-	cues, beats := cues(e), grid(e)
+	cues, err := im.cues(e)
+	if err != nil {
+		return err
+	}
+	beats, err := im.grid(e)
+	if err != nil {
+		return err
+	}
 	if track.Bpm100 == nil && track.Key == nil && len(cues) == 0 && beats == nil {
 		return nil
 	}
@@ -351,17 +364,21 @@ func (im *importer) analysis(e Entry, track cdb.Track) error {
 	return nil
 }
 
-func cues(e Entry) []cdb.Cue {
+func (im *importer) cues(e Entry) ([]cdb.Cue, error) {
 	var out []cdb.Cue
 	for _, c := range e.Cues {
-		if c.Type == CueTypeGrid && c.HotCue < 0 || !finite(c.Start) {
+		if err := im.ctx.Err(); err != nil {
+			return nil, err
+		}
+		hot := c.HotCue >= 0 && c.HotCue < hotCues
+		if c.Type == CueTypeGrid && !hot || !finite(c.Start) {
 			continue
 		}
 		cue := cdb.Cue{CueIndex: int64(len(out)), Kind: new(CueMemory), Source: new(Provider), TimeMs: new(ms(c.Start))}
 		if c.Name != unnamed {
 			cue.Comment = text(c.Name)
 		}
-		if c.HotCue >= 0 {
+		if hot {
 			cue.HotCue, cue.Kind = new(hotCueSlot(c.HotCue)), new(CueHot)
 		}
 		switch c.Type {
@@ -378,10 +395,13 @@ func cues(e Entry) []cdb.Cue {
 		}
 		out = append(out, cue)
 	}
-	return out
+	return out, nil
 }
 
-// ! A grid marker on a hot cue slot is that hot cue as well as a downbeat of the grid.
+// ! hotCues is how many hot cue slots Traktor has; a cue on any other slot is a memory cue. A grid
+// ! marker on a hot cue slot is that hot cue as well as a downbeat of the grid.
+const hotCues = 8
+
 // ! hotCueSlot numbers Traktor's hot cues 1 to 8 as the other tools for CDB number hot cues A to H: 1 to 3,
 // ! then 5 to 9.
 func hotCueSlot(i int64) int64 {
@@ -391,24 +411,32 @@ func hotCueSlot(i int64) int64 {
 	return i + 1
 }
 
+// ! maxGridSeconds is the longest track given a beat grid. With the fastest tempo CDB stores, it
+// ! bounds a grid to under 600,000 beats, however damaged the collection.
+const maxGridSeconds = 15 * 60 * 60
+
 // ! grid is the beat grid the grid markers give at the entry's tempo, from the start of the track to its
-// ! end. Each marker is a downbeat and starts the grid again from there.
-func grid(e Entry) []cdb.Beat {
+// ! end. Each marker is a downbeat and starts the grid again from there. A marker more than a bar
+// ! before the start or after the end is ignored.
+func (im *importer) grid(e Entry) ([]cdb.Beat, error) {
+	bpm := bpm100(e.BPM)
+	if bpm == nil || *bpm > math.MaxUint16 || duration(e.Playtime) == nil || e.Playtime > maxGridSeconds {
+		return nil, nil
+	}
+	period, end := 60000/e.BPM, e.Playtime*1000
 	var markers []float64
 	for _, c := range e.Cues {
-		if c.Type == CueTypeGrid && finite(c.Start) {
+		if c.Type == CueTypeGrid && finite(c.Start) && c.Start >= -4*period && c.Start <= end {
 			markers = append(markers, c.Start)
 		}
 	}
-	bpm := bpm100(e.BPM)
-	if len(markers) == 0 || bpm == nil || *bpm > math.MaxUint16 || duration(e.Playtime) == nil {
-		return nil
+	if len(markers) == 0 {
+		return nil, nil
 	}
 	slices.Sort(markers)
-	period, end := 60000/e.BPM, e.Playtime*1000
 	beats := []cdb.Beat{}
 	add := func(t float64, k int) {
-		if t >= 0 && t < end && t <= math.MaxUint32 {
+		if t >= 0 && t < end {
 			beats = append(beats, cdb.Beat{int64(((k%4)+4)%4 + 1), *bpm, int64(math.Floor(t)), int64(math.Round(t * 1000))})
 		}
 	}
@@ -420,11 +448,17 @@ func grid(e Entry) []cdb.Beat {
 		if i+1 < len(markers) {
 			stop = markers[i+1] - period/2
 		}
-		for k := 0; m+float64(k)*period < stop; k++ {
+		n := int(math.Ceil((stop - m) / period))
+		for k := range max(n, 0) {
+			if k%4096 == 0 {
+				if err := im.ctx.Err(); err != nil {
+					return nil, err
+				}
+			}
 			add(m+float64(k)*period, k)
 		}
 	}
-	return beats
+	return beats, nil
 }
 
 // ! musicalKey reads Traktor's key number, 0 to 11 for C to B major and 12 to 23 for C to B minor, or
@@ -475,7 +509,7 @@ func rating(ranking int64) *int64 {
 
 // ! lossy are the formats whose bitrate can't be above a CD's 1411 kbps. Traktor writes 2822 kbps
 // ! for many AAC files.
-var lossy = []string{".aac", ".m4a", ".mp3", ".ogg", ".opus"}
+var lossy = []string{".aac", ".m4a", ".mp3", ".mp4", ".ogg", ".opus", ".wma"}
 
 const cdKbps = 1411
 

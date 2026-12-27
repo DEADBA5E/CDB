@@ -351,7 +351,24 @@ github.com/DEADBA5E/CDB/traktor_test
       lossless
       lossy at a cd's rate
       mp3 at an impossible rate
+      mp4 at an impossible rate
       pcm
+      wma at an impossible rate
+  TestCueSlots
+    out of range
+      huge slot
+      slot 8
+  TestDamagedGrid
+    canceled
+      while laying the grid
+      while reading cues
+    finishes
+      fastest tempo for years
+      five minutes
+      marker after the end
+      marker before the start
+      marker far after the end
+      marker far before the start
   TestGrid
     markers
       beats before the marker
@@ -363,13 +380,17 @@ github.com/DEADBA5E/CDB/traktor_test
       no tempo
   TestGridMarkers
     hot cue slots
+      far past the last slot
       grid only
+      past the last slot
       slot A
       slot D
+      slot H
   TestImport
     already imported
     canceled
     copy into a second library
+    empty collection
     library with other tracks
     missing collection
     no file found
@@ -410,6 +431,8 @@ github.com/DEADBA5E/CDB/traktor_test
       slash in a name
       unicode
       volume root
+  TestNoLocation
+    entries without a location
   TestNotANumber
     tempo and length
       huge
