@@ -701,20 +701,31 @@ github.com/DEADBA5E/CDB/v2
       cascading table
       check on itself
       column names in strings
+      column with a default
+      new column with a collation
+      nullable column
+      plain index
       reference that sets null
+      unique index on a new table
+    classifies every change
     migrations
     rejects
       check in backticks
       check in capitals
       check on another column
+      collation change
       drop
       expression index
+      generated column
+      generated column on a new table
+      index collation change
       major version
       not null without default
       pragma
       records another version
       rename
       restrictive foreign key
+      strict table
       table without rowids
       trigger
       type change
