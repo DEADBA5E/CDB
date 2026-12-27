@@ -1,0 +1,36 @@
+{
+  "base": "198f3e587448443e607582f28a0353080888129b",
+  "commit": "4b2c7eac0c9396daec5af1f424bd3262d63ea648",
+  "cost_usd": 1.3061888000000001,
+  "findings": [
+    {
+      "file": "4b2c7ea",
+      "line": 0,
+      "message": "The message describes the change only for programs that know 2.2. Go code built against this module that reads Waveform.Data after Load (or after its own Save) now gets nil for every packed row. Add a line telling Go users to read entries with v2.WaveformData or v2.UnpackWaveform instead of Data, so the API break shows up in the release notes.",
+      "severity": "advice"
+    },
+    {
+      "file": "v2/waveform.go",
+      "line": 26,
+      "message": "UnpackWaveform only checks the length after decompressing. A packed row of a few KB whose frames declare large sizes still makes wavepack allocate up to maxSize (256 MB) before it is rejected. When entry_bytes and entry_count are both set, the expected size is known up front. Checking it against the frames' declared total (wavepack already computes it in measure) would refuse such rows without the allocation.",
+      "severity": "advice"
+    },
+    {
+      "file": "v2/waveform.go",
+      "line": 64,
+      "message": "PackWaveforms is exported, but it does not validate batch. With 0 it runs LIMIT 0, finds no rows and returns 0 with no error. With a negative value SQLite treats LIMIT as unlimited and packs the whole table in one transaction. Reject batch \u003c 1, or document what it means.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/pack.go",
+      "line": 57,
+      "message": "Sizes are truncated to whole MB, so most small libraries print \"0 MB to 0 MB\". Without -vacuum, before and after are always equal, so the line suggests nothing changed even though waveforms were packed. Print the size only with -vacuum, or use finer units.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5",
+  "summary": "Adds version 2.3: waveforms.data_packed, which Save and `cdb pack` fill using a new pure-Go wavepack codec, plus the 2.2 track/disc totals and their importers. Format, migrations and the codec look correct and well tested; I found no blocking issues.",
+  "tree": "ff2f49a5d9904a8936ecd20f1a2e79ebfdb70696",
+  "version": 1
+}
