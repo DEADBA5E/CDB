@@ -38,6 +38,20 @@ func TestAdditive(t *testing.T) {
 		}
 	})
 
+	t.Run("queries", func(t *testing.T) {
+		latest := known[len(known)-1].minor
+		want := queriesAt(t, known, latest, latest)
+		for name, result := range want {
+			require.NotEmpty(t, result.rows, "read query %s finds nothing in the fixture", name)
+		}
+		for level := range latest {
+			got := queriesAt(t, known, level, latest)
+			for _, name := range slices.Sorted(maps.Keys(want)) {
+				require.Equal(t, want[name], got[name], "read query %s at version 2.%d", name, level)
+			}
+		}
+	})
+
 	t.Run("accepts", func(t *testing.T) {
 		tests := []struct {
 			name string
@@ -70,7 +84,7 @@ func TestAdditive(t *testing.T) {
 			up   string
 			want []string
 		}{
-			{name: "drop", up: "ALTER TABLE tracks DROP COLUMN comment;", want: []string{"column tracks.comment changed or missing", "table tracks: statement changed"}},
+			{name: "drop", up: "ALTER TABLE tracks DROP COLUMN comment;", want: []string{"column tracks.comment changed or missing", "table tracks: statement changed", "write query InsertTrack can't be prepared"}},
 			{name: "rename", up: "ALTER TABLE tracks RENAME COLUMN comment TO note;", want: []string{"column tracks.comment changed or missing", "table tracks: statement changed"}},
 			{name: "type change", up: fmt.Sprintf(rebuildArtists, "name BLOB, uuid TEXT NOT NULL PRIMARY KEY", "name, uuid"), want: []string{"column artists.name changed or missing", "column artists.name affinity changed from TEXT to BLOB", "rows changed", "older writer's row in artists reads back changed"}},
 			{name: "collation change", up: fmt.Sprintf(rebuildArtists, "name TEXT COLLATE NOCASE, uuid TEXT NOT NULL PRIMARY KEY", "name, uuid"), want: []string{"column artists.name collation changed from BINARY to NOCASE", "table artists: statement changed"}},
@@ -183,7 +197,11 @@ func additiveChanges(ctx context.Context, prior []migration, next migration) ([]
 		}
 	}
 	writes, err := checkRows(ctx, conn, before, after, plans)
-	return append(changes, writes...), err
+	if err != nil {
+		return nil, err
+	}
+	queries, err := prepareWrites(ctx, conn, prior[len(prior)-1].minor)
+	return slices.Concat(changes, writes, queries), err
 }
 
 // ! readData leaves out schema_versions, the one table a migration writes to.

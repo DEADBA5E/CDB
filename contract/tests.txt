@@ -709,6 +709,7 @@ github.com/DEADBA5E/CDB/v2
       unique index on a new table
     classifies every change
     migrations
+    queries
     rejects
       check hidden from the text
       check in backticks
