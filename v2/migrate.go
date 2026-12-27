@@ -64,6 +64,80 @@ func Migrate(ctx context.Context, path string) error {
 	return errors.Wrapf(errors.CombineErrors(err, db.Close()), "%s", path)
 }
 
+// ! MigrationStep is what one migration changes in a file, as SQLite's catalog tells it.
+type MigrationStep struct {
+	Changes []Change
+	Minor   int64
+}
+
+// ! Bump is the version the step needs: minor, unless one of its changes needs a major version.
+func (s MigrationStep) Bump() Bump {
+	bump := MinorBump
+	for _, c := range s.Changes {
+		bump = max(bump, c.Bump())
+	}
+	return bump
+}
+
+// ! DryMigrate does what Migrate does to a library, under the same write lock, checks the result as
+// ! Migrate does, and rolls it all back. It returns the file's minor version and what each pending
+// ! migration would change.
+func DryMigrate(ctx context.Context, path string) (minor int64, steps []MigrationStep, err error) {
+	db, err := connect(ctx, path, "rw")
+	if err != nil {
+		return 0, nil, errors.Wrapf(err, "%s", path)
+	}
+	defer db.Close()
+	minor, steps, err = dryApply(ctx, db)
+	return minor, steps, errors.Wrapf(err, "%s", path)
+}
+
+func dryApply(ctx context.Context, db *sql.DB) (minor int64, steps []MigrationStep, err error) {
+	known, err := migrations()
+	if err != nil {
+		return 0, nil, err
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return 0, nil, errors.Wrap(err, "cdb: migrate")
+	}
+	defer func() {
+		_, rollback := conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
+		err = errors.CombineErrors(err, rollback)
+	}()
+	major, minor, err := cdbfile.Version(ctx, conn)
+	if err != nil {
+		return 0, nil, err
+	}
+	if major != Major {
+		return 0, nil, versionError(major)
+	}
+	for _, m := range known[min(minor+1, int64(len(known))):] {
+		before, err := readCatalog(ctx, conn)
+		if err != nil {
+			return 0, nil, err
+		}
+		if _, err := conn.ExecContext(ctx, m.sql); err != nil {
+			return 0, nil, errors.Wrapf(err, "cdb: migrate to %d.%d", Major, m.minor)
+		}
+		after, err := readCatalog(ctx, conn)
+		if err != nil {
+			return 0, nil, err
+		}
+		steps = append(steps, MigrationStep{Changes: before.diff(after), Minor: m.minor})
+	}
+	if len(steps) > 0 {
+		if err := Validate(ctx, conn); err != nil {
+			return 0, nil, errors.Wrap(err, "cdb: migrate")
+		}
+	}
+	return minor, steps, nil
+}
+
 // ! create makes the schema in an empty file and reports whether it did.
 func create(ctx context.Context, db *sql.DB) (bool, error) {
 	if empty, err := isEmpty(ctx, db); err != nil || !empty {

@@ -80,19 +80,19 @@ var sqlcQueries = sync.OnceValues(func() ([]query, error) {
 })
 
 // ! prepareWrites prepares the write queries a program at version minor runs.
-func prepareWrites(ctx context.Context, conn *sql.Conn, minor int64) ([]change, error) {
+func prepareWrites(ctx context.Context, conn *sql.Conn, minor int64) ([]Change, error) {
 	queries, err := sqlcQueries()
 	if err != nil {
 		return nil, err
 	}
-	var changes []change
+	var changes []Change
 	for _, q := range queries {
 		if !q.write || writesNewColumns[q.name].minor > minor {
 			continue
 		}
 		stmt, err := conn.PrepareContext(ctx, q.sql)
 		if err != nil {
-			changes = append(changes, change{detail: err.Error(), kind: writeQueryFails, object: objectName(q.name)})
+			changes = append(changes, Change{detail: err.Error(), kind: writeQueryFails, object: objectName(q.name)})
 			continue
 		}
 		stmt.Close()

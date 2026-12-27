@@ -437,11 +437,11 @@ func readBackDiff(columns []columnName, want, got []sqlValue) string {
 // ! checkRows inserts the planned rows into the migrated database, each rolled back, as a program that
 // ! knows only before writes them and as a newer one that writes its new columns as views show them in an
 // ! older file: their defaults, or null. Each must succeed and read back the same through the older columns.
-func checkRows(ctx context.Context, conn *sql.Conn, before, after catalog, plans []tablePlan) ([]change, error) {
+func checkRows(ctx context.Context, conn *sql.Conn, before, after catalog, plans []tablePlan) ([]Change, error) {
 	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=ON"); err != nil {
 		return nil, err
 	}
-	var changes []change
+	var changes []Change
 	for _, plan := range plans {
 		cur, ok := after.tables[plan.table]
 		if !ok {
@@ -466,22 +466,22 @@ func checkRows(ctx context.Context, conn *sql.Conn, before, after catalog, plans
 	return changes, nil
 }
 
-func checkTable(ctx context.Context, conn *sql.Conn, before catalog, plan tablePlan, older, newer []columnName, newValues []sqlValue) ([]change, error) {
+func checkTable(ctx context.Context, conn *sql.Conn, before catalog, plan tablePlan, older, newer []columnName, newValues []sqlValue) ([]Change, error) {
 	if _, err := conn.ExecContext(ctx, "SAVEPOINT row_check"); err != nil {
 		return nil, err
 	}
 	defer conn.ExecContext(ctx, "ROLLBACK TO row_check; RELEASE row_check")
 	for _, p := range plan.parents {
 		if err := insertRow(ctx, conn, p.table, names(before.tables[p.table].writable()), p.values); err != nil {
-			return []change{{detail: "(a parent row in " + string(p.table) + "): " + err.Error(), kind: olderWriteFails, table: plan.table}}, nil
+			return []Change{{detail: "(a parent row in " + string(p.table) + "): " + err.Error(), kind: olderWriteFails, table: plan.table}}, nil
 		}
 	}
 	found := map[changeKind]bool{}
-	var changes []change
+	var changes []Change
 	report := func(kind changeKind, detail string) {
 		if !found[kind] {
 			found[kind] = true
-			changes = append(changes, change{detail: detail, kind: kind, table: plan.table})
+			changes = append(changes, Change{detail: detail, kind: kind, table: plan.table})
 		}
 	}
 	for _, row := range plan.rows {

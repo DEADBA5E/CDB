@@ -759,6 +759,11 @@ github.com/DEADBA5E/CDB/v2_test
       empty
       fraction past a millisecond
       two
+  TestDryMigrate
+    change that needs a major version
+    latest
+    older minor version
+    version 1
   TestKeys
     from name
       12b

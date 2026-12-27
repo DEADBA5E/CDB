@@ -23,7 +23,7 @@ func TestAdditive(t *testing.T) {
 	t.Run("classifies every change", func(t *testing.T) {
 		for k := range changeKinds {
 			require.NotEqual(t, unclassified, k.bump(), "change kind %d", k)
-			require.NotEmpty(t, change{detail: "x", kind: k}.String(), "change kind %d", k)
+			require.NotEmpty(t, Change{detail: "x", kind: k}.String(), "change kind %d", k)
 		}
 	})
 
@@ -34,7 +34,7 @@ func TestAdditive(t *testing.T) {
 			labels, worst := summarize(changes)
 			t.Logf("%02d: %s -> %s", m.minor, strings.Join(labels, ", "), worst)
 			require.Empty(t, breaking(changes), "migration %d", m.minor)
-			require.Equal(t, minorBump, worst, "migration %d", m.minor)
+			require.Equal(t, MinorBump, worst, "migration %d", m.minor)
 		}
 	})
 
@@ -125,10 +125,28 @@ func TestAdditive(t *testing.T) {
 	})
 }
 
+func summarize(changes []Change) (labels []string, worst Bump) {
+	for _, c := range changes {
+		labels = append(labels, c.String())
+		worst = max(worst, c.Bump())
+	}
+	return labels, worst
+}
+
+func breaking(changes []Change) []string {
+	var out []string
+	for _, c := range changes {
+		if c.Bump() != MinorBump {
+			out = append(out, c.String())
+		}
+	}
+	return out
+}
+
 // ! additiveChanges applies prior and the baseline fixture to an empty database, then next, and lists
 // ! what next changes: what SQLite's catalog says changed, rows it wrote or changed, and writes an
 // ! older program makes that fail. A migration that fails is the only change.
-func additiveChanges(ctx context.Context, prior []migration, next migration) ([]change, error) {
+func additiveChanges(ctx context.Context, prior []migration, next migration) ([]Change, error) {
 	db, err := cdbfile.OpenMemory()
 	if err != nil {
 		return nil, err
@@ -168,7 +186,7 @@ func additiveChanges(ctx context.Context, prior []migration, next migration) ([]
 		return nil, err
 	}
 	if _, err := conn.ExecContext(ctx, next.sql); err != nil {
-		return []change{{detail: err.Error(), kind: migrationFailed}}, nil
+		return []Change{{detail: err.Error(), kind: migrationFailed}}, nil
 	}
 	if err := conn.QueryRowContext(ctx, "SELECT total_changes()").Scan(&changesAfter); err != nil {
 		return nil, err
@@ -180,12 +198,12 @@ func additiveChanges(ctx context.Context, prior []migration, next migration) ([]
 	changes := before.diff(after)
 	major, minor, err := cdbfile.Version(ctx, conn)
 	if err != nil {
-		changes = append(changes, change{detail: err.Error(), kind: versionWrong})
+		changes = append(changes, Change{detail: err.Error(), kind: versionWrong})
 	} else if minor != next.minor {
-		changes = append(changes, change{detail: fmt.Sprintf("records version %d.%d, not %d.%d", major, minor, Major, next.minor), kind: versionWrong})
+		changes = append(changes, Change{detail: fmt.Sprintf("records version %d.%d, not %d.%d", major, minor, Major, next.minor), kind: versionWrong})
 	}
 	if n := changesAfter - changesBefore; n != 1 {
-		changes = append(changes, change{detail: fmt.Sprint(n - 1), kind: rowsWritten})
+		changes = append(changes, Change{detail: fmt.Sprint(n - 1), kind: rowsWritten})
 	}
 	dataAfter, err := readData(ctx, conn, before)
 	if err != nil {
@@ -193,7 +211,7 @@ func additiveChanges(ctx context.Context, prior []migration, next migration) ([]
 	}
 	for _, name := range slices.Sorted(maps.Keys(data)) {
 		if !slices.Equal(data[name], dataAfter[name]) {
-			changes = append(changes, change{kind: dataChanged, table: name})
+			changes = append(changes, Change{kind: dataChanged, table: name})
 		}
 	}
 	writes, err := checkRows(ctx, conn, before, after, plans)

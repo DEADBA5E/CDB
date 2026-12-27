@@ -162,11 +162,11 @@ func eachRow(ctx context.Context, conn *sql.Conn, query string, args []any, scan
 func readCatalog(ctx context.Context, conn *sql.Conn) (catalog, error) {
 	c := catalog{objects: map[string]string{}, pragmas: map[string]string{}, tables: map[tableName]table{}}
 	for _, name := range checkedPragmas {
-		values, err := queryStrings(ctx, conn, "PRAGMA "+name)
-		if err != nil {
+		var value string
+		if err := conn.QueryRowContext(ctx, "PRAGMA "+name).Scan(&value); err != nil {
 			return c, err
 		}
-		c.pragmas[name] = fmt.Sprint(values)
+		c.pragmas[name] = value
 	}
 	err := eachRow(ctx, conn, "SELECT type, name, coalesce(sql, '') FROM main.sqlite_schema WHERE name NOT LIKE 'sqlite_%'", nil, func(rows *sql.Rows) error {
 		var kind, name, statement string
@@ -193,7 +193,7 @@ func readCatalog(ctx context.Context, conn *sql.Conn) (catalog, error) {
 		}
 		c.tables[name] = t
 	}
-	return c, readCollations(ctx, conn, c)
+	return c, readCollations(ctx, c)
 }
 
 func readTable(ctx context.Context, conn *sql.Conn, t table) (table, error) {
@@ -265,54 +265,61 @@ func readTable(ctx context.Context, conn *sql.Conn, t table) (table, error) {
 	return t, err
 }
 
-// ! readCollations takes each column's collation from an index SQLite builds on every column and then
-// ! rolls back, since an index column inherits the collation its table column declares.
-func readCollations(ctx context.Context, conn *sql.Conn, c catalog) error {
-	if _, err := conn.ExecContext(ctx, "SAVEPOINT collations"); err != nil {
-		return err
-	}
-	err := func() error {
-		for name, t := range c.tables {
-			quoted := make([]string, len(t.columns))
-			for i, col := range t.columns {
-				quoted[i] = cdbfile.Ident(string(col.name))
-			}
-			probe := "additive_probe_" + string(name)
-			if _, err := conn.ExecContext(ctx, "CREATE INDEX main."+cdbfile.Ident(probe)+" ON "+cdbfile.Ident(string(name))+" ("+strings.Join(quoted, ", ")+")"); err != nil {
-				return err
-			}
-			i := 0
-			err := eachRow(ctx, conn, "SELECT coll FROM pragma_index_xinfo(?) WHERE key ORDER BY seqno", []any{probe}, func(rows *sql.Rows) error {
-				err := rows.Scan(&t.columns[i].collation)
-				i++
-				return err
-			})
-			if err != nil {
-				return err
-			}
-		}
-		return nil
-	}()
-	_, rollback := conn.ExecContext(ctx, "ROLLBACK TO collations; RELEASE collations")
+// ! readCollations takes each column's collation from an index on every column, which inherits the
+// ! collation its table column declares. It builds the tables and indexes in an empty database from
+// ! their stored definitions, so that it neither reads nor writes the rows of the file.
+func readCollations(ctx context.Context, c catalog) error {
+	db, err := cdbfile.OpenMemory()
 	if err != nil {
 		return err
 	}
-	return rollback
+	defer db.Close()
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	for _, t := range c.tables {
+		if _, err := conn.ExecContext(ctx, t.sql); err != nil {
+			return err
+		}
+	}
+	for name, t := range c.tables {
+		quoted := make([]string, len(t.columns))
+		for i, col := range t.columns {
+			quoted[i] = cdbfile.Ident(string(col.name))
+		}
+		probe := "collations_" + string(name)
+		if _, err := conn.ExecContext(ctx, "CREATE INDEX "+cdbfile.Ident(probe)+" ON "+cdbfile.Ident(string(name))+" ("+strings.Join(quoted, ", ")+")"); err != nil {
+			return err
+		}
+		i := 0
+		err := eachRow(ctx, conn, "SELECT coll FROM pragma_index_xinfo(?) WHERE key ORDER BY seqno", []any{probe}, func(rows *sql.Rows) error {
+			err := rows.Scan(&t.columns[i].collation)
+			i++
+			return err
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-type bump int
+// ! Bump is the version a change to the schema needs, by the rules of doc/versions.md.
+type Bump int
 
 const (
-	unclassified bump = iota
-	minorBump
-	majorBump
+	unclassified Bump = iota
+	MinorBump
+	MajorBump
 )
 
-func (b bump) String() string {
+func (b Bump) String() string {
 	switch b {
-	case minorBump:
+	case MinorBump:
 		return "minor"
-	case majorBump:
+	case MajorBump:
 		return "major"
 	}
 	return "unclassified"
@@ -361,22 +368,23 @@ const (
 
 // ! bump is the version a change needs by the rules of doc/versions.md: a minor version only adds
 // ! tables, plain indexes, and columns that are nullable or have a default.
-func (k changeKind) bump() bump {
+func (k changeKind) bump() Bump {
 	switch k {
 	case tableAdded, columnAdded, indexAdded:
-		return minorBump
+		return MinorBump
 	case tableChanged, rowidChanged, strictChanged, statementChanged, columnChanged, affinityChanged,
 		collationChanged, generatedColumnAdded, notNullColumnAdded, checksExistingColumn, indexChanged,
 		indexCollationChanged, uniqueIndexAdded, expressionIndexAdded, foreignKeysChanged, restrictiveForeignKey,
 		rowidlessTableAdded, strictTableAdded, triggerAdded, viewAdded, objectChanged, objectMissing,
 		pragmaChanged, migrationFailed, versionWrong, rowsWritten, dataChanged, olderWriteFails,
 		olderReadBackChanged, newerWriteFails, newerReadBackChanged, writeQueryFails:
-		return majorBump
+		return MajorBump
 	}
 	return unclassified
 }
 
-type change struct {
+// ! Change is one thing a migration changes, such as a new column or index.
+type Change struct {
 	column   column
 	detail   string
 	from, to string
@@ -385,7 +393,9 @@ type change struct {
 	table    tableName
 }
 
-func (c change) String() string {
+func (c Change) Bump() Bump { return c.kind.bump() }
+
+func (c Change) String() string {
 	at := string(c.table) + "." + string(c.column.name)
 	switch c.kind {
 	case tableAdded:
@@ -463,53 +473,35 @@ func (c change) String() string {
 	return ""
 }
 
-func summarize(changes []change) (labels []string, worst bump) {
-	for _, c := range changes {
-		labels = append(labels, c.String())
-		worst = max(worst, c.kind.bump())
-	}
-	return labels, worst
-}
-
-func breaking(changes []change) []string {
-	var out []string
-	for _, c := range changes {
-		if c.kind.bump() != minorBump {
-			out = append(out, c.String())
-		}
-	}
-	return out
-}
-
-func (before catalog) diff(after catalog) []change {
-	var changes []change
-	add := func(c change) { changes = append(changes, c) }
+func (before catalog) diff(after catalog) []Change {
+	var changes []Change
+	add := func(c Change) { changes = append(changes, c) }
 	for _, name := range slices.Sorted(maps.Keys(before.tables)) {
 		old := before.tables[name]
 		cur, ok := after.tables[name]
 		if !ok {
-			add(change{kind: tableChanged, table: name})
+			add(Change{kind: tableChanged, table: name})
 			continue
 		}
 		if old.withoutRowid != cur.withoutRowid {
-			add(change{kind: rowidChanged, table: name})
+			add(Change{kind: rowidChanged, table: name})
 		}
 		if old.strict != cur.strict {
-			add(change{kind: strictChanged, table: name})
+			add(Change{kind: strictChanged, table: name})
 		}
 		for _, col := range old.columns {
 			now, ok := cur.column(col.name)
 			if !ok || now.shape() != col.shape() {
-				add(change{column: col, kind: columnChanged, table: name})
+				add(Change{column: col, kind: columnChanged, table: name})
 			}
 			if !ok {
 				continue
 			}
 			if a, b := col.declared.affinity(), now.declared.affinity(); a != b {
-				add(change{column: col, from: string(a), kind: affinityChanged, table: name, to: string(b)})
+				add(Change{column: col, from: string(a), kind: affinityChanged, table: name, to: string(b)})
 			}
 			if col.collation != now.collation {
-				add(change{column: col, from: string(col.collation), kind: collationChanged, table: name, to: string(now.collation)})
+				add(Change{column: col, from: string(col.collation), kind: collationChanged, table: name, to: string(now.collation)})
 			}
 		}
 		var added []string
@@ -520,20 +512,20 @@ func (before catalog) diff(after catalog) []change {
 			added = append(added, string(col.name))
 			switch {
 			case col.hidden != 0:
-				add(change{column: col, kind: generatedColumnAdded, table: name})
+				add(Change{column: col, kind: generatedColumnAdded, table: name})
 			case col.notNull && !col.hasDefault():
-				add(change{column: col, kind: notNullColumnAdded, table: name})
+				add(Change{column: col, kind: notNullColumnAdded, table: name})
 			default:
-				add(change{column: col, kind: columnAdded, table: name})
+				add(Change{column: col, kind: columnAdded, table: name})
 			}
 		}
 		for _, i := range slices.Sorted(maps.Keys(old.indexes)) {
 			now, ok := cur.indexes[i]
 			if !ok || now.shape != old.indexes[i].shape {
-				add(change{kind: indexChanged, object: i, table: name})
+				add(Change{kind: indexChanged, object: i, table: name})
 			}
 			if was := old.indexes[i].collations; ok && !slices.Equal(was, now.collations) {
-				add(change{from: fmt.Sprint(was), kind: indexCollationChanged, object: i, table: name, to: fmt.Sprint(now.collations)})
+				add(Change{from: fmt.Sprint(was), kind: indexCollationChanged, object: i, table: name, to: fmt.Sprint(now.collations)})
 			}
 		}
 		for _, i := range slices.Sorted(maps.Keys(cur.indexes)) {
@@ -542,11 +534,11 @@ func (before catalog) diff(after catalog) []change {
 			}
 			switch index := cur.indexes[i]; {
 			case index.expressed:
-				add(change{kind: expressionIndexAdded, object: i, table: name})
+				add(Change{kind: expressionIndexAdded, object: i, table: name})
 			case index.unique || index.partial:
-				add(change{kind: uniqueIndexAdded, object: i, table: name})
+				add(Change{kind: uniqueIndexAdded, object: i, table: name})
 			default:
-				add(change{kind: indexAdded, object: i, table: name})
+				add(Change{kind: indexAdded, object: i, table: name})
 			}
 		}
 		remaining := map[string]int{}
@@ -555,13 +547,13 @@ func (before catalog) diff(after catalog) []change {
 		}
 		for _, k := range old.foreignKeys {
 			if remaining[k.shape]--; remaining[k.shape] < 0 {
-				add(change{kind: foreignKeysChanged, table: name})
+				add(Change{kind: foreignKeysChanged, table: name})
 				break
 			}
 		}
 		inserted, ok := onlyAddsColumns(old.sql, cur.sql, added)
 		if !ok {
-			add(change{kind: statementChanged, table: name})
+			add(Change{kind: statementChanged, table: name})
 		}
 		existing := map[string]column{}
 		for _, col := range old.columns {
@@ -569,7 +561,7 @@ func (before catalog) diff(after catalog) []change {
 		}
 		for _, n := range checked(inserted) {
 			if col, ok := existing[n]; ok {
-				add(change{column: col, kind: checksExistingColumn, table: name})
+				add(Change{column: col, kind: checksExistingColumn, table: name})
 			}
 		}
 	}
@@ -578,24 +570,24 @@ func (before catalog) diff(after catalog) []change {
 		if _, ok := before.tables[name]; ok {
 			continue
 		}
-		add(change{kind: tableAdded, table: name})
+		add(Change{kind: tableAdded, table: name})
 		if cur.withoutRowid {
-			add(change{kind: rowidlessTableAdded, table: name})
+			add(Change{kind: rowidlessTableAdded, table: name})
 		}
 		if cur.strict {
-			add(change{kind: strictTableAdded, table: name})
+			add(Change{kind: strictTableAdded, table: name})
 		}
 		for _, col := range cur.columns {
 			if col.hidden != 0 {
-				add(change{column: col, kind: generatedColumnAdded, table: name})
+				add(Change{column: col, kind: generatedColumnAdded, table: name})
 			}
 		}
 		for _, i := range slices.Sorted(maps.Keys(cur.indexes)) {
 			switch index := cur.indexes[i]; {
 			case index.expressed:
-				add(change{kind: expressionIndexAdded, object: i, table: name})
+				add(Change{kind: expressionIndexAdded, object: i, table: name})
 			case index.created:
-				add(change{kind: indexAdded, object: i, table: name})
+				add(Change{kind: indexAdded, object: i, table: name})
 			}
 		}
 	}
@@ -604,17 +596,17 @@ func (before catalog) diff(after catalog) []change {
 		old, existed := before.objects[object]
 		switch {
 		case !existed && kind == "trigger":
-			add(change{kind: triggerAdded, object: objectName(name)})
+			add(Change{kind: triggerAdded, object: objectName(name)})
 		case !existed && kind == "view":
-			add(change{kind: viewAdded, object: objectName(name)})
+			add(Change{kind: viewAdded, object: objectName(name)})
 		case existed && kind != "table" && old != after.objects[object]:
-			add(change{detail: kind, kind: objectChanged, object: objectName(name)})
+			add(Change{detail: kind, kind: objectChanged, object: objectName(name)})
 		}
 	}
 	for _, object := range slices.Sorted(maps.Keys(before.objects)) {
 		kind, name, _ := strings.Cut(object, " ")
 		if _, ok := after.objects[object]; !ok && kind != "table" {
-			add(change{detail: kind, kind: objectMissing, object: objectName(name)})
+			add(Change{detail: kind, kind: objectMissing, object: objectName(name)})
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(after.tables)) {
@@ -628,13 +620,13 @@ func (before catalog) diff(after catalog) []change {
 				continue
 			}
 			if _, existing := before.tables[k.parent]; existing && k.onDelete != "CASCADE" && k.onDelete != "SET NULL" {
-				add(change{kind: restrictiveForeignKey, table: name, to: string(k.parent)})
+				add(Change{kind: restrictiveForeignKey, table: name, to: string(k.parent)})
 			}
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(before.pragmas)) {
 		if after.pragmas[name] != before.pragmas[name] {
-			add(change{kind: pragmaChanged, object: objectName(name)})
+			add(Change{kind: pragmaChanged, object: objectName(name)})
 		}
 	}
 	return changes

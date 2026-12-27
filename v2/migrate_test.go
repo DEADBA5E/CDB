@@ -297,3 +297,60 @@ func TestVersion1(t *testing.T) {
 		}
 	})
 }
+
+func TestDryMigrate(t *testing.T) {
+	labels := func(step cdb.MigrationStep) []string {
+		var out []string
+		for _, c := range step.Changes {
+			out = append(out, c.String())
+		}
+		return out
+	}
+
+	t.Run("older minor version", func(t *testing.T) {
+		path := released(t)
+		before := bytesOf(t, path)
+		minor, steps, err := cdb.DryMigrate(t.Context(), path)
+		require.NoError(t, err)
+		require.Zero(t, minor)
+		latest, err := cdb.Minor()
+		require.NoError(t, err)
+		require.Len(t, steps, int(latest))
+		require.Equal(t, []string{"+table schema_versions"}, labels(steps[0]))
+		for i, step := range steps {
+			require.Equal(t, int64(i+1), step.Minor)
+			require.Equal(t, cdb.MinorBump, step.Bump())
+		}
+		require.Equal(t, before, bytesOf(t, path))
+	})
+
+	t.Run("latest", func(t *testing.T) {
+		path := released(t)
+		require.NoError(t, cdb.Migrate(t.Context(), path))
+		minor, steps, err := cdb.DryMigrate(t.Context(), path)
+		require.NoError(t, err)
+		latest, err := cdb.Minor()
+		require.NoError(t, err)
+		require.Equal(t, latest, minor)
+		require.Empty(t, steps)
+	})
+
+	t.Run("change that needs a major version", func(t *testing.T) {
+		path := released(t)
+		require.NoError(t, cdb.Migrate(t.Context(), path))
+		withNext(t, "CREATE TRIGGER tracks_insert BEFORE INSERT ON tracks BEGIN SELECT 1; END;\n"+nextMigration)
+		before := bytesOf(t, path)
+		_, steps, err := cdb.DryMigrate(t.Context(), path)
+		require.NoError(t, err)
+		require.Len(t, steps, 1)
+		require.Equal(t, cdb.MajorBump, steps[0].Bump())
+		require.Contains(t, labels(steps[0]), "new trigger tracks_insert")
+		require.Equal(t, before, bytesOf(t, path))
+	})
+
+	t.Run("version 1", func(t *testing.T) {
+		_, _, err := cdb.DryMigrate(t.Context(), v1test.File(t, "..", ""))
+		require.ErrorIs(t, err, cdb.ErrVersion)
+		require.ErrorContains(t, err, "cdb migrate -o")
+	})
+}
