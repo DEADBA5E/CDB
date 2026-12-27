@@ -2,6 +2,8 @@ package source
 
 import (
 	"bytes"
+	"database/sql"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,7 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/DEADBA5E/CDB/folder"
+	"github.com/DEADBA5E/CDB/internal/v2test"
 )
 
 func writeMP3(t *testing.T, path, title string) {
@@ -351,6 +354,87 @@ func TestResolve(t *testing.T) {
 			if _, err := Resolve(t.Context(), []string{src}); err == nil || !strings.Contains(err.Error(), "is not there") {
 				t.Errorf("%s: error %v", src, err)
 			}
+		}
+	})
+}
+
+func levelOf(t *testing.T, path string) int64 {
+	t.Helper()
+	db, err := cdb.OpenQuick(t.Context(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	level, err := cdb.Level(t.Context(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return level
+}
+
+func TestOlderLevel(t *testing.T) {
+	lib := v2test.File(t, "..", "")
+	dir := filepath.Dir(lib)
+	music := filepath.Join(dir, "Album", "a.mp3")
+	writeMP3(t, music, "A")
+	raw, err := sql.Open("sqlite", lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := raw.Exec("INSERT INTO catalogs (uuid, kind, name, source_uri) VALUES ('00000000-0000-7000-8000-00000000d0f0', 'folder', 'Music', ?)", (&url.URL{Path: filepath.ToSlash(dir), Scheme: "file"}).String()); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	real, err := filepath.EvalSymlinks(lib)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("resolve", func(t *testing.T) {
+		for _, tc := range []struct {
+			name string
+			src  string
+		}{
+			{name: "library", src: lib},
+			{name: "audio file", src: music},
+			{name: "folder", src: filepath.Dir(music)},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				sources, err := Resolve(t.Context(), []string{tc.src})
+				if err != nil || sources[0].Library != real {
+					t.Fatalf("Resolve(%s) = %v, %v, want %s", tc.src, sources, err, real)
+				}
+				if level := levelOf(t, lib); level != 2 {
+					t.Fatalf("level %d, want 2", level)
+				}
+			})
+		}
+	})
+
+	t.Run("sync migrates", func(t *testing.T) {
+		sources, err := Resolve(t.Context(), []string{dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		db, _, err := sources[0].Sync(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if level := levelOf(t, lib); level <= 2 {
+			t.Fatalf("level %d after a sync, want more than 2", level)
+		}
+		ro, err := cdb.OpenQuick(t.Context(), lib)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := ro.Close(); err != nil {
+			t.Fatal(err)
 		}
 	})
 }

@@ -160,6 +160,8 @@ type CatalogTrack struct {
 	TrackUuid        string  `json:"track_uuid"`
 	Uuid             string  `json:"uuid"`
 	Year             *int64  `json:"year"`
+	TrackCount       *int64  `json:"track_count"`
+	DiscCount        *int64  `json:"disc_count"`
 }
 
 type Cue struct {
@@ -225,6 +227,8 @@ type Track struct {
 	TrackNumber        *int64  `json:"track_number"`
 	Uuid               string  `json:"uuid"`
 	Year               *int64  `json:"year"`
+	TrackCount         *int64  `json:"track_count"`
+	DiscCount          *int64  `json:"disc_count"`
 }
 
 type VBRInfo struct {

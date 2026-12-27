@@ -26,12 +26,12 @@ SELECT rowid AS rowid, strftime('%Y-%m-%dT%H:%M:%fZ', date_added) AS added_at,
   CASE WHEN artist_id IS NOT NULL THEN printf('00000000-0000-8000-8001-%012x', artist_id) END AS artist_uuid,
   bitrate, tempo AS bpm_100, color, comment,
   CASE WHEN composer_id IS NOT NULL THEN printf('00000000-0000-8000-8001-%012x', composer_id) END AS composer_uuid,
-  disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name,
+  NULL AS disc_count, disc_number, duration, file_name, file_path, file_size, genre, isrc, "key", mix_name,
   CASE WHEN original_artist_id IS NOT NULL THEN printf('00000000-0000-8000-8001-%012x', original_artist_id) END AS original_artist_uuid,
   play_count, rating, record_label,
   strftime('%Y-%m-%dT%H:%M:%fZ', CASE length(release_date) WHEN 4 THEN release_date || '-01-01' WHEN 7 THEN release_date || '-01' ELSE release_date END) AS released_at,
   CASE WHEN remixer_id IS NOT NULL THEN printf('00000000-0000-8000-8001-%012x', remixer_id) END AS remixer_uuid,
-  sample_depth, sample_rate, title, track_number, uuid, year
+  sample_depth, sample_rate, title, NULL AS track_count, track_number, uuid, year
 FROM main.tracks;
 
 CREATE TEMP VIEW artwork_files AS
@@ -95,12 +95,12 @@ WHERE w.kind IS NULL OR w.kind NOT IN ('pqt2_raw', 'pssi_raw', 'three_band_scale
 CREATE TEMP VIEW catalog_tracks AS
 SELECT c.rowid AS rowid, strftime('%Y-%m-%dT%H:%M:%fZ', c.added_at) AS added_at, c.album, c.album_artist, c.artist,
   c.audio_fingerprint, c.audio_sha256, c.bitrate, c.tempo AS bpm_100, c.catalog_uuid, c.color, c.comment, c.composer,
-  c.disc_number, c.duration, c.external_ids, coalesce(c.file_name, t.file_name) AS file_name,
+  NULL AS disc_count, c.disc_number, c.duration, c.external_ids, coalesce(c.file_name, t.file_name) AS file_name,
   coalesce(c.file_path, t.file_path) AS file_path, c.file_sha256, c.file_size, c.file_uri, c.genre, c.isrc, c."key",
   c.mix_name, strftime('%Y-%m-%dT%H:%M:%fZ', c.observed_at) AS observed_at, c.original_artist, c.play_count, c.provider,
   c.rating, c.record_label,
   strftime('%Y-%m-%dT%H:%M:%fZ', CASE length(c.release_date) WHEN 4 THEN c.release_date || '-01-01' WHEN 7 THEN c.release_date || '-01' ELSE c.release_date END) AS released_at,
-  c.remixer, c.sample_depth, c.sample_rate, c.title, c.track_number, c.track_uuid, c.uuid, c.year
+  c.remixer, c.sample_depth, c.sample_rate, c.title, NULL AS track_count, c.track_number, c.track_uuid, c.uuid, c.year
 FROM main.catalog_tracks c JOIN main.tracks t ON t.uuid = c.track_uuid;
 
 CREATE TEMP VIEW catalog_playlists AS

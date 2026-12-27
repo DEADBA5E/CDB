@@ -208,6 +208,8 @@ github.com/DEADBA5E/CDB/internal/command
     verbose
   TestMigrate
     backs up and migrates
+    import migrates
+    import without music
     rejects
       missing
       no file
@@ -384,6 +386,9 @@ github.com/DEADBA5E/CDB/onelib_test
       playlist tracks
       playlists
       tracks
+  TestTotals
+    export
+    import
   TestWired
     files
       anlz 2ex
@@ -421,6 +426,12 @@ github.com/DEADBA5E/CDB/pdb_test
     follows tracks
     rejects other files
 github.com/DEADBA5E/CDB/source
+  TestOlderLevel
+    resolve
+      audio file
+      folder
+      library
+    sync migrates
   TestResolve
     empty-folder-gone
     imported-elsewhere
@@ -788,6 +799,7 @@ github.com/DEADBA5E/CDB_test
     upgrades
       open
       quick write
+      with the waveform index
     upgrades once
   TestMovePlaylistTrack
     no such entry
@@ -804,9 +816,8 @@ github.com/DEADBA5E/CDB_test
     new
       file
       memory
-    optional index while another writes
     rejects
-      changed optional index
+      changed index
       dropped column
       dropped index
       empty child index
@@ -819,11 +830,6 @@ github.com/DEADBA5E/CDB_test
       version 1
       version 3
       version 999
-    without an optional index
-      quick
-      quick write
-      read-only
-      write
   TestQueries
     one analysis
     quick open
@@ -859,6 +865,12 @@ github.com/DEADBA5E/CDB_test
       null
       number
       timestamp
+  TestTotals
+    below the number
+    not positive
+      negative tracks
+      zero discs
+      zero tracks
   TestV1
     cancelled
     every connection

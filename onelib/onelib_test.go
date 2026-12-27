@@ -316,6 +316,48 @@ func TestNative(t *testing.T) {
 	})
 }
 
+func TestTotals(t *testing.T) {
+	track, catalog, observation := cdb.NewUUID(), cdb.NewUUID(), cdb.NewUUID()
+	lib := cdb.Library{
+		CatalogTracks: []cdb.CatalogTrack{{
+			CatalogUuid: catalog, DiscCount: ptr[int64](2), DiscNumber: ptr[int64](1), Provider: onelib.Provider,
+			TrackCount: ptr[int64](12), TrackNumber: ptr[int64](3), TrackUuid: track, Uuid: observation,
+		}},
+		Catalogs: []cdb.Catalog{{Kind: onelib.CatalogKind, Name: ptr("USB"), Uuid: catalog}},
+		Tracks: []cdb.Track{{
+			DiscCount: ptr[int64](2), DiscNumber: ptr[int64](1), FileName: ptr("b.flac"), FilePath: ptr("Contents/a/b.flac"),
+			Title: ptr("Title"), TrackCount: ptr[int64](12), TrackNumber: ptr[int64](3), Uuid: track,
+		}},
+	}
+	without := lib
+	without.CatalogTracks, without.Tracks = slices.Clone(lib.CatalogTracks), slices.Clone(lib.Tracks)
+	without.CatalogTracks[0].DiscCount, without.CatalogTracks[0].TrackCount = nil, nil
+	without.Tracks[0].DiscCount, without.Tracks[0].TrackCount = nil, nil
+
+	t.Run("export", func(t *testing.T) {
+		got, _, err := onelib.FromCDB(lib, catalog)
+		require.NoError(t, err)
+		want, _, err := onelib.FromCDB(without, catalog)
+		require.NoError(t, err)
+		require.Equal(t, want, got)
+		row := got.Tables["content"].Rows[0]
+		require.Equal(t, []any{int64(3), int64(1)}, []any{row["trackNo"], row["discNo"]})
+	})
+
+	t.Run("import", func(t *testing.T) {
+		src := open(t)
+		require.NoError(t, cdb.Save(t.Context(), src, lib))
+		out, _ := export(t, src, catalog)
+		dst := open(t)
+		_, err := onelib.Import(t.Context(), dst, out)
+		require.NoError(t, err)
+		got := imported(t, dst)
+		require.Equal(t, normalized(t, without.Tracks), normalized(t, got.Tracks))
+		ct := got.CatalogTracks[0]
+		require.Equal(t, []any{int64(3), int64(1), (*int64)(nil), (*int64)(nil)}, []any{*ct.TrackNumber, *ct.DiscNumber, ct.TrackCount, ct.DiscCount})
+	})
+}
+
 func ptr[T any](v T) *T {
 	return &v
 }

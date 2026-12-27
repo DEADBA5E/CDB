@@ -2,6 +2,8 @@ package command
 
 import (
 	"bytes"
+	"database/sql"
+	"net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -122,7 +124,39 @@ func TestImport(t *testing.T) {
 	})
 }
 
+func levelOf(t *testing.T, path string) int64 {
+	t.Helper()
+	db, err := cdb.OpenReadOnly(t.Context(), path)
+	require.NoError(t, err)
+	defer db.Close()
+	level, err := cdb.Level(t.Context(), db)
+	require.NoError(t, err)
+	return level
+}
+
 func TestMigrate(t *testing.T) {
+	t.Run("import without music", func(t *testing.T) {
+		lib := v2test.File(t, "../..", "")
+		code, _, stderr := run(t, "import", lib)
+		require.Equal(t, 1, code)
+		require.Contains(t, stderr, "has no music to import")
+	})
+
+	t.Run("import migrates", func(t *testing.T) {
+		lib := v2test.File(t, "../..", "")
+		dir := filepath.Dir(lib)
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "a.mp3"), []byte("not audio"), 0o644))
+		raw, err := sql.Open("sqlite", lib)
+		require.NoError(t, err)
+		_, err = raw.Exec("INSERT INTO catalogs (uuid, kind, name, source_uri) VALUES ('00000000-0000-7000-8000-00000000d0f0', 'folder', 'Music', ?)", (&url.URL{Path: filepath.ToSlash(dir), Scheme: "file"}).String())
+		require.NoError(t, err)
+		require.NoError(t, raw.Close())
+		require.Equal(t, int64(2), levelOf(t, lib))
+		code, _, stderr := run(t, "import", dir)
+		require.Equal(t, 0, code, stderr)
+		require.Greater(t, levelOf(t, lib), int64(2))
+	})
+
 	t.Run("backs up and migrates", func(t *testing.T) {
 		lib := v2test.File(t, "../..", "")
 		code, stdout, stderr := run(t, "migrate", "-backup", lib)
@@ -131,9 +165,8 @@ func TestMigrate(t *testing.T) {
 		db, err := cdb.OpenReadOnly(t.Context(), lib)
 		require.NoError(t, err)
 		require.NoError(t, db.Close())
-		db, err = cdb.OpenReadOnly(t.Context(), lib+".bak")
-		require.NoError(t, err)
-		require.NoError(t, db.Close())
+		require.Equal(t, int64(2), levelOf(t, lib+".bak"))
+		require.Greater(t, levelOf(t, lib), int64(2))
 
 		code, _, stderr = run(t, "migrate", "-backup", lib)
 		require.Equal(t, 1, code)

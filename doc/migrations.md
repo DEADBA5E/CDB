@@ -25,4 +25,4 @@ Leave `testdata/baseline` alone. It holds a level 2 file, schema and data, and `
 
 ## Existing files
 
-Every version 2 file written before migrations is level 2. The first write, or `cdb migrate`, brings it to the latest level. Tools that pin a CDB release from before migrations reject later levels, so update them before migrating shared libraries.
+Every version 2 file written before migrations is level 2, with or without the `waveforms_kind` index, which `00003` makes if missing. The track and disc totals `00003` adds start empty: a folder import fills a file's totals the next time the file changes, since it skips files that haven't, and a backfill from the source, such as an iTunes XML export, fills them at once. The first write, or `cdb migrate`, brings it to the latest level. Tools that pin a CDB release from before migrations reject later levels, so update them before migrating shared libraries.

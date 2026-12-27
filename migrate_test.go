@@ -67,7 +67,7 @@ func head(t *testing.T) int64 {
 }
 
 func TestMigrations(t *testing.T) {
-	cdb.UseMigrations(t, map[string]string{"00003_test.sql": "-- +goose Up\nALTER TABLE tracks ADD COLUMN test_count INTEGER; -- Test count.\nCREATE TABLE test_notes (uuid TEXT PRIMARY KEY);\n"})
+	cdb.UseMigrations(t, map[string]string{fmt.Sprintf("%05d_test.sql", head(t)+1): "-- +goose Up\nALTER TABLE tracks ADD COLUMN test_count INTEGER; -- Test count.\nCREATE TABLE test_notes (uuid TEXT PRIMARY KEY);\n"})
 	fresh, err := cdb.OpenMemory(t.Context())
 	require.NoError(t, err)
 	defer fresh.Close()
@@ -131,6 +131,7 @@ func TestMigrations(t *testing.T) {
 		}{
 			{name: "open", open: cdb.Open},
 			{name: "quick write", open: cdb.OpenQuickWrite},
+			{change: "CREATE INDEX waveforms_kind ON waveforms(kind, analysis_uuid, waveform_id)", name: "with the waveform index", open: cdb.Open},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

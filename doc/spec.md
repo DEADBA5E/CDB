@@ -10,7 +10,7 @@ CDB keeps track metadata, beat grids, cues, phrases, waveforms, artwork, and sou
 
 This specification is version 2. A CDB file records its major version in SQLite `PRAGMA user_version`, and the [Goose](https://github.com/pressly/goose) migrations applied to it in `goose_db_version`. The highest one is the file's level.
 
-Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql), level 2, and the migrations after it, which only add tables, nullable or defaulted columns, and indexes. Applied migrations never change. A writer applies the migrations a file lacks when it opens it; a reader reads an older file as it is, with NULL for the columns it lacks. Readers and writers accept a file of a later level that has every table, column, foreign key and index they know, and reject files whose version or known columns, foreign keys or indexes don't match. A file may record in `meta.min_reader_level` the lowest level that reads it correctly; readers and writers of a lower level reject it without changing it. A file without the `meta` table has 0. The exception is `waveforms_kind`, which only speeds up reads: a version 2 file written before it was added opens without it, and a writer adds it when it opens the file. [doc/migrations.md](migrations.md) has the rules.
+Version 2 is the schema in [`migrations/00002_schema.sql`](../migrations/00002_schema.sql), level 2, and the migrations after it, which only add tables, nullable or defaulted columns, and indexes. Applied migrations never change. A writer applies the migrations a file lacks when it opens it; a reader reads an older file as it is, with NULL for the columns it lacks. Readers and writers accept a file of a later level that has every table, column, foreign key and index they know, and reject files whose version or known columns, foreign keys or indexes don't match. A file may record in `meta.min_reader_level` the lowest level that reads it correctly; readers and writers of a lower level reject it without changing it. A file without the `meta` table has 0. [doc/migrations.md](migrations.md) has the rules.
 
 ### Version 1
 
@@ -179,6 +179,8 @@ Canonical tracks, shared by every source that has them.
 | `track_number` | INTEGER | Track number within the release. |
 | `uuid` | TEXT, primary key | Stable canonical track identifier. |
 | `year` | INTEGER | Release year. |
+| `track_count` | INTEGER | Number of tracks on the disc or release. |
+| `disc_count` | INTEGER | Number of discs in the release. |
 
 ### `artwork_files`
 
@@ -347,6 +349,8 @@ A source's own view of a track. Several can resolve to one canonical track.
 | `track_uuid` | TEXT, required | Canonical track this source observation resolves to. |
 | `uuid` | TEXT, primary key | Stable catalog-track observation identifier. |
 | `year` | INTEGER | Source-observed release year. |
+| `track_count` | INTEGER | Source-observed number of tracks on the disc or release. |
+| `disc_count` | INTEGER | Source-observed number of discs in the release. |
 
 ### `catalog_playlists`
 

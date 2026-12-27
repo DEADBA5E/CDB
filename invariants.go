@@ -112,3 +112,33 @@ func validatePlaylistTree(ctx context.Context, db DBTX) error {
 	}
 	return nil
 }
+
+type ImplausibleTotal struct {
+	Column string
+	Table  string
+	Uuid   string
+}
+
+var totals = map[string]string{"disc_count": "disc_number", "track_count": "track_number"}
+
+// ! A total below its number is kept as the source has it, since the number or the total may be the
+// ! wrong one. ImplausibleTotals lists those rows so a tool can point them out.
+func ImplausibleTotals(ctx context.Context, db DBTX) ([]ImplausibleTotal, error) {
+	var out []ImplausibleTotal
+	for _, table := range []string{TableCatalogTracks, TableTracks} {
+		for _, total := range slices.Sorted(maps.Keys(totals)) {
+			err := queryEach(ctx, db, "SELECT uuid FROM "+sqlIdent(table)+" WHERE "+sqlIdent(total)+" < "+sqlIdent(totals[total])+" ORDER BY rowid", func(rows *sql.Rows) error {
+				f := ImplausibleTotal{Column: total, Table: table}
+				if err := rows.Scan(&f.Uuid); err != nil {
+					return err
+				}
+				out = append(out, f)
+				return nil
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}

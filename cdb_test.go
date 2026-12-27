@@ -1,14 +1,12 @@
 package cdb_test
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 	"uuid"
 
 	cdb "github.com/DEADBA5E/CDB"
@@ -59,22 +57,6 @@ func dump(t *testing.T, db *sql.DB, table string) []map[string]any {
 	return out
 }
 
-func withoutWaveformIndex(t *testing.T) string {
-	t.Helper()
-	db, path := baseline(t)
-	_, err := db.Exec("DROP INDEX waveforms_kind")
-	require.NoError(t, err)
-	require.NoError(t, db.Close())
-	return path
-}
-
-func hasWaveformIndex(t *testing.T, db *sql.DB) bool {
-	t.Helper()
-	var n int
-	require.NoError(t, db.QueryRow("SELECT count(*) FROM main.sqlite_schema WHERE type='index' AND name='waveforms_kind'").Scan(&n))
-	return n == 1
-}
-
 func userVersion(t *testing.T, db *sql.DB) int64 {
 	t.Helper()
 	var v int64
@@ -121,59 +103,6 @@ func TestOpen(t *testing.T) {
 		require.NoError(t, cdb.Validate(t.Context(), ro))
 	})
 
-	t.Run("without an optional index", func(t *testing.T) {
-		tests := []struct {
-			adds bool
-			name string
-			open func(context.Context, string) (*sql.DB, error)
-		}{
-			{name: "read-only", open: cdb.OpenReadOnly},
-			{name: "quick", open: cdb.OpenQuick},
-			{adds: true, name: "quick write", open: cdb.OpenQuickWrite},
-			{adds: true, name: "write", open: cdb.Open},
-		}
-		for _, tc := range tests {
-			t.Run(tc.name, func(t *testing.T) {
-				path := withoutWaveformIndex(t)
-				before, err := os.ReadFile(path)
-				require.NoError(t, err)
-				db, err := tc.open(t.Context(), path)
-				require.NoError(t, err)
-				defer db.Close()
-				require.Equal(t, tc.adds, hasWaveformIndex(t, db))
-				overviews, err := cdb.New(db).ListSelectedWaveforms(t.Context(), new("preview"))
-				require.NoError(t, err)
-				require.NotEmpty(t, overviews)
-				if !tc.adds {
-					after, err := os.ReadFile(path)
-					require.NoError(t, err)
-					require.Equal(t, before, after)
-				}
-			})
-		}
-	})
-
-	t.Run("optional index while another writes", func(t *testing.T) {
-		path := withoutWaveformIndex(t)
-		writer, err := cdb.OpenQuickWrite(t.Context(), path)
-		require.NoError(t, err)
-		defer writer.Close()
-		require.True(t, hasWaveformIndex(t, writer))
-		_, err = writer.Exec("DROP INDEX waveforms_kind")
-		require.NoError(t, err)
-		tx, err := writer.Begin()
-		require.NoError(t, err)
-		defer tx.Rollback()
-		_, err = tx.Exec("UPDATE tracks SET title=title")
-		require.NoError(t, err)
-		started := time.Now()
-		db, err := cdb.OpenQuickWrite(t.Context(), path)
-		require.NoError(t, err)
-		defer db.Close()
-		require.Less(t, time.Since(started), time.Second)
-		require.False(t, hasWaveformIndex(t, db))
-	})
-
 	t.Run("accepts a later migration", func(t *testing.T) {
 		db, path := baseline(t)
 		_, err := db.Exec("ALTER TABLE tracks ADD COLUMN later TEXT; INSERT INTO goose_db_version (version_id, is_applied) VALUES (999, 1)")
@@ -199,7 +128,7 @@ func TestOpen(t *testing.T) {
 			{change: "ALTER TABLE tracks DROP COLUMN title", name: "dropped column"},
 			{change: "UPDATE goose_db_version SET version_id=1 WHERE version_id>=2", name: "migration mismatch"},
 			{change: "DROP INDEX analyses_track_selected_unique", name: "dropped index"},
-			{change: "DROP INDEX waveforms_kind; CREATE INDEX waveforms_kind ON waveforms(kind)", name: "changed optional index"},
+			{change: "DROP INDEX waveforms_kind; CREATE INDEX waveforms_kind ON waveforms(kind)", name: "changed index"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE analyses SET uuid='' WHERE uuid='00000000-0000-7000-8000-000000001002'", name: "empty key"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET parent_uuid='00000000-0000-7000-8000-00000000f002' WHERE uuid='00000000-0000-7000-8000-00000000f001'", name: "playlist cycle"},
 			{change: "PRAGMA foreign_keys=OFF; UPDATE catalog_playlists SET kind='folder' WHERE uuid='00000000-0000-7000-8000-00000000f002'", name: "folder entries"},
@@ -363,6 +292,56 @@ func TestKeys(t *testing.T) {
 				require.False(t, ok)
 			})
 		}
+	})
+}
+
+func TestTotals(t *testing.T) {
+	db, err := cdb.OpenMemory(t.Context())
+	require.NoError(t, err)
+	defer db.Close()
+	insert := func(track, trackCount, disc, discCount any) (string, error) {
+		id := cdb.NewUUID()
+		_, err := db.Exec("INSERT INTO tracks (uuid, track_number, track_count, disc_number, disc_count) VALUES (?, ?, ?, ?, ?)", id, track, trackCount, disc, discCount)
+		return id, err
+	}
+
+	t.Run("not positive", func(t *testing.T) {
+		tests := []struct {
+			discs, tracks any
+			name          string
+		}{
+			{name: "zero tracks", tracks: 0},
+			{name: "negative tracks", tracks: -1},
+			{discs: 0, name: "zero discs"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := insert(1, tc.tracks, 1, tc.discs)
+				require.ErrorContains(t, err, "CHECK constraint failed")
+			})
+		}
+	})
+
+	t.Run("below the number", func(t *testing.T) {
+		_, err := insert(3, 12, 1, 2)
+		require.NoError(t, err)
+		_, err = insert(nil, 12, nil, 2)
+		require.NoError(t, err)
+		tracks, err := insert(9, 4, 1, 1)
+		require.NoError(t, err)
+		discs, err := insert(1, 1, 2, 1)
+		require.NoError(t, err)
+		observation := cdb.NewUUID()
+		_, err = db.Exec("INSERT INTO catalog_tracks (uuid, catalog_uuid, track_uuid, provider, track_number, track_count) SELECT ?, uuid, ?, 'test', 2, 1 FROM catalogs WHERE kind='main'", observation, discs)
+		require.NoError(t, err)
+		require.NoError(t, cdb.Validate(t.Context(), db), "kept as the source has it")
+		got, err := cdb.ImplausibleTotals(t.Context(), db)
+		require.NoError(t, err)
+		require.Equal(t, []cdb.ImplausibleTotal{
+			{Column: "track_count", Table: cdb.TableCatalogTracks, Uuid: observation},
+			{Column: "disc_count", Table: cdb.TableTracks, Uuid: discs},
+			{Column: "track_count", Table: cdb.TableTracks, Uuid: tracks},
+		}, got)
 	})
 }
 

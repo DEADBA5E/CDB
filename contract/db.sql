@@ -171,7 +171,7 @@ CREATE TABLE catalog_tracks ( -- A source's own view of a track. Several can res
   track_uuid TEXT NOT NULL REFERENCES tracks(uuid) ON DELETE CASCADE, -- Canonical track this source observation resolves to.
   uuid TEXT NOT NULL PRIMARY KEY, -- Stable catalog-track observation identifier.
   year INTEGER -- Source-observed release year.
-);
+, track_count INTEGER CHECK (track_count IS NULL OR track_count > 0), disc_count INTEGER CHECK (disc_count IS NULL OR disc_count > 0));
 CREATE TABLE catalogs ( -- The file itself, as the main catalog, and each source it was built from.
   created_at DATETIME, -- When the catalog was created.
   kind TEXT NOT NULL, -- main for the file itself, else the source type, such as folder, file or onelibrary.
@@ -249,7 +249,7 @@ CREATE TABLE tracks ( -- Canonical tracks, shared by every source that has them.
   track_number INTEGER, -- Track number within the release.
   uuid TEXT NOT NULL PRIMARY KEY, -- Stable canonical track identifier.
   year INTEGER -- Release year.
-);
+, track_count INTEGER CHECK (track_count IS NULL OR track_count > 0), disc_count INTEGER CHECK (disc_count IS NULL OR disc_count > 0));
 CREATE TABLE vbr_info ( -- Seek table for variable bitrate audio.
   analysis_uuid TEXT NOT NULL PRIMARY KEY REFERENCES analyses(uuid), -- Analysis the seek table belongs to.
   entries BLOB, -- Seek table as big-endian 32-bit integers, as in ANLZ PVBR.
