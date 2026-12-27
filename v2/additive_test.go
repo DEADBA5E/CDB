@@ -38,6 +38,21 @@ func TestAdditive(t *testing.T) {
 		}
 	})
 
+	t.Run("migrations need the version before", func(t *testing.T) {
+		for i, m := range known {
+			if m.minor < 2 {
+				continue
+			}
+			changes, err := additiveChanges(t.Context(), known[:i-1], m)
+			require.NoError(t, err, "migration %d", m.minor)
+			require.Len(t, changes, 1, "migration %d", m.minor)
+			require.Equal(t, migrationFailed, changes[0].kind, "migration %d", m.minor)
+			if m.minor >= 3 {
+				require.Contains(t, changes[0].detail, fmt.Sprintf("migration %02d needs version 2.%d", m.minor, m.minor-1))
+			}
+		}
+	})
+
 	t.Run("queries", func(t *testing.T) {
 		latest := known[len(known)-1].minor
 		want := queriesAt(t, known, latest, latest)

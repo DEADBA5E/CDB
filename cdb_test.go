@@ -34,6 +34,8 @@ func addSamples(t *testing.T) {
 		require.NoError(t, err)
 		_, err = db.Exec(string(data))
 		require.NoError(t, err)
+		w := v2.PackWaveform(v2.Waveform{AnalysisUuid: sampleAnalysis, Data: sampleEntries(), EntryBytes: new(int64(3)), EntryCount: new(int64(400)), Kind: new("PWV6"), WaveformID: 1})
+		require.NoError(t, v2.New(db).InsertWaveform(t.Context(), v2.InsertWaveformParams(w)))
 		require.NoError(t, db.Close())
 	}
 	if one := filepath.Join(samples, "v1.cdb"); !exists(one) {
@@ -41,6 +43,17 @@ func addSamples(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(one, data, 0o644))
 	}
+}
+
+const sampleAnalysis = "00000000-0000-7000-8000-000000001001"
+
+// ! sampleEntries is the PWV6 waveform that samples of version 2.3 and later hold packed.
+func sampleEntries() []byte {
+	out := make([]byte, 3*400)
+	for i := range out {
+		out[i] = byte(i*7%251 + i/3%5)
+	}
+	return out
 }
 
 func exists(path string) bool {
@@ -82,6 +95,24 @@ func TestSamples(t *testing.T) {
 		require.FileExists(t, filepath.Join(samples, "v"+cdb.Version{Major: v2.Major, Minor: minor}.String()+".cdb"))
 	})
 
+	t.Run("packed waveform", func(t *testing.T) {
+		tests := []struct{ name string }{{name: "v2.3.cdb"}}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				db, err := v2.OpenReadOnly(t.Context(), filepath.Join(samples, tc.name))
+				require.NoError(t, err)
+				defer db.Close()
+				w, err := v2.New(db).GetWaveform(t.Context(), v2.GetWaveformParams{AnalysisUuid: sampleAnalysis, Kind: new("PWV6")})
+				require.NoError(t, err)
+				require.Nil(t, w.Data)
+				require.NotNil(t, w.DataPacked)
+				data, err := v2.WaveformData(w)
+				require.NoError(t, err)
+				require.Equal(t, sampleEntries(), data)
+			})
+		}
+	})
+
 	t.Run("open", func(t *testing.T) {
 		tests := []struct {
 			name    string
@@ -90,6 +121,8 @@ func TestSamples(t *testing.T) {
 			{name: "v1.cdb", version: cdb.Version{Major: 1}},
 			{name: "v2.0.cdb", version: cdb.Version{Major: 2}},
 			{name: "v2.1.cdb", version: cdb.Version{Major: 2, Minor: 1}},
+			{name: "v2.2.cdb", version: cdb.Version{Major: 2, Minor: 2}},
+			{name: "v2.3.cdb", version: cdb.Version{Major: 2, Minor: 3}},
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {

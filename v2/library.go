@@ -101,7 +101,7 @@ func SaveTx(ctx context.Context, tx *sql.Tx, lib Library) error {
 		insert(TableCues, len(lib.Cues), func(i int) error { return q.InsertCue(ctx, InsertCueParams(lib.Cues[i])) }),
 		insert(TablePhrases, len(lib.Phrases), func(i int) error { return q.InsertPhrase(ctx, InsertPhraseParams(lib.Phrases[i])) }),
 		insert(TableVBRInfo, len(lib.VBRInfos), func(i int) error { return q.InsertVBRInfo(ctx, InsertVBRInfoParams(lib.VBRInfos[i])) }),
-		insert(TableWaveforms, len(lib.Waveforms), func(i int) error { return q.InsertWaveform(ctx, InsertWaveformParams(lib.Waveforms[i])) }),
+		insert(TableWaveforms, len(lib.Waveforms), func(i int) error { return q.InsertWaveform(ctx, InsertWaveformParams(PackWaveform(lib.Waveforms[i]))) }),
 		insert(TableCatalogTracks, len(lib.CatalogTracks), func(i int) error { return q.InsertCatalogTrack(ctx, InsertCatalogTrackParams(lib.CatalogTracks[i])) }),
 		insert(TableCatalogPlaylists, len(lib.CatalogPlaylists), func(i int) error {
 			return q.InsertCatalogPlaylist(ctx, InsertCatalogPlaylistParams(lib.CatalogPlaylists[i]))

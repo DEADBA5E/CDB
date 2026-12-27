@@ -32,6 +32,8 @@ func baseline(t *testing.T) (*sql.DB, string) {
 	return db, path
 }
 
+// ! dump leaves out rowid, which the views of an older minor version select as a column so that queries can
+// ! order by it.
 func dump(t *testing.T, db *sql.DB, table string) []map[string]any {
 	t.Helper()
 	rows, err := db.Query("SELECT * FROM " + table + " ORDER BY rowid")
@@ -51,6 +53,7 @@ func dump(t *testing.T, db *sql.DB, table string) []map[string]any {
 		for i, col := range cols {
 			row[col] = values[i]
 		}
+		delete(row, "rowid")
 		out = append(out, row)
 	}
 	require.NoError(t, rows.Err())
@@ -284,6 +287,56 @@ func TestKeys(t *testing.T) {
 				require.False(t, ok)
 			})
 		}
+	})
+}
+
+func TestTotals(t *testing.T) {
+	db, err := cdb.OpenMemory(t.Context())
+	require.NoError(t, err)
+	defer db.Close()
+	insert := func(track, trackCount, disc, discCount any) (string, error) {
+		id := cdb.NewUUID()
+		_, err := db.Exec("INSERT INTO tracks (uuid, track_number, track_count, disc_number, disc_count) VALUES (?, ?, ?, ?, ?)", id, track, trackCount, disc, discCount)
+		return id, err
+	}
+
+	t.Run("not positive", func(t *testing.T) {
+		tests := []struct {
+			discs, tracks any
+			name          string
+		}{
+			{name: "zero tracks", tracks: 0},
+			{name: "negative tracks", tracks: -1},
+			{discs: 0, name: "zero discs"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := insert(1, tc.tracks, 1, tc.discs)
+				require.ErrorContains(t, err, "CHECK constraint failed")
+			})
+		}
+	})
+
+	t.Run("below the number", func(t *testing.T) {
+		_, err := insert(3, 12, 1, 2)
+		require.NoError(t, err)
+		_, err = insert(nil, 12, nil, 2)
+		require.NoError(t, err)
+		tracks, err := insert(9, 4, 1, 1)
+		require.NoError(t, err)
+		discs, err := insert(1, 1, 2, 1)
+		require.NoError(t, err)
+		observation := cdb.NewUUID()
+		_, err = db.Exec("INSERT INTO catalog_tracks (uuid, catalog_uuid, track_uuid, provider, track_number, track_count) SELECT ?, uuid, ?, 'test', 2, 1 FROM catalogs WHERE kind='main'", observation, discs)
+		require.NoError(t, err)
+		require.NoError(t, cdb.Validate(t.Context(), db), "kept as the source has it")
+		got, err := cdb.ImplausibleTotals(t.Context(), db)
+		require.NoError(t, err)
+		require.Equal(t, []cdb.ImplausibleTotal{
+			{Column: "track_count", Table: cdb.TableCatalogTracks, Uuid: observation},
+			{Column: "disc_count", Table: cdb.TableTracks, Uuid: discs},
+			{Column: "track_count", Table: cdb.TableTracks, Uuid: tracks},
+		}, got)
 	})
 }
 

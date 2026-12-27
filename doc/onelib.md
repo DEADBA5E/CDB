@@ -25,6 +25,8 @@ OneLibrary → CDB → OneLibrary keeps every value CDB has a column for, with 0
 - `history`, `myTag`, `hotCueBankList` and their items, and `recommendedLike`. An import reports the histories, My Tags and hot cue banks it leaves out.
 - `property` is regenerated.
 
+CDB → OneLibrary → CDB loses `track_count` and `disc_count`, which OneLibrary has no column for: export leaves them out, and an import leaves them null. `TestTotals` checks that they change nothing else.
+
 `TestWired` imports `testdata/wired` (one track, two playlists and 28 My Tags, with artwork and ANLZ files) and checks:
 
 - the import against `testdata/wired.golden.json`;

@@ -13,6 +13,13 @@ For anyone who reads or writes `.cdb` files, with the Go packages here or withou
 
 An older program may see less in a file of a newer minor version, such as no value where a new column holds it, but never something wrong. A change that can't promise that is a new major version.
 
+Version 2 has these minor versions:
+
+- 2.0: the schema of CDB 0.6 and earlier.
+- 2.1: `schema_versions`, and the `waveforms_kind` index.
+- 2.2: the track and disc totals, `track_count` and `disc_count`, of tracks and catalog tracks.
+- 2.3: `waveforms.data_packed`, a waveform's entries packed about half the size, for a row whose `data` is null. A program that doesn't know it sees no entries in a packed row, and if it writes `data`, `data` wins.
+
 `goose_db_version`, in files from CDB 0.6 and earlier, means nothing. CDB 0.6 needs that table, so it can open a file upgraded from 2.0 to 2.1 but not one made at 2.1 or later.
 
 ## Read and write files
@@ -52,7 +59,7 @@ Upgrading is up to the person or program that owns the file. The Go package neve
 
 A minor version can change until it is in a release. After that it is frozen.
 
-1. Add `v2/migrations/NN_<name>.sql`, where `NN` is the minor version. End it with `INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), NN);`. `TestAdditive` fails if it does more than add to the schema.
+1. Add `v2/migrations/NN_<name>.sql`, where `NN` is the minor version. Start it with `SELECT 1 WHERE (SELECT max(minor) FROM schema_versions) IS NOT MM AND json_extract('{}', 'migration NN needs version 2.MM');`, `MM` the minor version before, so that it fails on a file that skipped one. End it with `INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), NN);`. `TestAdditive` fails if it does more than add to the schema.
 2. Describe each new table and column in a trailing comment. For an added column, put it after the semicolon: `ALTER TABLE tracks ADD COLUMN x INTEGER; -- What x is.`
 3. Add new columns at the end of the column lists in `v2/queries.sql`. Then run `god fix`.
 4. Run `go test ./v2 -run TestSpec -update`, `go test . -run TestSamples -update` and `god contract generate`.

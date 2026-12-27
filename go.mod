@@ -6,6 +6,7 @@ tool github.com/DEADBA5E/C0DE/cmd/god
 
 require (
 	github.com/cockroachdb/errors v1.14.0
+	github.com/klauspost/compress v1.21.0
 	github.com/stretchr/testify v1.12.1
 	github.com/tommyo123/mtag v1.0.2
 	golang.org/x/image v0.49.0

@@ -3,6 +3,7 @@ package v2_test
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 const nextMigration = `ALTER TABLE tracks ADD COLUMN mood TEXT;
 ALTER TABLE tracks ADD COLUMN plays INTEGER NOT NULL DEFAULT 3;
 CREATE TABLE notes (uuid TEXT NOT NULL PRIMARY KEY);
-INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), 2);`
+INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), 4);`
 
 // ! released copies the version 2.0 sample, which CDB 0.6 wrote.
 func released(t *testing.T) string {
@@ -49,10 +50,10 @@ func change(t *testing.T, path, statement string) {
 // ! withNext adds a made-up next minor version to the real migrations.
 func withNext(t *testing.T, statements string) {
 	t.Helper()
-	files := fstest.MapFS{"migrations/02_next.sql": {Data: []byte(statements)}}
+	files := fstest.MapFS{"migrations/04_next.sql": {Data: []byte(statements)}}
 	names, err := fs.Glob(os.DirFS("."), "migrations/*.sql")
 	require.NoError(t, err)
-	require.Len(t, names, 2, "renumber the next migration")
+	require.Len(t, names, 4, "renumber the next migration")
 	for _, name := range names {
 		files[name] = &fstest.MapFile{Data: bytesOf(t, name)}
 	}
@@ -160,11 +161,28 @@ func TestMigrate(t *testing.T) {
 		}
 	})
 
+	t.Run("out of order", func(t *testing.T) {
+		names, err := fs.Glob(os.DirFS("."), "migrations/*.sql")
+		require.NoError(t, err)
+		for minor, name := range names[2:] {
+			path := filepath.Join(t.TempDir(), "main.cdb")
+			require.NoError(t, os.WriteFile(path, bytesOf(t, fmt.Sprintf("../testdata/samples/v2.%d.cdb", minor)), 0o644))
+			before := bytesOf(t, path)
+			db, err := sql.Open("sqlite", path)
+			require.NoError(t, err)
+			_, err = db.Exec("BEGIN; " + string(bytesOf(t, name)))
+			require.Error(t, err, name)
+			_, _ = db.Exec("ROLLBACK")
+			require.NoError(t, db.Close())
+			require.Equal(t, before, bytesOf(t, path), name)
+		}
+	})
+
 	t.Run("incomplete versions", func(t *testing.T) {
 		for _, tc := range []struct{ change, name, want string }{
-			{change: "UPDATE schema_versions SET minor = -5", name: "negative", want: "minor version -5"},
-			{change: "INSERT INTO schema_versions (applied_at, minor) VALUES ('', -1), ('', 3)", name: "negative in a gap", want: "minor version 3"},
-			{change: "INSERT INTO schema_versions (applied_at, minor) VALUES ('', 3)", name: "skipped", want: "minor version 3"},
+			{change: "DELETE FROM schema_versions WHERE minor > 1; UPDATE schema_versions SET minor = -5", name: "negative", want: "minor version -5"},
+			{change: "INSERT INTO schema_versions (applied_at, minor) VALUES ('', -1), ('', 99)", name: "negative in a gap", want: "minor version 99"},
+			{change: "INSERT INTO schema_versions (applied_at, minor) VALUES ('', 99)", name: "skipped", want: "minor version 99"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				db, path := baseline(t)
@@ -244,9 +262,11 @@ func TestMigrate(t *testing.T) {
 				db, err := cdb.OpenReadOnly(t.Context(), tc.path)
 				require.NoError(t, err)
 				defer db.Close()
-				var versions int
+				latest, err := cdb.Minor()
+				require.NoError(t, err)
+				var versions int64
 				require.NoError(t, db.QueryRow("SELECT count(*) FROM schema_versions").Scan(&versions))
-				require.Equal(t, 1, versions)
+				require.Equal(t, latest, versions)
 			})
 		}
 	})
@@ -317,6 +337,8 @@ func TestDryMigrate(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, steps, int(latest))
 		require.Equal(t, []string{"+table schema_versions"}, labels(steps[0]))
+		require.Equal(t, []string{"+catalog_tracks.track_count INTEGER NULL", "+catalog_tracks.disc_count INTEGER NULL", "+tracks.track_count INTEGER NULL", "+tracks.disc_count INTEGER NULL"}, labels(steps[1]))
+		require.Equal(t, []string{"+waveforms.data_packed BLOB NULL"}, labels(steps[2]))
 		for i, step := range steps {
 			require.Equal(t, int64(i+1), step.Minor)
 			require.Equal(t, cdb.MinorBump, step.Bump())
@@ -350,18 +372,20 @@ func TestDryMigrate(t *testing.T) {
 
 	t.Run("migration that fails", func(t *testing.T) {
 		path := released(t)
+		latest, err := cdb.Minor()
+		require.NoError(t, err)
 		withNext(t, "ALTER TABLE tracks ADD COLUMN title TEXT;\n"+nextMigration)
 		before := bytesOf(t, path)
 		minor, steps, dryErr := cdb.DryMigrate(t.Context(), path)
 		var failed *cdb.MigrationError
 		require.ErrorAs(t, dryErr, &failed)
-		require.Equal(t, int64(2), failed.Minor)
+		require.Equal(t, latest+1, failed.Minor)
 		require.Zero(t, minor)
-		require.Len(t, steps, 1)
+		require.Len(t, steps, int(latest))
 		require.Equal(t, before, bytesOf(t, path))
-		err := cdb.Migrate(t.Context(), path)
+		err = cdb.Migrate(t.Context(), path)
 		require.Equal(t, dryErr.Error(), err.Error())
-		require.ErrorContains(t, err, "2.2: FAILS: SQL logic error: duplicate column name: title")
+		require.ErrorContains(t, err, fmt.Sprintf("2.%d: FAILS: SQL logic error: duplicate column name: title", latest+1))
 		require.Equal(t, before, bytesOf(t, path))
 	})
 
@@ -373,9 +397,11 @@ func TestDryMigrate(t *testing.T) {
 		var uncommitted *cdb.CommitError
 		require.ErrorAs(t, dryErr, &uncommitted)
 		require.ErrorContains(t, dryErr, "would not commit: cdb requires exactly one main catalog row")
-		require.Len(t, steps, 1)
+		latest, err := cdb.Minor()
+		require.NoError(t, err)
+		require.Len(t, steps, int(latest))
 		require.Equal(t, before, bytesOf(t, path))
-		err := cdb.Migrate(t.Context(), path)
+		err = cdb.Migrate(t.Context(), path)
 		require.Equal(t, dryErr.Error(), err.Error())
 		require.Equal(t, before, bytesOf(t, path))
 	})

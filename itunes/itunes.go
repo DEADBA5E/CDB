@@ -70,6 +70,7 @@ type Track struct {
 	Composer       string
 	DateAdded      time.Time
 	Disabled       bool
+	DiscCount      int64
 	DiscNumber     int64
 	Genre          string
 	HasVideo       bool
@@ -90,6 +91,7 @@ type Track struct {
 	Size           int64
 	TVShow         bool
 	TotalTime      int64
+	TrackCount     int64
 	TrackNumber    int64
 	TrackType      string
 	// ! VoiceMemo is set for tracks iTunes lists in its Voice Memos playlist or tags with the Voice Memo genre.
@@ -190,6 +192,7 @@ func track(d dict) Track {
 		Composer:       d.str("Composer"),
 		DateAdded:      d.date("Date Added"),
 		Disabled:       d.bool("Disabled"),
+		DiscCount:      d.int("Disc Count"),
 		DiscNumber:     d.int("Disc Number"),
 		Genre:          d.str("Genre"),
 		HasVideo:       d.bool("Has Video"),
@@ -210,6 +213,7 @@ func track(d dict) Track {
 		Size:           d.int("Size"),
 		TVShow:         d.bool("TV Show"),
 		TotalTime:      d.int("Total Time"),
+		TrackCount:     d.int("Track Count"),
 		TrackNumber:    d.int("Track Number"),
 		TrackType:      d.str("Track Type"),
 		Year:           d.int("Year"),

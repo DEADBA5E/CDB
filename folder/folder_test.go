@@ -77,6 +77,30 @@ func writeMP3(t *testing.T, path string, frames map[string]string) {
 	require.NoError(t, os.WriteFile(path, append(b, bytes.Repeat(frame, 80)...), 0o644))
 }
 
+func writeM4A(t *testing.T, path string, track, tracks, disc, discs uint16) {
+	t.Helper()
+	box := func(kind string, payload ...[]byte) []byte {
+		b := binary.BigEndian.AppendUint32(nil, 0)
+		b = append(b, kind...)
+		for _, p := range payload {
+			b = append(b, p...)
+		}
+		binary.BigEndian.PutUint32(b, uint32(len(b)))
+		return b
+	}
+	pair := func(kind string, a, b uint16, pad int) []byte {
+		v := binary.BigEndian.AppendUint16(binary.BigEndian.AppendUint16(make([]byte, 10), a), b)
+		return box(kind, box("data", v, make([]byte, pad)))
+	}
+	mvhd := make([]byte, 100)
+	binary.BigEndian.PutUint32(mvhd[12:], 1000)
+	binary.BigEndian.PutUint32(mvhd[16:], 2000)
+	hdlr := box("hdlr", make([]byte, 8), []byte("mdirappl"), make([]byte, 9))
+	meta := box("meta", make([]byte, 4), hdlr, box("ilst", pair("trkn", track, tracks, 2), pair("disk", disc, discs, 0)))
+	file := slices.Concat(box("ftyp", []byte("M4A \x00\x00\x00\x00M4A mp42isom")), box("moov", box("mvhd", mvhd), box("udta", meta)), box("mdat", make([]byte, 16)))
+	require.NoError(t, os.WriteFile(path, file, 0o644))
+}
+
 func fixture(t *testing.T) string {
 	t.Helper()
 	root := filepath.Join(t.TempDir(), "Music")
@@ -165,6 +189,47 @@ func TestRead(t *testing.T) {
 		require.Equal(t, "11A", *ct.Key)
 		require.Equal(t, "BEV772100015", *ct.Isrc)
 		require.Equal(t, "2024-08-19", ct.ReleasedAt.Format("2006-01-02"))
+	})
+
+	t.Run("totals", func(t *testing.T) {
+		tests := []struct {
+			discs, tracks *int64
+			name          string
+			write         func(t *testing.T, path string)
+		}{
+			{discs: new(int64(2)), name: "id3v2", tracks: new(int64(12)), write: func(t *testing.T, path string) {
+				writeMP3(t, path+".mp3", map[string]string{"TPOS": "1/2", "TRCK": "3/12"})
+			}},
+			{name: "id3v2 without totals", write: func(t *testing.T, path string) {
+				writeMP3(t, path+".mp3", map[string]string{"TPOS": "1", "TRCK": "3"})
+			}},
+			{name: "id3v2 zero totals", write: func(t *testing.T, path string) {
+				writeMP3(t, path+".mp3", map[string]string{"TPOS": "1/0", "TRCK": "3/0"})
+			}},
+			{discs: new(int64(1)), name: "id3v2 totals below their numbers", tracks: new(int64(4)), write: func(t *testing.T, path string) {
+				writeMP3(t, path+".mp3", map[string]string{"TPOS": "2/1", "TRCK": "9/4"})
+			}},
+			{discs: new(int64(2)), name: "vorbis", tracks: new(int64(12)), write: func(t *testing.T, path string) {
+				writeFLAC(t, path+".flac", map[string][]string{"DISCNUMBER": {"1"}, "DISCTOTAL": {"2"}, "TRACKNUMBER": {"3"}, "TRACKTOTAL": {"12"}})
+			}},
+			{discs: new(int64(2)), name: "vorbis total names", tracks: new(int64(12)), write: func(t *testing.T, path string) {
+				writeFLAC(t, path+".flac", map[string][]string{"DISCNUMBER": {"1"}, "TOTALDISCS": {"2"}, "TOTALTRACKS": {"12"}, "TRACKNUMBER": {"3"}})
+			}},
+			{discs: new(int64(2)), name: "mp4", tracks: new(int64(12)), write: func(t *testing.T, path string) {
+				writeM4A(t, path+".m4a", 3, 12, 1, 2)
+			}},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				root := t.TempDir()
+				tc.write(t, filepath.Join(root, "a"))
+				lib, err := folder.Read(t.Context(), root)
+				require.NoError(t, err)
+				ct, track := lib.CatalogTracks[0], lib.Tracks[0]
+				require.Equal(t, []*int64{tc.tracks, tc.discs}, []*int64{ct.TrackCount, ct.DiscCount})
+				require.Equal(t, []*int64{tc.tracks, tc.discs}, []*int64{track.TrackCount, track.DiscCount})
+			})
+		}
 	})
 
 	t.Run("symlinked root", func(t *testing.T) {
@@ -293,15 +358,15 @@ func TestSync(t *testing.T) {
 
 	t.Run("retagged", func(t *testing.T) {
 		s := newSynced(t)
-		_, err := s.db.ExecContext(t.Context(), "UPDATE tracks SET bpm_100=12345, comment='mine' WHERE title='One'")
+		_, err := s.db.ExecContext(t.Context(), "UPDATE tracks SET bpm_100=12345, comment='mine', disc_count=3 WHERE title='One'")
 		require.NoError(t, err)
 		before := s.load()
 		time.Sleep(2 * time.Millisecond)
-		writeFLAC(t, s.path("X/1. One.flac"), map[string][]string{"ARTIST": {"C"}, "BPM": {"130"}, "GENRE": {"House"}, "TITLE": {"Uno"}, "URL": {"https://example.com/1"}})
+		writeFLAC(t, s.path("X/1. One.flac"), map[string][]string{"ARTIST": {"C"}, "BPM": {"130"}, "DISCTOTAL": {"2"}, "GENRE": {"House"}, "TITLE": {"Uno"}, "TRACKNUMBER": {"1"}, "TRACKTOTAL": {"9"}, "URL": {"https://example.com/1"}})
 		require.Equal(t, 1, s.sync().Changed)
 		one := s.track("Uno")
 		require.Equal(t, before.CatalogTracks[0].TrackUuid, one.Uuid)
-		require.Equal(t, []any{int64(12345), "mine", "House"}, []any{*one.Bpm100, *one.Comment, *one.Genre})
+		require.Equal(t, []any{int64(12345), "mine", "House", int64(9), int64(3)}, []any{*one.Bpm100, *one.Comment, *one.Genre, *one.TrackCount, *one.DiscCount})
 		after := s.load()
 		require.True(t, after.CatalogTracks[0].ObservedAt.After(before.CatalogTracks[0].ObservedAt.Time))
 		require.Equal(t, *one.ArtistUuid, after.Artists[len(after.Artists)-1].Uuid)

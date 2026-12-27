@@ -67,6 +67,7 @@ type Entry struct {
 	ReleaseDate time.Time
 	Remixer     string
 	Title       string
+	TrackCount  int64
 	TrackNumber int64
 }
 
@@ -103,8 +104,9 @@ type xmlNML struct {
 
 type xmlEntry struct {
 	Album struct {
-		Title string `xml:"TITLE,attr"`
-		Track string `xml:"TRACK,attr"`
+		OfTracks string `xml:"OF_TRACKS,attr"`
+		Title    string `xml:"TITLE,attr"`
+		Track    string `xml:"TRACK,attr"`
 	} `xml:"ALBUM"`
 	Artist string `xml:"ARTIST,attr"`
 	Cues   []struct {
@@ -250,6 +252,7 @@ func (p *parser) entry(e xmlEntry) Entry {
 		ReleaseDate: p.date(e.Info.Release),
 		Remixer:     e.Info.Remixer,
 		Title:       e.Title,
+		TrackCount:  p.integer(e.Album.OfTracks),
 		TrackNumber: p.integer(e.Album.Track),
 	}
 	if out.Playtime == 0 {
