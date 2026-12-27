@@ -100,6 +100,7 @@ func TestRead(t *testing.T) {
 			ReleaseDate: time.Date(1993, 4, 12, 0, 0, 0, 0, time.UTC),
 			Remixer:     "Jane Doe",
 			Title:       "Opening & Closing",
+			TrackCount:  9,
 			TrackNumber: 1,
 		}, e)
 	})
@@ -965,5 +966,48 @@ func TestImport(t *testing.T) {
 		require.Len(t, lib.CatalogTracks, 1)
 		require.Equal(t, "file:///C:/Users/dj/Music/a.mp3", *lib.CatalogTracks[0].FileUri)
 		require.Equal(t, "a.mp3", *lib.Tracks[0].FilePath)
+	})
+}
+
+func TestTotals(t *testing.T) {
+	t.Run("read", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "collection.nml")
+		require.NoError(t, os.WriteFile(path, []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<NML VERSION="19"><HEAD COMPANY="www.native-instruments.com" PROGRAM="Traktor"></HEAD>
+<COLLECTION ENTRIES="3">
+<ENTRY TITLE="Third"><LOCATION DIR="/:" FILE="a.mp3" VOLUME="HD"></LOCATION><ALBUM OF_TRACKS="12" TRACK="3" TITLE="Album"></ALBUM></ENTRY>
+<ENTRY TITLE="Zero"><LOCATION DIR="/:" FILE="b.mp3" VOLUME="HD"></LOCATION><ALBUM OF_TRACKS="0" TRACK="1"></ALBUM></ENTRY>
+<ENTRY TITLE="None"><LOCATION DIR="/:" FILE="c.mp3" VOLUME="HD"></LOCATION><ALBUM TRACK="2"></ALBUM></ENTRY>
+</COLLECTION>
+<PLAYLISTS><NODE TYPE="FOLDER" NAME="$ROOT"><SUBNODES COUNT="0"></SUBNODES></NODE></PLAYLISTS>
+</NML>
+`), 0o644))
+		c, err := traktor.ReadFile(t.Context(), path)
+		require.NoError(t, err)
+		var counts []int64
+		for _, e := range c.Entries {
+			counts = append(counts, e.TrackCount)
+		}
+		require.Equal(t, []int64{12, 0, 0}, counts)
+	})
+
+	t.Run("import", func(t *testing.T) {
+		tests := []struct {
+			count int64
+			name  string
+			want  *int64
+		}{
+			{count: 12, name: "total", want: new(int64(12))},
+			{count: 0, name: "none"},
+			{count: -1, name: "negative"},
+		}
+		for _, tc := range tests {
+			t.Run(tc.name, func(t *testing.T) {
+				lib, track := one(t, traktor.Entry{Title: "Third", TrackCount: tc.count, TrackNumber: 3})
+				require.Equal(t, tc.want, track.TrackCount)
+				require.Equal(t, tc.want, lib.CatalogTracks[0].TrackCount)
+				require.Nil(t, track.DiscCount)
+			})
+		}
 	})
 }
