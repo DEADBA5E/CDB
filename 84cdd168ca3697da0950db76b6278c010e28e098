@@ -1,0 +1,36 @@
+{
+  "base": "a6ab31714c087c800487db202f0b3b5f4319e555",
+  "commit": "ff2fe935b4234bbac0bebc5c0693a9e701439a84",
+  "cost_usd": 0.9213321999999999,
+  "findings": [
+    {
+      "file": "v2/changes.go",
+      "line": 283,
+      "message": "readCollations copies every table's stored CREATE TABLE into a fresh in-memory database, but outside schema loading SQLite rejects unknown collations and functions. versions.md lets other programs add their own tables to a file. If one declares COLLATE UNICODE or a CHECK that calls an app-defined function, DryMigrate (and so `cdb migrate -n`) fails with \"no such collation sequence\" or \"no such function\" while Migrate succeeds. Skip tables you can't recreate, or limit the probe to tables the migration touched.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/migrate.go",
+      "line": 96,
+      "message": "The doc comment on dryRun says one failing FILE doesn't hide the others. But any error that isn't a MigrationError or CommitError still stops the loop: a missing file, another major version, or a lock held by a writer (BEGIN IMMEDIATE busy). Later FILEs then get no report. Either report such errors per file and keep going, or narrow the comment.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/migrate.go",
+      "line": 98,
+      "message": "Nothing tests the \"newer than 2.N, left as it is\" branch for a file whose minor version is above the latest known. Its wording and its exit code 0 are untested CLI output.",
+      "severity": "advice"
+    },
+    {
+      "file": "8ccab9f",
+      "line": 0,
+      "message": "The last paragraph narrates code (\"TestAdditive and DryMigrate share one copy of these labels\"). It also describes how an earlier commit in the same series read collations (\"no longer builds an index over the file's rows\"). Neither tells a user of the package anything. Drop it, or say what a user would notice.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5",
+  "summary": "The change adds `v2.DryMigrate` and `cdb migrate -n`, a rolled-back migration that labels what each version adds, and gives both paths the same error types. It is safe for files that hold only CDB tables. A file that also has tables from another program can fail the dry run even though plain migrate works on it.",
+  "tree": "84cdd168ca3697da0950db76b6278c010e28e098",
+  "version": 1
+}
