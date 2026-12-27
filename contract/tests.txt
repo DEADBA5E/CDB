@@ -918,6 +918,74 @@ github.com/DEADBA5E/CDB/v2_test
     refused unchanged
     refused with an interrupted write
     writes refused
+github.com/DEADBA5E/CDB/wavepack
+  TestFrames
+    append
+    corrupt
+      bad checksum
+      garbage
+      no declared size
+      trailing bytes
+      truncated
+      truncated start
+      wrong size
+    hostile
+      300,000 one-byte frames
+      300,000 one-byte frames of huge entries
+      huge entries on 5 bytes
+    layout
+      a frame per plane
+      a long plane takes two
+      empty
+      one long plane
+      one plane
+      overview
+      small planes share a frame
+    other encoders
+      cut inside a plane
+      no checksums
+      small frames
+    round trip
+      a frame per plane
+      a megabyte
+      long planes
+      one long plane
+      parallel
+      partial entry
+      six bytes
+      two bytes
+      under a plane frame
+    single frame blobs
+      detail
+      empty
+      long detail
+      overview
+      two bytes
+    sum
+      empty
+      lanes full
+      large
+      past lanes
+      under a chunk
+      under a word
+  TestPack
+    format
+      one byte entries
+      partial entry last
+      planes then delta
+    rejects
+      not zstd
+      truncated
+    round trip
+      empty
+      no entry size
+      partial last entry
+      shorter than an entry
+      six bytes
+      three bytes
+    smaller
+      ramp
+      repeat
 github.com/DEADBA5E/CDB_test
   TestFileVersion
     rejects
