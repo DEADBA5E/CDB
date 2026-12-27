@@ -710,9 +710,11 @@ github.com/DEADBA5E/CDB/v2
     classifies every change
     migrations
     rejects
+      check hidden from the text
       check in backticks
       check in capitals
       check on another column
+      check on edge values
       collation change
       drop
       expression index
@@ -721,6 +723,7 @@ github.com/DEADBA5E/CDB/v2
       index collation change
       major version
       not null without default
+      partial index that can fail
       pragma
       records another version
       rename
@@ -728,6 +731,8 @@ github.com/DEADBA5E/CDB/v2
       strict table
       table without rowids
       trigger
+      trigger on some values
+      trigger that rewrites a value
       type change
       unique index
       update

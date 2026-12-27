@@ -55,6 +55,7 @@ func TestAdditive(t *testing.T) {
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
 				changes, err := additiveChanges(t.Context(), known, migration{minor: next, sql: tc.up + stamp})
 				require.NoError(t, err)
 				require.Empty(t, breaking(changes))
@@ -71,21 +72,26 @@ func TestAdditive(t *testing.T) {
 		}{
 			{name: "drop", up: "ALTER TABLE tracks DROP COLUMN comment;", want: []string{"column tracks.comment changed or missing", "table tracks: statement changed"}},
 			{name: "rename", up: "ALTER TABLE tracks RENAME COLUMN comment TO note;", want: []string{"column tracks.comment changed or missing", "table tracks: statement changed"}},
-			{name: "type change", up: fmt.Sprintf(rebuildArtists, "name BLOB, uuid TEXT NOT NULL PRIMARY KEY", "name, uuid"), want: []string{"column artists.name changed or missing", "column artists.name affinity changed from TEXT to BLOB", "rows changed"}},
+			{name: "type change", up: fmt.Sprintf(rebuildArtists, "name BLOB, uuid TEXT NOT NULL PRIMARY KEY", "name, uuid"), want: []string{"column artists.name changed or missing", "column artists.name affinity changed from TEXT to BLOB", "rows changed", "older writer's row in artists reads back changed"}},
 			{name: "collation change", up: fmt.Sprintf(rebuildArtists, "name TEXT COLLATE NOCASE, uuid TEXT NOT NULL PRIMARY KEY", "name, uuid"), want: []string{"column artists.name collation changed from BINARY to NOCASE", "table artists: statement changed"}},
 			{name: "index collation change", up: "DROP INDEX tracks_album_uuid; CREATE INDEX tracks_album_uuid ON tracks(album_uuid COLLATE NOCASE);", want: []string{"index tracks_album_uuid collation changed from [BINARY] to [NOCASE]", "index tracks_album_uuid changed"}},
 			{name: "not null without default", up: fmt.Sprintf(rebuildArtists, "name TEXT, uuid TEXT NOT NULL PRIMARY KEY, x TEXT NOT NULL", "name, uuid, ''"), want: []string{"new column artists.x is NOT NULL without a default", "older writer can't insert into artists"}},
-			{name: "generated column", up: "ALTER TABLE tracks ADD COLUMN title_length INTEGER AS (length(title));", want: []string{"new column tracks.title_length is generated or hidden"}},
+			{name: "generated column", up: "ALTER TABLE tracks ADD COLUMN title_length INTEGER AS (length(title)) CHECK (title_length < 1000);", want: []string{"new column tracks.title_length is generated or hidden", "older writer can't insert into tracks"}},
 			{name: "generated column on a new table", up: "CREATE TABLE notes (uuid TEXT PRIMARY KEY, body TEXT, size INTEGER AS (length(body)));", want: []string{"new column notes.size is generated or hidden"}},
 			{name: "unique index", up: "CREATE UNIQUE INDEX tracks_title ON tracks(title, uuid);", want: []string{"new unique or partial index tracks_title"}},
-			{name: "expression index", up: "CREATE INDEX tracks_mood ON tracks(json_extract(comment, '$.mood'));", want: []string{"new index tracks_mood is on an expression"}},
+			{name: "expression index", up: "CREATE INDEX tracks_mood ON tracks(json_extract(comment, '$.mood'));", want: []string{"new index tracks_mood is on an expression", "older writer can't insert into tracks"}},
+			{name: "partial index that can fail", up: "CREATE INDEX tracks_mood ON tracks(title) WHERE json_extract(comment, '$.mood') IS NOT NULL;", want: []string{"new unique or partial index tracks_mood", "older writer can't insert into tracks"}},
 			{name: "table without rowids", up: "CREATE TABLE notes (uuid TEXT NOT NULL PRIMARY KEY) WITHOUT ROWID;", want: []string{"new table notes is WITHOUT ROWID"}},
 			{name: "strict table", up: "CREATE TABLE notes (uuid TEXT NOT NULL PRIMARY KEY) STRICT;", want: []string{"new table notes is STRICT"}},
 			{name: "trigger", up: "CREATE TRIGGER tracks_insert BEFORE INSERT ON tracks BEGIN SELECT RAISE(ABORT, 'no'); END;", want: []string{"new trigger tracks_insert", "older writer can't insert into tracks"}},
+			{name: "trigger on some values", up: "CREATE TRIGGER tracks_tempo BEFORE INSERT ON tracks WHEN NEW.bpm_100 < 0 BEGIN SELECT RAISE(ABORT, 'negative tempo'); END;", want: []string{"new trigger tracks_tempo", "older writer can't insert into tracks"}},
+			{name: "trigger that rewrites a value", up: "CREATE TRIGGER tracks_blank AFTER INSERT ON tracks WHEN NEW.title = '' BEGIN UPDATE tracks SET title = NULL WHERE rowid = NEW.rowid; END;", want: []string{"new trigger tracks_blank", "older writer's row in tracks reads back changed"}},
 			{name: "update", up: "UPDATE tracks SET title = 'changed';", want: []string{"rows changed", "data of tracks changed"}},
 			{name: "check in capitals", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NULL OR TITLE <> '');", want: []string{"added columns of tracks check existing column title"}},
 			{name: "check in backticks", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NULL OR `Title` <> '');", want: []string{"added columns of tracks check existing column title"}},
 			{name: "check on another column", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NULL OR track_number > 0);", want: []string{"added columns of tracks check existing column track_number"}},
+			{name: "check on edge values", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NOT NULL OR rating BETWEEN 0 AND 100);", want: []string{"added columns of tracks check existing column rating", "older writer can't insert into tracks"}},
+			{name: "check hidden from the text", up: "ALTER TABLE tracks ADD COLUMN x INTEGER CHECK (x IS NOT NULL OR /*'*/ title <> '' /*'*/);", want: []string{"older writer can't insert into tracks"}},
 			{name: "records another version", up: "INSERT INTO schema_versions (applied_at, minor) VALUES ('2026-12-27T00:00:00.000Z', 99)", want: []string{"cdb: schema_versions has minor version 99"}},
 			{name: "major version", up: "PRAGMA user_version = 3;", want: []string{"pragma user_version changed"}},
 			{name: "pragma", up: "PRAGMA application_id = 7;", want: []string{"pragma application_id changed"}},
@@ -93,6 +99,7 @@ func TestAdditive(t *testing.T) {
 		}
 		for _, tc := range tests {
 			t.Run(tc.name, func(t *testing.T) {
+				t.Parallel()
 				changes, err := additiveChanges(t.Context(), known, migration{minor: next, sql: tc.up + stamp})
 				require.NoError(t, err)
 				problems := breaking(changes)
@@ -138,6 +145,10 @@ func additiveChanges(ctx context.Context, prior []migration, next migration) ([]
 	if err != nil {
 		return nil, err
 	}
+	plans, err := planRows(ctx, conn, before, prior)
+	if err != nil {
+		return nil, err
+	}
 	var changesBefore, changesAfter int64
 	if err := conn.QueryRowContext(ctx, "SELECT total_changes()").Scan(&changesBefore); err != nil {
 		return nil, err
@@ -171,7 +182,7 @@ func additiveChanges(ctx context.Context, prior []migration, next migration) ([]
 			changes = append(changes, change{kind: dataChanged, table: name})
 		}
 	}
-	writes, err := olderWrites(ctx, conn, before)
+	writes, err := checkRows(ctx, conn, before, after, plans)
 	return append(changes, writes...), err
 }
 
@@ -197,50 +208,6 @@ func readData(ctx context.Context, conn *sql.Conn, c catalog) (map[tableName][]s
 		}
 	}
 	return out, nil
-}
-
-// ! olderWrites replaces one row of each table with an insert that names only the columns in c, as a
-// ! writer that knows only c does, and rolls it back. Foreign keys are off so the delete cascades nowhere.
-func olderWrites(ctx context.Context, conn *sql.Conn, c catalog) ([]change, error) {
-	if _, err := conn.ExecContext(ctx, "PRAGMA foreign_keys=OFF"); err != nil {
-		return nil, err
-	}
-	var problems []change
-	for _, name := range slices.Sorted(maps.Keys(c.tables)) {
-		table := string(name)
-		columns := c.tables[name].writable()
-		quoted := make([]string, len(columns))
-		for i, col := range columns {
-			quoted[i] = cdbfile.Ident(string(col.name))
-		}
-		values := make([]any, len(columns)+1)
-		pointers := make([]any, len(values))
-		for i := range values {
-			pointers[i] = &values[i]
-		}
-		err := conn.QueryRowContext(ctx, "SELECT rowid, "+strings.Join(quoted, ", ")+" FROM "+cdbfile.Ident(table)+" LIMIT 1").Scan(pointers...)
-		if err == sql.ErrNoRows {
-			continue
-		}
-		if err != nil {
-			problems = append(problems, change{detail: "reading: " + err.Error(), kind: olderWriteFails, table: name})
-			continue
-		}
-		if _, err := conn.ExecContext(ctx, "SAVEPOINT older"); err != nil {
-			return nil, err
-		}
-		_, err = conn.ExecContext(ctx, "DELETE FROM "+cdbfile.Ident(table)+" WHERE rowid = ?", values[0])
-		if err == nil {
-			_, err = conn.ExecContext(ctx, "INSERT INTO "+cdbfile.Ident(table)+" ("+strings.Join(quoted, ", ")+") VALUES ("+strings.TrimSuffix(strings.Repeat("?, ", len(columns)), ", ")+")", values[1:]...)
-		}
-		if err != nil {
-			problems = append(problems, change{detail: err.Error(), kind: olderWriteFails, table: name})
-		}
-		if _, err := conn.ExecContext(ctx, "ROLLBACK TO older; RELEASE older"); err != nil {
-			return nil, err
-		}
-	}
-	return problems, nil
 }
 
 func queryStrings(ctx context.Context, conn *sql.Conn, query string, args ...any) ([][]string, error) {

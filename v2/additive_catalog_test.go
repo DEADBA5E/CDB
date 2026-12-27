@@ -130,7 +130,7 @@ func (t table) uniqueKeys() [][]columnName {
 		keys = append(keys, names)
 	}
 	for _, name := range slices.Sorted(maps.Keys(t.indexes)) {
-		if i := t.indexes[name]; i.unique && !i.expressed {
+		if i := t.indexes[name]; i.unique && !i.expressed && !slices.ContainsFunc(keys, func(k []columnName) bool { return slices.Equal(k, i.keys) }) {
 			keys = append(keys, i.keys)
 		}
 	}
