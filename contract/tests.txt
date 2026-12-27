@@ -149,6 +149,16 @@ github.com/DEADBA5E/CDB/internal/artwork_test
     too many pixels
     transparent
 github.com/DEADBA5E/CDB/internal/command
+  TestDryRun
+    change that needs a major version
+    colors
+    latest
+    migration that fails
+    no color off a terminal or with NO_COLOR
+    older minor versions
+    result that fails the checks
+    version 1
+    with -o
   TestFilesUnder
     none there
     only the last 30 there

@@ -15,12 +15,21 @@ import (
 	"github.com/DEADBA5E/CDB/traktor"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/cockroachdb/errors"
+	"golang.org/x/term"
 )
 
-type tool struct{ err, out io.Writer }
+type tool struct {
+	color    bool
+	err, out io.Writer
+}
 
+// ! New colors what it prints only on a terminal, and never when NO_COLOR is set, as https://no-color.org asks.
 func New(stdout, stderr io.Writer) cli.Tool {
-	t := tool{err: stderr, out: stdout}
+	return newTool(stdout, stderr, colorOn(isTerminal(stdout)))
+}
+
+func newTool(stdout, stderr io.Writer, color bool) cli.Tool {
+	t := tool{color: color, err: stderr, out: stdout}
 	return cli.Tool{
 		About:    "cdb keeps a library of DJ tracks and playlists in a .cdb file.",
 		Commands: []cli.Command{t.importer(), t.migrate(), t.version()},
@@ -176,4 +185,26 @@ func checkWritable(ctx context.Context, library string) error {
 		return err
 	}
 	return errors.Wrapf(errors.CombineErrors(cdb.CheckWritable(ctx, db), db.Close()), "%s", library)
+}
+
+const (
+	bold  = "1"
+	cyan  = "36"
+	dim   = "2"
+	green = "32"
+	red   = "31"
+)
+
+func colorOn(terminal bool) bool { return terminal && os.Getenv("NO_COLOR") == "" }
+
+func isTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	return ok && term.IsTerminal(int(f.Fd()))
+}
+
+func (t tool) paint(style, s string) string {
+	if !t.color {
+		return s
+	}
+	return "\x1b[" + style + "m" + s + "\x1b[0m"
 }
