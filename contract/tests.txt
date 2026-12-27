@@ -229,6 +229,12 @@ github.com/DEADBA5E/CDB/internal/command
     major version
     minor version
     wrong use of -o
+  TestPack
+    packs and vacuums
+    rejects
+      no file
+      older version
+      version 1
 github.com/DEADBA5E/CDB/internal/convert
   TestRating
     out of 100
@@ -943,6 +949,32 @@ github.com/DEADBA5E/CDB/v2_test
     refused unchanged
     refused with an interrupted write
     writes refused
+  TestWaveformPacking
+    data wins
+    entry size below 1
+      negative
+      zero
+    length
+      fewer entries
+      more entries
+    mixed file
+    packed file
+    round trip
+      PWAV
+      PWV2
+      PWV3
+      PWV4
+      PWV5
+      PWV6
+      PWV7
+    save packs
+    stays raw
+      count off with no entry size
+      count too small
+      empty
+      ten bytes
+      under 64 bytes
+    text data
 github.com/DEADBA5E/CDB/wavepack
   TestFrames
     append
@@ -1022,3 +1054,6 @@ github.com/DEADBA5E/CDB_test
       v2.0.cdb
       v2.1.cdb
       v2.2.cdb
+      v2.3.cdb
+    packed waveform
+      v2.3.cdb

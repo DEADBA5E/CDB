@@ -251,4 +251,5 @@ type Waveform struct {
 	Rate         *int64  `json:"rate"`
 	Source       *string `json:"source"`
 	WaveformID   int64   `json:"waveform_id"`
+	DataPacked   []byte  `json:"data_packed"`
 }

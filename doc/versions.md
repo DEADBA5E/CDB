@@ -18,6 +18,7 @@ Version 2 has these minor versions:
 - 2.0: the schema of CDB 0.6 and earlier.
 - 2.1: `schema_versions`, and the `waveforms_kind` index.
 - 2.2: the track and disc totals, `track_count` and `disc_count`, of tracks and catalog tracks.
+- 2.3: `waveforms.data_packed`, a waveform's entries packed about half the size, for a row whose `data` is null. A program that doesn't know it sees no entries in a packed row, and if it writes `data`, `data` wins.
 
 `goose_db_version`, in files from CDB 0.6 and earlier, means nothing. CDB 0.6 needs that table, so it can open a file upgraded from 2.0 to 2.1 but not one made at 2.1 or later.
 

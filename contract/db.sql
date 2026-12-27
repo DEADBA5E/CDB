@@ -267,6 +267,6 @@ CREATE TABLE waveforms ( -- Waveforms of an analysis.
   kind TEXT, -- ANLZ tag name, such as PWAV or PWV5; see Waveforms.
   rate INTEGER, -- Entries per second for a detail waveform; null or 0 for an overview.
   source TEXT, -- File the waveform was read from, such as dat, ext or twoex.
-  waveform_id INTEGER NOT NULL, -- Identifies the waveform within the analysis.
+  waveform_id INTEGER NOT NULL, data_packed BLOB, -- Identifies the waveform within the analysis.
   PRIMARY KEY (analysis_uuid, waveform_id)
 );

@@ -5,6 +5,7 @@ Usage: cdb COMMAND [flags] [SRC]
 
   import   Bring a library up to date with its music folder, or import one from other DJ software
   migrate  Upgrade a library to the latest version of the format
+  pack     Pack a library's waveforms
   version  Print the format version of a library
 
 SRC is a music folder, an audio file, a .cdb library or sidecar, an iTunes XML export, a
@@ -67,6 +68,15 @@ them.
 
   -n          show what each FILE would get, and write nothing
   -o NEW.cdb  new file for the version 2 copy of a version 1 FILE
+
+$ cdb pack -h
+Usage: cdb pack [flags] FILE...
+
+Pack the waveforms of each .cdb FILE that aren't packed yet, in batches of 500, each in
+its own transaction. A FILE of an older version needs cdb migrate first. Packed waveforms
+take about half the space, but the file only shrinks with -vacuum.
+
+  -vacuum  then rewrite each FILE to give back the space, which needs free disk about its size
 
 $ cdb version -h
 Usage: cdb version FILE...

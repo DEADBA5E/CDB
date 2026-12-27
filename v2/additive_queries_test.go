@@ -32,6 +32,7 @@ var writesNewColumns = map[queryName]struct {
 }{
 	"InsertCatalogTrack": {minor: 2, why: "writes catalog_tracks.track_count and disc_count"},
 	"InsertTrack":        {minor: 2, why: "writes tracks.track_count and disc_count"},
+	"InsertWaveform":     {minor: 3, why: "writes waveforms.data_packed"},
 	"UpsertCatalogTrack": {minor: 2, why: "writes catalog_tracks.track_count and disc_count"},
 	"UpsertTrack":        {minor: 2, why: "writes tracks.track_count and disc_count"},
 }

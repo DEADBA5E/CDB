@@ -110,6 +110,7 @@ func TestDryRun(t *testing.T) {
 	steps := map[int]string{
 		1: "  2.1: +table schema_versions\n",
 		2: "  2.2: +catalog_tracks.track_count INTEGER NULL, +catalog_tracks.disc_count INTEGER NULL, +tracks.track_count INTEGER NULL, +tracks.disc_count INTEGER NULL\n",
+		3: "  2.3: +waveforms.data_packed BLOB NULL\n",
 	}
 	minor, err := v2.Minor()
 	require.NoError(t, err)

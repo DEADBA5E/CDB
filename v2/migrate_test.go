@@ -19,7 +19,7 @@ import (
 const nextMigration = `ALTER TABLE tracks ADD COLUMN mood TEXT;
 ALTER TABLE tracks ADD COLUMN plays INTEGER NOT NULL DEFAULT 3;
 CREATE TABLE notes (uuid TEXT NOT NULL PRIMARY KEY);
-INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), 3);`
+INSERT INTO schema_versions (applied_at, minor) VALUES (strftime('%Y-%m-%dT%H:%M:%fZ'), 4);`
 
 // ! released copies the version 2.0 sample, which CDB 0.6 wrote.
 func released(t *testing.T) string {
@@ -50,10 +50,10 @@ func change(t *testing.T, path, statement string) {
 // ! withNext adds a made-up next minor version to the real migrations.
 func withNext(t *testing.T, statements string) {
 	t.Helper()
-	files := fstest.MapFS{"migrations/03_next.sql": {Data: []byte(statements)}}
+	files := fstest.MapFS{"migrations/04_next.sql": {Data: []byte(statements)}}
 	names, err := fs.Glob(os.DirFS("."), "migrations/*.sql")
 	require.NoError(t, err)
-	require.Len(t, names, 3, "renumber the next migration")
+	require.Len(t, names, 4, "renumber the next migration")
 	for _, name := range names {
 		files[name] = &fstest.MapFile{Data: bytesOf(t, name)}
 	}
@@ -338,6 +338,7 @@ func TestDryMigrate(t *testing.T) {
 		require.Len(t, steps, int(latest))
 		require.Equal(t, []string{"+table schema_versions"}, labels(steps[0]))
 		require.Equal(t, []string{"+catalog_tracks.track_count INTEGER NULL", "+catalog_tracks.disc_count INTEGER NULL", "+tracks.track_count INTEGER NULL", "+tracks.disc_count INTEGER NULL"}, labels(steps[1]))
+		require.Equal(t, []string{"+waveforms.data_packed BLOB NULL"}, labels(steps[2]))
 		for i, step := range steps {
 			require.Equal(t, int64(i+1), step.Minor)
 			require.Equal(t, cdb.MinorBump, step.Bump())
