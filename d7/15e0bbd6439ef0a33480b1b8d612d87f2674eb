@@ -1,0 +1,18 @@
+{
+  "base": "2add38d737cd9ba82699e5bad8fc7c6c0b9ab403",
+  "commit": "41cbcd0d10a8f6c4bc9dc45c219003e19b184ddc",
+  "cost_usd": 0.4319064,
+  "findings": [
+    {
+      "file": "tables.go",
+      "line": 35,
+      "message": "`EncodeBeats` writes any `[4]int64` without checking that `time_ms == time_us/1000`, but `DecodeBeats` now rejects grids where they differ, and opening a file does not check beats either. A writer can store a grid this library cannot read back and only find out on a later read, so run the same check in `EncodeBeats` and add a round-trip test that expects it to fail.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change reworks the v1 schema around UUID keys, generates the main catalog's UUIDv7 in SQL, and adds a fourth microseconds value to each beat that `DecodeBeats` checks against the milliseconds. The schema, invariants and tests agree and look safe, but `EncodeBeats` does not run the new check, so the writer can produce beat grids that the reader rejects.",
+  "tree": "d715e0bbd6439ef0a33480b1b8d612d87f2674eb",
+  "version": 1
+}

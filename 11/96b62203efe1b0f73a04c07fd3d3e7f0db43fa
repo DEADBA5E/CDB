@@ -1,0 +1,24 @@
+{
+  "base": "1d7b6329d2908836efe2818f068f286fe0c0d695",
+  "commit": "0d2afd891320dd642267199057c83cd9b0f85d10",
+  "cost_usd": 0.6565835,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 241,
+      "message": "musicFolder treats any os.Stat error on the recorded root as moved and falls back to the library's own folder, but folder.adopt only takes over a catalog when the error is ErrNotExist. If the old root gives a permission error (e.g. a library copied from another user's home), Sync adds a second folder catalog and duplicates tracks without a source URL; every later import then fails with \"imported from several folders\". Use the same condition in both places.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 205,
+      "message": "No test covers unavailable: a locked or unreadable .cdb in a parent folder should stop Resolve, while a non-CDB or other-version file should be skipped. If this regresses, an import during a lock would silently create a second main.cdb or sidecar inside a folder that is already covered.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds shared cli and source packages, makes `cdb import` find or create the library for its source, and loosens how folder.Sync recognizes a moved or respelled catalog. It is sound apart from one mismatch between source and folder that can duplicate a library whose old music path is inaccessible rather than missing.",
+  "tree": "1196b62203efe1b0f73a04c07fd3d3e7f0db43fa",
+  "version": 1
+}

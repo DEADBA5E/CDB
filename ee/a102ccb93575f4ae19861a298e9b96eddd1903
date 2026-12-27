@@ -1,0 +1,30 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "b60e1643552b0167cbd4408f8f1b6c83f5b92741",
+  "cost_usd": 0.8484755999999999,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 378,
+      "message": "Any shared non-empty URL counts as a retag, with no ISRC, title or duration check, and `retagged` runs before the exact-identity match `reissued` (line 305). If an album whose files share a generic URL (a case TestRead covers) is renumbered and rewritten with new mtimes, each file claims the row at its new path, so analyses and edits end up on the wrong songs. Run `reissued` first and require something in common here too.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 375,
+      "message": "Adding, removing or changing only the source URL tag of a file at the same path makes every matcher fail, even when ISRC, title, artist and duration are identical. The file is added as a new track and the old one is marked missing and loses its file_path, so its analyses and edited metadata are stranded, contrary to the promise that they stay. No test covers this.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 269,
+      "message": "For a single-file catalog, `holds` looks for the old file name in the new directory, so a renamed audio file is never adopted. Importing `b.mp3` into its sidecar after renaming both from `a.mp3` creates a second catalog and a second track, leaving the analysis on the stale one, although a sidecar must describe one track. Match the renamed file by size, mtime or identity, and add a test.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds `cdb import` and folder.Sync, which imports a music folder or one audio file and updates the library on later imports. The save is transactional, but some matching rules attach a file to the wrong track or create a duplicate, which misplaces analyses and edits. Findings come from reading the code; no tests were run.",
+  "tree": "eea102ccb93575f4ae19861a298e9b96eddd1903",
+  "version": 1
+}

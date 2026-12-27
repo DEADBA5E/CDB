@@ -1,0 +1,18 @@
+{
+  "base": "308b3384899d3070e17d1c8f4b6c4795ffcf696d",
+  "commit": "d3162c3e1dab37d5cd5906184a5c65356655a27d",
+  "cost_usd": 0.6805976,
+  "findings": [
+    {
+      "file": "onelib/export.go",
+      "line": 375,
+      "message": "New covers are named `a\u003cN\u003e.jpg`, but rekordbox devices use `a*` for export.pdb's covers and `b*` for OneLibrary's (testdata/wired has both a1.jpg and b1.jpg, and exportLibrary.db points at b1.jpg). `taken` only knows paths in the CDB library, so exporting to a stick that already has an export.pdb silently overwrites a1.jpg, a1_m.jpg and so on, and players reading export.pdb show the wrong covers. Use the `b` prefix.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Shrinks imported covers to 240 px JPEGs, keeps observed_at for FLAC files whose audio MD5 is unchanged, and exports file covers to devices. The import side looks sound, but exported cover names collide with the ones rekordbox uses for export.pdb on the same device.",
+  "tree": "98ebd4dc7f4f77109213e48fa2d5406bb588b06b",
+  "version": 1
+}

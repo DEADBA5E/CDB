@@ -1,0 +1,24 @@
+{
+  "base": "2add38d737cd9ba82699e5bad8fc7c6c0b9ab403",
+  "commit": "3825dc6697e5e0713393aef97ac45cff3867391a",
+  "cost_usd": 0.42230560000000006,
+  "findings": [
+    {
+      "file": "invariants.go",
+      "line": 18,
+      "message": "The nonempty-key check no longer covers the index columns of child keys: artwork_files.file_index, cues.cue_index, phrases.phrase_index and waveforms.waveform_id. NOT NULL doesn't fill that gap, because SQLite's INTEGER affinity still stores '' as text. As a result, a file with an empty child index now opens, even though the spec still promises \"nonempty identities and child keys\". Keep these columns in `keys` as they were before.",
+      "severity": "advice"
+    },
+    {
+      "file": "41cbcd0",
+      "line": 0,
+      "message": "This commit message has no body. Readers aren't told that grids where time_ms isn't time_us/1000 now fail to decode, or why that matters (rekordbox's PQTZ truncation). Add a sentence covering what changes for callers and why.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The range rewrites v1 so every row is keyed by a UUIDv7, creates the main catalog with a generated UUID, drops the activity, revision and match-key features, and moves beat grids to four values with a millisecond and microsecond consistency check on both encode and decode. The change looks sound, with two small issues: one gap in the invariant checks and one commit message with no body.",
+  "tree": "a56bc0118c6ae11c4202a202b87b665c7bdd7ae6",
+  "version": 1
+}

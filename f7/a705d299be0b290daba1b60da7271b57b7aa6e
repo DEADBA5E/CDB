@@ -1,0 +1,24 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "5d7f47575d78b341c9b83a166923208168ef2003",
+  "cost_usd": 1.1550517,
+  "findings": [
+    {
+      "file": "folder/folder.go",
+      "line": 324,
+      "message": "A renamed or moved playlist keeps the UUID hashed from its old path, so `playlistAtPath` never matches it again. If the file is later emptied or rewritten with no tracks in common, `samePlaylist`, `renamedPlaylist` and `namedPlaylist` all miss too, and a second playlist with the same name is created while the old one keeps its stale tracks. The test \"playlist renamed then rewritten\" only covers a rewrite that keeps a shared track.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 339,
+      "message": "For an unedited playlist with any unresolved line, `merged` reinserts every old entry missing from the resolved ones, not just those behind the unresolved lines. If one listed file moved in an earlier import and another listed path now holds a different song, [One, Two] becomes [One, Two, New] instead of [New, Two]. The replaced song stays and the order is wrong; no test covers this combination.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a `cdb import` command and `folder.Sync`, which import a music folder or single file and update it on re-import. Tracks and analyses look well protected, but re-importing playlists can duplicate a playlist or leave stale entries in two cases.",
+  "tree": "f7a705d299be0b290daba1b60da7271b57b7aa6e",
+  "version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "base": "6ec9baec56c437926a082782c27201fd2ab4e0cf",
+  "commit": "00ccaa06fb6fee618748454ca596ff3c686a9ee9",
+  "cost_usd": 0.35983360000000003,
+  "findings": [
+    {
+      "file": "migrations/00002_schema.sql",
+      "line": 154,
+      "message": "The column description still says only \"Hot cue slot, where 1 is A\", but this change deliberately converts ANLZ slots 4 to 8 into 5 to 9, and that numbering is documented only in doc/onelib.md. A tool author reading the canonical doc/spec.md would take 4 as D and 5 as E, and so mislabel D to H; state the 1 to 3 and 5 to 9 numbering here and regenerate the spec.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Imports hot cues, memory cues and loops from a drive's ANLZ files when its cue table has none for a track, and leaves unchanged cues out of the table on export. Parsing is bounds-checked, the known round-trip losses are documented, and I found no blocking problems from reading the code; I did not run the tests.",
+  "tree": "4b73dc656a6c710f39269aa6fa4cca6f1baa75f1",
+  "version": 1
+}

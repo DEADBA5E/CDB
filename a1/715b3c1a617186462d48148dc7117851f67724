@@ -1,0 +1,11 @@
+{
+  "base": "2add38d737cd9ba82699e5bad8fc7c6c0b9ab403",
+  "commit": "ad68b3afa37b21fd60c3cbaa10b2996b5db319ff",
+  "cost_usd": 0.13182,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "Adds .github/allowed_signers with one ed25519 key scoped to the god-contract namespace, so the existing gate workflow's `god review verify` can require an SSH-signed approval for contract and trust-file changes. The change is small and looks safe; I couldn't read god's verifier source here, so I couldn't confirm how it matches the signer principal.",
+  "tree": "a1715b3c1a617186462d48148dc7117851f67724",
+  "version": 1
+}

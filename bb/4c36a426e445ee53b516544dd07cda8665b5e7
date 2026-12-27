@@ -1,0 +1,24 @@
+{
+  "base": "43d926bf501aade3135045aebc9bb0eacefd487a",
+  "commit": "2eb4b0b542dc6062c52ea2b05c8e35d6614f2e20",
+  "cost_usd": 0.20729530000000002,
+  "findings": [
+    {
+      "file": "source/source.go",
+      "line": 339,
+      "message": "linked omits the audio-sidecar exclusion that libraries() applies, so a symlinked `a.mp3.cdb` counts as the folder's library. A folder with one symlinked track sidecar and no main library can no longer be imported or analyzed, and following the error's advice resolves only that one track. Apply the same `!folder.IsAudio(strings.TrimSuffix(...))` test, ideally via a shared name predicate, and add a test.",
+      "severity": "blocking"
+    },
+    {
+      "file": "source/source.go",
+      "line": 141,
+      "message": "The symlink check runs before covering(), so a subfolder already covered by a library above now errors if it holds a .cdb symlink, even one pointing to that same library. It used to resolve to the parent library scoped to the subfolder, with no second library made; giving the target .cdb instead loses that scope. Check for a symlink only after covering() finds nothing, just before returning the new main.cdb, and test this case.",
+      "severity": "blocking"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Resolving a folder that has no real library but contains a symlinked .cdb now fails instead of planning a new main.cdb. The check is too broad: it also rejects folders with symlinked per-track sidecars and folders already covered by a library above.",
+  "tree": "bb4c36a426e445ee53b516544dd07cda8665b5e7",
+  "version": 1
+}

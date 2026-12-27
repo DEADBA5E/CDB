@@ -1,0 +1,18 @@
+{
+  "base": "4181681ac8ef4198892c43ae18d2f455f05d0b32",
+  "commit": "82cb74ec7e74cd174a8409b9cf7fc8fe85f897b7",
+  "cost_usd": 1.0067198,
+  "findings": [
+    {
+      "file": "cdb.go",
+      "line": 59,
+      "message": "If the read-only probe fails on an existing version 1 file, connect retries with the writable mode and reads user_version there. With a leftover rollback journal (-journal), SQLite refuses the read-only read, so Open and OpenQuickWrite roll the journal back into the file and delete it before seeing it is version 1. That breaks \"never change a version 1 library\", and only the -wal case is tested. Fall back to the writable mode only when the file is missing or known not to be version 1, or document the exception, and add a -journal test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Opens version 1 (DEADCA7/deadcatalog) libraries read-only through temporary views, moves the schema to version 2 with activity history, and makes writers refuse version 1 files. By reading only (no tests were run), it looks safe, apart from one narrow case where a version 1 file can still be changed on open.",
+  "tree": "752686968791778dc730610c7e900cb97cbc467d",
+  "version": 1
+}

@@ -1,0 +1,18 @@
+{
+  "base": "fc1edf0d9334b3c1f410125202b5cb48c7bad49b",
+  "commit": "d9661f3564a58cd3f08254267fa3d2873ebf1ca8",
+  "cost_usd": 0.47095259999999994,
+  "findings": [
+    {
+      "file": "doc/spec.md",
+      "line": 219,
+      "message": "The spec says readers and writers must reject only an out-of-range fraction, but the code now also rejects beat numbers outside 1 to 4, negative or over-16-bit bpm_100 values, and negative or over-32-bit time_ms values. Another implementation that follows the spec could write grids this library won't open, so the rejection rule should list all four ranges.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The change validates every beat on encode and decode: the beat number must be 1 to 4, bpm_100 must fit in 16 bits, time_ms must be non-negative and fit in 32 bits, and time_us must equal time_ms × 1000 plus a 16-bit fraction. This makes every stored grid writable back to ANLZ. The checks are correct, can't overflow, and are well tested, so the change is safe.",
+  "tree": "7bad7ed8c56bca3c504af75dc32418cbbd73935e",
+  "version": 1
+}

@@ -1,0 +1,42 @@
+{
+  "base": "4181681ac8ef4198892c43ae18d2f455f05d0b32",
+  "commit": "b5c35434ea50e27da3211d84ea1a93c547031111",
+  "cost_usd": 1.2657082999999998,
+  "findings": [
+    {
+      "file": "shape.go",
+      "line": 44,
+      "message": "`return s, errors.Wrap(json.Unmarshal(v1ShapeJSON, \u0026s), ...)` reads `s` in the same statement that fills it, and Go doesn't specify whether the variable is read before or after the call. If it were read first, the expected shape would be empty and validateShape would accept any version 1 file; assign the error first, then return.",
+      "severity": "advice"
+    },
+    {
+      "file": "onelib/import.go",
+      "line": 26,
+      "message": "onelib.Import has the problem this change fixes for folders: given a version 1 library from cdb.Open, it reads and converts the whole device, then fails in cdb.Save with SQLite's \"cannot modify ... because it is a view\". Call cdb.CheckWritable at the start of Import, and ideally in cdb.Save and the playlist writers too, so every write reports errV1ReadOnly.",
+      "severity": "advice"
+    },
+    {
+      "file": "internal/command/command.go",
+      "line": 76,
+      "message": "A DEADCA7 library has a `deadca7` catalog and no folder catalog, so plain `cdb import SRC` resolves it with no Music and says \"has no music to import; use -o to import a folder into it\". Following that advice then fails as read-only, and the commit message's claim that importing says the library is read-only holds only with -o. The new test covers only -o with an empty library.",
+      "severity": "advice"
+    },
+    {
+      "file": "cdb.go",
+      "line": 43,
+      "message": "Open reads user_version through a read-write connection before it knows the file is version 1, then closes it. If the file is in WAL mode with a leftover -wal, closing the last connection checkpoints it into the main file and deletes the -wal, which breaks the promise that a version 1 file is never changed. Check the version of an existing file with mode=ro first.",
+      "severity": "advice"
+    },
+    {
+      "file": "31a52bb",
+      "line": 0,
+      "message": "The message says CDB 0.1 to 0.3 files \"no longer open until they are converted\", but the next commit says they have no converter. Someone reading the release notes will look for a conversion that doesn't exist; say here that the music must be imported into a new library.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Opens version 1 (DEADCA7/deadcatalog) libraries read-only through temporary views, moves the current schema to version 2 with activity history, and rejects folder imports into version 1 early. I found nothing blocking by reading the code (tests not run); the advice covers other write paths, a fragile return statement and commit wording.",
+  "tree": "57322dc0d8bcbb53fd1875205e77da08ba111317",
+  "version": 1
+}

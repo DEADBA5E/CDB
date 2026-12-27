@@ -1,0 +1,48 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "05194c2c3fd3c15c349e95ba6b7151877a59314e",
+  "cost_usd": 0.9413751,
+  "findings": [
+    {
+      "file": "folder/sync.go",
+      "line": 108,
+      "message": "Playlists that share a name are paired purely by order. With A/Set.m3u and B/Set.m3u imported, deleting A's file makes B's file claim A's playlist: A's entries are deleted and replaced with B's, leaving two copies of B. That breaks the promise that a playlist whose file is gone is kept. Prefer a same-name playlist with equal entries before falling back to order.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 353,
+      "message": "A playlist entry naming a moved file's old path resolves only on the sync that detects the move, because `known.paths` still holds the old path then. That sync saves the new path, so the next import, with nothing changed on disk, can't resolve the entry, skips it, and rewrites the stored playlist without the track. Repeated imports should not drop entries that were already resolved.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 587,
+      "message": "The track's `file` artwork is deleted before checking whether other artwork exists, and the new cover is inserted only when none does. If a track also has artwork from another provider, any retag or plain move permanently removes its embedded cover. Check first, or insert the replacement at a free `file_index`.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 525,
+      "message": "`repoint` overwrites `file_path`, `file_name` and `file_size` whenever the track's path differs from every present copy, even if that track's file did not change. A path the user edited in the library is therefore reset by the next import that saves anything, although the commit message says edited metadata stays. Repoint only when the path matches a row whose file moved or went missing.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 426,
+      "message": "`update` does not register the row's new identity in `im.tracks`. If a file is retagged (say its title is corrected) and a second copy with the same URL and new tags is added in the same sync, `add` misses the lookup and creates a second canonical track, so files with the same source URL no longer share one. Later syncs do not repair it.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 360,
+      "message": "When neither file has a source URL, `source` is empty on both sides, so any different song placed at an existing path counts as a retag. The new song inherits the old track's analyses, edits and playlist entries, and the old track is not kept as missing. The replacement test only covers files with URLs; require some other agreement (ISRC, title or duration) when the source is empty.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Makes folder import a repeatable, incremental sync with move, retag and missing-file handling, plus single-file import. The core matching is sound, but re-importing can lose playlist contents and embedded artwork in some realistic cases. Findings come from reading the code; I did not run it.",
+  "tree": "ab87acb57b7c836c5d8fbe49bc7450b437967864",
+  "version": 1
+}

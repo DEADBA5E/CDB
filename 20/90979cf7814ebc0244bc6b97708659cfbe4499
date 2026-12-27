@@ -1,0 +1,36 @@
+{
+  "base": "151307603805946ffbe336f32ddbc27c485b6466",
+  "commit": "19f5afc29fb0d98907115881f17ae6f722a6e5b4",
+  "cost_usd": 1.2468099000000001,
+  "findings": [
+    {
+      "file": "sidecar.go",
+      "line": 105,
+      "message": "The analyses, cues and assets merge copies every row in the sidecar's tables, not just rows for the sidecar's one track, and ON CONFLICT (uuid) DO UPDATE lets them overwrite matching rows. A hand-made or stale sidecar can therefore add or rewrite another track's analyses, cues or assets in the library, which goes past the one-track check. Restrict the merge to `WHERE track_uuid IN (SELECT uuid FROM side.tracks)`, or reject the sidecar when it has other rows.",
+      "severity": "blocking"
+    },
+    {
+      "file": "sidecar.go",
+      "line": 28,
+      "message": "WriteSidecar deletes a leftover `\u003cpath\u003e.tmp` but not a leftover `\u003cpath\u003e.tmp-wal` or `-shm` from a crashed earlier run. When Open creates the new temp file in WAL mode, SQLite can replay the stale WAL into it and write a corrupt or wrong sidecar. Delete the -wal and -shm files as well.",
+      "severity": "advice"
+    },
+    {
+      "file": "tracks.go",
+      "line": 45,
+      "message": "Merging two imports of the same device moves the duplicate's unselected rekordbox analysis to the kept track. Its ANLZ assets have the same paths as the kept track's, so UPDATE OR IGNORE leaves them on the duplicate and the track delete removes them. The kept track ends up with an analysis that has no assets, and selecting it later exports no waveforms or beat grid. Either drop analyses whose assets can't move, or give the moved assets new paths.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/cdb/main.go",
+      "line": 104,
+      "message": "`sidecar read` uses cdb.Open instead of the `open` helper, so a mistyped library path quietly creates a new empty library and merges the sidecar into it. The other commands that work on an existing library fail on a missing path, so this one should use `open` too.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This makes merges keep cues, cue bank entries and analysis selection without duplicating cues, refuses merges and links that would make tracks replace each other, runs import and auto-merge in one transaction, and replaces sidecars only once the new file is complete. It is mostly sound, but ReadSidecar can rewrite or add rows belonging to other tracks in the library.",
+  "tree": "2090979cf7814ebc0244bc6b97708659cfbe4499",
+  "version": 1
+}

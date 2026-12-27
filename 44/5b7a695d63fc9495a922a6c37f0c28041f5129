@@ -1,0 +1,18 @@
+{
+  "base": "dd74521df3e94b0b74f5dc5fee3abd5593ca6519",
+  "commit": "53859a00ec993d9dd74cd1597d6cd91b1b84abe2",
+  "cost_usd": 0.2650521,
+  "findings": [
+    {
+      "file": "README.md",
+      "line": 38,
+      "message": "The example beat `[2,12345,486,487026]` puts µs 1,026 past its ms value, which is the unusual case from the baseline fixture (spec.md:215). At 123.45 BPM the exact time is about 486,026 µs. A reader told only that each beat is `[…, ms, µs]` will read this as a typo or as µs being separate from ms. Either use a typical value such as 486026, or add a few words saying µs is `ms*1000 + PQT2 fraction` and can run past ms.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "The commit moves the rationale from the spec into a new README overview with sample queries and conventions. It changes only docs and is safe; its claims match the schema and spec, apart from one misleading beat-grid example.",
+  "tree": "445b7a695d63fc9495a922a6c37f0c28041f5129",
+  "version": 1
+}

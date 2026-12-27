@@ -1,0 +1,48 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "86f12229fde87a41d9dd8f8b75c99347cbf09e20",
+  "cost_usd": 0.9739481,
+  "findings": [
+    {
+      "file": "folder/folder.go",
+      "line": 85,
+      "message": "filepath.WalkDir does not follow a symlinked root, so when DIR is a symlink (e.g. ~/Music pointing at an external drive) the callback sees one non-regular entry and skips it. Import then reports success with 0 files and saves an empty catalog, and every retry fails with ErrImported. Resolve the root with filepath.EvalSymlinks and reject a root that isn't a directory.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 299,
+      "message": "Playlist entries are matched by exact path bytes against files that were imported, so an entry that exists on disk can still abort the whole import with \"no audio file\". Examples are an .ogg, .opus or .aac file, a symlinked track, an NFC name against an NFD filename, or different case on macOS. Fall back to matching by file identity (os.Stat and os.SameFile), and distinguish unsupported files from missing ones.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 155,
+      "message": "Only FLAC is tested, but bpm, initialkey, isrc, date and url are looked up by Vorbis-style names (plus two MP4 atoms). MP3 and AIFF store these natively in TBPM, TKEY, TSRC and TDRC, and M4A stores tempo in tmpo. Unless mtag maps those names, which I could not check, the values are silently dropped. Add MP3 and M4A cases that use the native frames and atoms.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 143,
+      "message": "Any non-empty URL tag is treated as a unique track identity. If files carry a generic URL, such as a store or artist homepage, different songs collapse into one canonical track that keeps only the first file's title, artist and artwork. Require further agreement, such as matching ISRC or title and duration, or accept only recognized track URLs.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/folder.go",
+      "line": 250,
+      "message": "When the album artist tag is missing, albums are keyed by name alone, so unrelated releases called \"Greatest Hits\" or \"Remixes\" by different artists share one album row. Include something that separates them, such as the containing directory, when there is no album artist.",
+      "severity": "advice"
+    },
+    {
+      "file": "cmd/cdb/main.go",
+      "line": 31,
+      "message": "The library is opened, and so created and migrated, before DIR is checked. A mistyped folder or an unreadable audio file therefore fails but leaves a new empty .cdb file behind. Read the folder first, or check that DIR is a directory before calling cdb.Open.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6 claude-haiku-5-5",
+  "summary": "Adds a folder importer and a `cdb import` command that turn tagged audio files and M3U playlists into a new catalog. The save is transactional, but a symlinked music folder silently imports as empty and then blocks a retry. I could not read the mtag source, so tag handling beyond FLAC is unverified.",
+  "tree": "d343c642895209fa5cecc1bc9192f1805c9a9538",
+  "version": 1
+}

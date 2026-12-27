@@ -1,0 +1,30 @@
+{
+  "base": "6f30d388c84f29c7b44b5125730b43f2a286467e",
+  "commit": "124c4989b25b2a27102e53b60b28a125cf99981c",
+  "cost_usd": 1.0482734,
+  "findings": [
+    {
+      "file": "folder/folder.go",
+      "line": 344,
+      "message": "restore drops repeated entries. If a playlist lists a track twice, the file moves, and the playlist is edited in a later sync, the first stale line is restored but `!slices.Contains(out, o)` rejects the second. The spec says repeated membership is intentional, so the entry is silently lost. Match each position in `old` at most once instead of excluding by UUID, and test it with the fixture's Set, which lists One twice.",
+      "severity": "blocking"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 118,
+      "message": "A renamed playlist keeps the UUID derived from its old path, so its new path never matches here. After Set.m3u8 becomes Night.m3u8, replacing all of Night's entries matches nothing and inserts a second \"Night\" beside the stale one. A new Set.m3u8 instead takes over Night's row, and Night gets a new UUID. Track the current path separately from the UUID, and test both cases.",
+      "severity": "advice"
+    },
+    {
+      "file": "folder/sync.go",
+      "line": 123,
+      "message": "Rename detection compares stored entries, which omit unresolved lines, with l.entries, which holds \"\" for each one. A playlist with any broken line is therefore never recognized after a rename: the import adds a duplicate, leaves the old one, and the new copy lacks entries the old one had retained. Compare against l.resolved() or tolerate the missing entries, and add a test.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-6",
+  "summary": "Adds a `cdb import` command and folder.Sync, which imports a folder or single audio file into a library and updates it on later runs. It is mostly sound and transactional, but an edited playlist can lose a repeated entry, and renamed playlists can be duplicated or mismatched. Found by reading the code; no tests were run.",
+  "tree": "f7feb940a287c45f5faa1742a731e6ff5d604796",
+  "version": 1
+}

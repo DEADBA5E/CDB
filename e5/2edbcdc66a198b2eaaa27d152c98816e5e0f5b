@@ -1,0 +1,24 @@
+{
+  "base": "2add38d737cd9ba82699e5bad8fc7c6c0b9ab403",
+  "commit": "c340bbe6ea3c4fcb3d92ac5dc4c0461ec415f7e1",
+  "cost_usd": 0.4944089000000001,
+  "findings": [
+    {
+      "file": "41cbcd0",
+      "line": 0,
+      "message": "This commit message has only a title. It doesn't say what users see, such as which grids now fail to open, or why. The next commit then relaxes the rule to accept fractions above 999, so the two commits read as contradictory release notes; fold this one into 3825dc6/c340bbe or give it a body.",
+      "severity": "advice"
+    },
+    {
+      "file": "c340bbe",
+      "line": 0,
+      "message": "This commit bundles two unrelated changes: new per-analysis result columns, and a loader fix that lets PQT2 grids rekordbox writes load. As separate commits, each fix would be easier to find and revert.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-haiku-5-5 claude-opus-5-5",
+  "summary": "This range moves v1 to UUID keys and drops the activity log, revision tokens and file matching key. It also generates the main catalog's UUIDv7 in SQL, adds tempo, key, loudness and phrase-end columns to each analysis, and accepts PQT2 fractions above 999 in beat grids. Schema, spec, invariants and tests agree, and the change looks safe.",
+  "tree": "e52edbcdc66a198b2eaaa27d152c98816e5e0f5b",
+  "version": 1
+}

@@ -1,0 +1,11 @@
+{
+  "base": "3265b0b7a9c2b3316ef3ead610981d201f6a451c",
+  "commit": "925eeea3889fdcf88c176354937082da957d0466",
+  "cost_usd": 0.623511,
+  "findings": [],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-6",
+  "summary": "Adds SetPlaylistTracks, which replaces a playlist's entries in one transaction if they still match what the caller read, and OpenQuickWrite, which opens an existing library for writing without a full data check. I found no problems reading the code and tests, and it looks safe; I did not run the tests.",
+  "tree": "dc9e87236b3c3e86a35777fb6faf162829d9a621",
+  "version": 1
+}
