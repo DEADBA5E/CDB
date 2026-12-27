@@ -13,6 +13,8 @@ import (
 
 	cdb "github.com/DEADBA5E/CDB"
 	"github.com/cockroachdb/errors"
+
+	"github.com/DEADBA5E/CDB/anlz"
 )
 
 func Import(ctx context.Context, db *sql.DB, root string) (cdb.Catalog, error) {
@@ -257,7 +259,7 @@ func (im *importer) analysis(trackUUID, dat string, bpm *int64, key *string) str
 
 func anlzPaths(dat string) iter.Seq2[string, string] {
 	return func(yield func(ext, file string) bool) {
-		for _, ext := range anlzExts {
+		for _, ext := range anlz.Exts {
 			if !yield(ext, strings.TrimSuffix(dat, path.Ext(dat))+"."+ext) {
 				return
 			}
@@ -307,7 +309,7 @@ func (im *importer) cues(t Tables) error {
 			TimeMs:          ms(r["inUsec"]),
 		}
 		if kind := id(r["kind"]); kind > 0 {
-			c.HotCue, c.Kind = &kind, ptr(CueHot)
+			c.ColorCode, c.ColorID, c.HotCue, c.Kind = c.ColorID, nil, &kind, ptr(CueHot)
 		}
 		if out := num(r["outUsec"]); out != nil && *out >= 0 {
 			c.LoopTimeMs = ms(*out)
@@ -323,7 +325,7 @@ func (im *importer) cues(t Tables) error {
 		if im.cueIndex[a.Uuid] > 0 {
 			continue
 		}
-		for _, c := range anlzCues(files[a.Uuid]) {
+		for _, c := range anlz.Cues(files[a.Uuid]) {
 			c.AnalysisUuid = a.Uuid
 			im.lib.Cues = append(im.lib.Cues, c)
 		}

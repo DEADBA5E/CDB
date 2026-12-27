@@ -18,8 +18,9 @@ cdb import ~/Music
 cdb import -analyze -o ~/Music/iTunes/main.cdb ~/Music/iTunes/"iTunes Library.xml"
 
 sqlite3 -header -column ~/Music/main.cdb "
-  SELECT t.title, a.name AS artist, t.bpm_100 / 100.0 AS bpm, t.key
+  SELECT t.title, a.name AS artist, coalesce(n.bpm_100, t.bpm_100) / 100.0 AS bpm, coalesce(n.key, t.key) AS key
   FROM tracks t LEFT JOIN artists a ON a.uuid = t.artist_uuid
+  LEFT JOIN analyses n ON n.track_uuid = t.uuid AND n.selected = 1
   LIMIT 10"
 ```
 
@@ -50,6 +51,9 @@ return cdb.MovePlaylistTrack(ctx, db, playlistUUID, 12, 3)
 | `cdb` | Open, check, query and save libraries |
 | `folder` | Sync a library with a music folder, and write playlists back to `.m3u` |
 | `onelib` | Import and export rekordbox [OneLibrary](doc/onelib.md) USB drives |
+| `pdb` | Read and write `export.pdb`, the database older players read, from the same tables as `onelib` |
+| `anlz` | Read cues from rekordbox analysis files, and make those files player-ready |
+| `cdbtest` | A small library, and what players should show of it, to test programs that serve or export one |
 | `source` | Find the library a folder, audio file or `.cdb` belongs to |
 | `cli` | Build commands with the same flags, help and exit codes as `cdb` |
 
