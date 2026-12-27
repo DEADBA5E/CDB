@@ -64,6 +64,118 @@ func Migrate(ctx context.Context, path string) error {
 	return errors.Wrapf(errors.CombineErrors(err, db.Close()), "%s", path)
 }
 
+// ! MigrationStep is what one migration changes in a file, as SQLite's catalog tells it.
+type MigrationStep struct {
+	Changes []Change
+	Minor   int64
+}
+
+// ! Bump is the version the step needs: minor, unless one of its changes needs a major version.
+func (s MigrationStep) Bump() Bump {
+	bump := MinorBump
+	for _, c := range s.Changes {
+		bump = max(bump, c.Bump())
+	}
+	return bump
+}
+
+// ! DryMigrate does what Migrate does to a library, under the same write lock, checks the result as
+// ! Migrate does, and rolls it all back. It returns the file's minor version and what each pending
+// ! migration would change. With a *MigrationError, the steps are those before the one that fails; with
+// ! a *CommitError, they are all of them.
+func DryMigrate(ctx context.Context, path string) (minor int64, steps []MigrationStep, err error) {
+	db, err := connect(ctx, path, "rw")
+	if err != nil {
+		return 0, nil, errors.Wrapf(err, "%s", path)
+	}
+	defer db.Close()
+	minor, steps, err = dryApply(ctx, db)
+	return minor, steps, errors.Wrapf(err, "%s", path)
+}
+
+func dryApply(ctx context.Context, db *sql.DB) (minor int64, steps []MigrationStep, err error) {
+	known, err := migrations()
+	if err != nil {
+		return 0, nil, err
+	}
+	conn, err := db.Conn(ctx)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer conn.Close()
+	if _, err := conn.ExecContext(ctx, "BEGIN IMMEDIATE"); err != nil {
+		return 0, nil, errors.Wrap(err, "cdb: migrate")
+	}
+	defer func() {
+		_, rollback := conn.ExecContext(context.WithoutCancel(ctx), "ROLLBACK")
+		err = errors.CombineErrors(err, rollback)
+	}()
+	major, minor, err := cdbfile.Version(ctx, conn)
+	if err != nil {
+		return 0, nil, err
+	}
+	if major != Major {
+		return 0, nil, versionError(major)
+	}
+	if minor+1 >= int64(len(known)) {
+		return minor, nil, nil
+	}
+	steps, err = runPending(ctx, conn, known[minor+1:], true)
+	return minor, steps, err
+}
+
+// ! MigrationError is a migration whose SQL fails on a file.
+type MigrationError struct {
+	Err   error
+	Minor int64
+}
+
+func (e *MigrationError) Error() string {
+	return strconv.FormatInt(Major, 10) + "." + strconv.FormatInt(e.Minor, 10) + ": FAILS: " + e.Err.Error()
+}
+
+func (e *MigrationError) Unwrap() error { return e.Err }
+
+// ! CommitError is a migrated file that fails the checks made before the commit, which then never happens.
+type CommitError struct{ Err error }
+
+func (e *CommitError) Error() string { return "would not commit: " + e.Err.Error() }
+
+func (e *CommitError) Unwrap() error { return e.Err }
+
+// ! runPending runs pending on conn, within its transaction, and checks the result. With label, it
+// ! reads SQLite's catalog around each migration to tell what it changes, including those that ran
+// ! before one that fails.
+func runPending(ctx context.Context, conn *sql.Conn, pending []migration, label bool) ([]MigrationStep, error) {
+	var steps []MigrationStep
+	for _, m := range pending {
+		var before catalog
+		if label {
+			var err error
+			if before, err = readCatalog(ctx, conn); err != nil {
+				return steps, err
+			}
+		}
+		if _, err := conn.ExecContext(ctx, m.sql); err != nil {
+			return steps, &MigrationError{Err: err, Minor: m.minor}
+		}
+		if label {
+			after, err := readCatalog(ctx, conn)
+			if err != nil {
+				return steps, err
+			}
+			steps = append(steps, MigrationStep{Changes: before.diff(after), Minor: m.minor})
+		}
+	}
+	if err := Validate(ctx, conn); err != nil {
+		return steps, &CommitError{Err: err}
+	}
+	if err := CheckWritable(ctx, conn); err != nil {
+		return steps, &CommitError{Err: err}
+	}
+	return steps, nil
+}
+
 // ! create makes the schema in an empty file and reports whether it did.
 func create(ctx context.Context, db *sql.DB) (bool, error) {
 	if empty, err := isEmpty(ctx, db); err != nil || !empty {
@@ -125,15 +237,7 @@ func apply(ctx context.Context, db *sql.DB, creating bool) (applied bool, err er
 	if next >= int64(len(known)) {
 		return false, nil
 	}
-	for _, m := range known[next:] {
-		if _, err := conn.ExecContext(ctx, m.sql); err != nil {
-			return false, errors.Wrapf(err, "cdb: migrate to %d.%d", Major, m.minor)
-		}
-	}
-	if err := Validate(ctx, conn); err != nil {
-		return false, errors.Wrap(err, "cdb: migrate")
-	}
-	if err := CheckWritable(ctx, conn); err != nil {
+	if _, err := runPending(ctx, conn, known[next:], false); err != nil {
 		return false, err
 	}
 	if _, err := conn.ExecContext(done, "COMMIT"); err != nil {

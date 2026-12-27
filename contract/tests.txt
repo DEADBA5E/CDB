@@ -149,6 +149,16 @@ github.com/DEADBA5E/CDB/internal/artwork_test
     too many pixels
     transparent
 github.com/DEADBA5E/CDB/internal/command
+  TestDryRun
+    change that needs a major version
+    colors
+    latest
+    migration that fails
+    no color off a terminal or with NO_COLOR
+    older minor versions
+    result that fails the checks
+    version 1
+    with -o
   TestFilesUnder
     none there
     only the last 30 there
@@ -701,22 +711,39 @@ github.com/DEADBA5E/CDB/v2
       cascading table
       check on itself
       column names in strings
+      column with a default
+      new column with a collation
+      nullable column
+      plain index
       reference that sets null
+      unique index on a new table
+    classifies every change
     migrations
+    queries
     rejects
+      check hidden from the text
       check in backticks
       check in capitals
       check on another column
+      check on edge values
+      collation change
       drop
       expression index
+      generated column
+      generated column on a new table
+      index collation change
       major version
       not null without default
+      partial index that can fail
       pragma
       records another version
       rename
       restrictive foreign key
+      strict table
       table without rowids
       trigger
+      trigger on some values
+      trigger that rewrites a value
       type change
       unique index
       update
@@ -742,6 +769,13 @@ github.com/DEADBA5E/CDB/v2_test
       empty
       fraction past a millisecond
       two
+  TestDryMigrate
+    change that needs a major version
+    latest
+    migration that fails
+    older minor version
+    result that fails the checks
+    version 1
   TestKeys
     from name
       12b

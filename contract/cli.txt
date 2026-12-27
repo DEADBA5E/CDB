@@ -57,10 +57,15 @@ Usage: cdb migrate [flags] FILE...
 Upgrade each version 2 FILE in place to the latest minor version. One that fails is left as
 it was.
 
+With -n, each FILE is migrated in a transaction that is rolled back, and what each version
+adds is listed, such as +table schema_versions. The command fails if a migration fails, if
+the result fails the checks made before a commit, or if a change needs a new major version.
+
 A version 1 FILE is never changed. Name the version 2 copy to make of it with -o. The copy
 leaves out the row-by-row changes of the activity history, so keep the old file if you need
 them.
 
+  -n          show what each FILE would get, and write nothing
   -o NEW.cdb  new file for the version 2 copy of a version 1 FILE
 
 $ cdb version -h

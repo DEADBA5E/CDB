@@ -35,6 +35,7 @@ sqlite3 -bail main.cdb "BEGIN IMMEDIATE" ".read v2/migrations/01_schema_versions
 ```
 
 `cdb migrate main.cdb` does the same and checks the result before it commits.
+`cdb migrate -n main.cdb` does all of it and then rolls it back, writing nothing, and lists what each version adds, such as `+table schema_versions`. It fails if a migration fails, if the result fails the checks, or if a change needs a new major version.
 
 Upgrading is up to the person or program that owns the file. The Go package never does it on its own:
 
