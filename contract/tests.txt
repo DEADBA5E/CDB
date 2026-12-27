@@ -166,6 +166,15 @@ github.com/DEADBA5E/CDB/internal/names_test
       up and out
   TestKey
     same names
+github.com/DEADBA5E/CDB/internal/xmlclean_test
+  TestReader
+    replaces
+      clean
+      control character
+      invalid utf-8
+      references to control characters
+      text and whitespace
+      valid references
 github.com/DEADBA5E/CDB/itunes
   TestPlist
     coerced
