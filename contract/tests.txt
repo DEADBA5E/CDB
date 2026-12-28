@@ -638,6 +638,7 @@ github.com/DEADBA5E/CDB/traktor_test
       no ID3 tag
       no PRIV frame
     the same analysis as the collection
+    the same analysis, with the key as text in the collection
   TestFileAnalysisReport
     unreadable data
   TestGrid

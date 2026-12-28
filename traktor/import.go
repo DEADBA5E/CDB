@@ -387,7 +387,7 @@ func equal[T comparable](a, b *T) bool {
 }
 
 // ! readFile is the entry as the Traktor data in its file has it, with the collection's length of the track,
-// ! which is finer than the file's.
+// ! which is finer than the file's, and the key the collection shows, which the file's Traktor data doesn't have.
 func (im *builder) readFile(e Entry, file string, found bool) (Entry, bool) {
 	if !found {
 		return Entry{}, false
@@ -400,7 +400,7 @@ func (im *builder) readFile(e Entry, file string, found bool) (Entry, bool) {
 		im.skipped.Files = append(im.skipped.Files, SkippedEntry{Entry: e, File: file})
 		return Entry{}, false
 	}
-	out := Entry{Artist: e.Artist, BPM: a.BPM, Location: e.Location, MusicalKey: a.Key, Playtime: e.Playtime, Title: e.Title}
+	out := Entry{Artist: e.Artist, BPM: a.BPM, Key: e.Key, Location: e.Location, MusicalKey: a.Key, Playtime: e.Playtime, Title: e.Title}
 	if out.Playtime == 0 {
 		out.Playtime = float64(a.Playtime)
 	}

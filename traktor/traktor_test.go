@@ -1072,6 +1072,15 @@ func TestFileAnalysis(t *testing.T) {
 		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
 		require.Len(t, lib.Cues, 2)
 	})
+	t.Run("the same analysis, with the key as text in the collection", func(t *testing.T) {
+		data := fileData()
+		data.Key = nil
+		e := same
+		e.Key, e.MusicalKey = "8A", nil
+		lib, _ := withFile(t, e, trmdtest.MP3(trmdtest.Encode(data)))
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, "8A", *lib.Analyses[0].Key)
+	})
 	t.Run("another analysis than the collection's", func(t *testing.T) {
 		e := same
 		e.Cues = append(slices.Clone(e.Cues), traktor.Cue{HotCue: -1, Name: "Drop", Start: 2000, Type: traktor.CueTypeCue})
