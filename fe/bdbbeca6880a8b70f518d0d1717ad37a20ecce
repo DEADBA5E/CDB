@@ -1,0 +1,30 @@
+{
+  "base": "833501861500f01bf006345f379a2fac737b9586",
+  "commit": "0713972c571425ff016c381497022bb387a7a2c3",
+  "cost_usd": 1.0448504,
+  "findings": [
+    {
+      "file": "traktor/import.go",
+      "line": 61,
+      "message": "The Picks doc lists PickSame, PickFile, PickNewer and then \"else PickCollection\", but skips PickTempo: neither analysis has both a tempo and a grid, and only the file's has a tempo. Callers who read the exported doc will not expect that key in Picks.",
+      "severity": "advice"
+    },
+    {
+      "file": "traktor/import.go",
+      "line": 90,
+      "message": "The Source doc, the cdb import help (internal/command/command.go:67) and contract/cli.txt:37 all say the file's analysis is selected only when it alone is full or when it is newer. They miss two cases: the collection has no analysis at all, or neither is full and only the file has a tempo. Users will see file analyses selected in cases the help text says can't happen.",
+      "severity": "advice"
+    },
+    {
+      "file": "traktor/import.go",
+      "line": 318,
+      "message": "same() copies the collection's key text into the file entry. So a collection entry with only key text, plus a file whose TRMD data has no tempo, key or cues, compares as the same analysis and is counted under \"the same in the collection and the file\", although the file has no analysis at all. Checking that the file's analysis is non-empty before calling same() would keep the report accurate.",
+      "severity": "advice"
+    }
+  ],
+  "reviewed": true,
+  "reviewer": "claude claude-opus-5-5",
+  "summary": "Adds traktor/trmd, which reads the TRAKTOR4 analysis in MP3s. The Traktor import keeps it next to the collection's analysis, picks the fuller or newer one, and reports where each selected analysis came from. Logic and tests look sound. The only problems are docs and help text that miss one selection rule, and a report count that can mislead.",
+  "tree": "febdbbeca6880a8b70f518d0d1717ad37a20ecce",
+  "version": 1
+}
