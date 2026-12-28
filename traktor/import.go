@@ -412,9 +412,11 @@ func (im *builder) add(a *analysis, track string, selected bool) {
 	}
 }
 
-// ! same compares the tempo, key and cues of two entries as precisely as a collection writes them: the tempo and
-// ! a cue's position to 6 significant digits.
+// ! same compares the tempo, key and cues of the collection's entry a and the file's entry b as precisely as a
+// ! collection writes them: the tempo and a cue's position to 6 significant digits. When the file has no key, it
+// ! is compared as having the key text the collection shows, which the file's Traktor data doesn't hold.
 func same(a, b Entry) bool {
+	b.Key = a.Key
 	if digits(a.BPM) != digits(b.BPM) || !equal(musicalKey(a), musicalKey(b)) || len(a.Cues) != len(b.Cues) {
 		return false
 	}
@@ -436,7 +438,7 @@ func equal[T comparable](a, b *T) bool {
 }
 
 // ! readFile is the entry as the Traktor data in its file has it, with the collection's length of the track,
-// ! which is finer than the file's, and the key the collection shows, which the file's Traktor data doesn't have.
+// ! which is finer than the file's.
 func (im *builder) readFile(e Entry, file string, found bool) (Entry, bool) {
 	if !found {
 		return Entry{}, false
@@ -449,7 +451,7 @@ func (im *builder) readFile(e Entry, file string, found bool) (Entry, bool) {
 		im.skipped.Files = append(im.skipped.Files, SkippedEntry{Entry: e, File: file})
 		return Entry{}, false
 	}
-	out := Entry{Artist: e.Artist, BPM: a.BPM, Key: e.Key, Location: e.Location, Modified: a.Modified, MusicalKey: a.Key, Playtime: e.Playtime, Title: e.Title}
+	out := Entry{Artist: e.Artist, BPM: a.BPM, Location: e.Location, Modified: a.Modified, MusicalKey: a.Key, Playtime: e.Playtime, Title: e.Title}
 	if out.Playtime == 0 {
 		out.Playtime = float64(a.Playtime)
 	}

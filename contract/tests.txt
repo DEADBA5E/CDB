@@ -639,12 +639,14 @@ github.com/DEADBA5E/CDB/traktor_test
     no Traktor data
       no ID3 tag
       no PRIV frame
+    no tempo, cues or key in the file
     selected
       both full, the collection's newer
       both full, the file's newer
       both full, the same day
       no grid in the file
       only a key in the collection
+      only key text in the collection
     tempos
       apart in the 6th digit
       the same to 6 digits

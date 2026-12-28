@@ -1141,6 +1141,9 @@ func TestFileAnalysis(t *testing.T) {
 			"only a key in the collection": {
 				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Key = nil }), keys: 1, pick: traktor.PickFile, provider: traktor.FileProvider,
 			},
+			"only key text in the collection": {
+				entry: traktor.Entry{Key: "8A", Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Key = nil }), keys: 1, pick: traktor.PickFile, provider: traktor.FileProvider,
+			},
 		} {
 			t.Run(name, func(t *testing.T) {
 				lib, skipped := withFile(t, c.entry, trmdtest.MP3(trmdtest.Encode(c.file)))
@@ -1153,6 +1156,14 @@ func TestFileAnalysis(t *testing.T) {
 				require.Len(t, skipped.Keys, c.keys)
 			})
 		}
+	})
+	t.Run("no tempo, cues or key in the file", func(t *testing.T) {
+		e := same
+		e.Key, e.MusicalKey = "8A", nil
+		lib, skipped := withFile(t, e, trmdtest.MP3(trmdtest.Encode(trmd.Analysis{Playtime: 3, Version: 7})))
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
+		require.Empty(t, skipped.Keys)
 	})
 	t.Run("no Traktor data", func(t *testing.T) {
 		untagged := []byte{0xFF, 0xFB, 0x90, 0x00}
