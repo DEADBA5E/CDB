@@ -136,13 +136,14 @@ func TestRead(t *testing.T) {
 		require.Empty(t, c.Playlists[1].Keys)
 	})
 	t.Run("coerced values", func(t *testing.T) {
-		doc := "<NML VERSION=\"19\"><COLLECTION><ENTRY TITLE=\"a\x01b\" ARTIST=\"c&#1;d\"><LOCATION DIR=\"/:\" FILE=\"a.mp3\" VOLUME=\"HD\"></LOCATION>" +
+		doc := "<NML VERSION=\"19\"><COLLECTION><ENTRY TITLE=\"a\x01b\" ARTIST=\"c&#1;d\" MODIFIED_DATE=\"never\"><LOCATION DIR=\"/:\" FILE=\"a.mp3\" VOLUME=\"HD\"></LOCATION>" +
 			"<INFO COMMENT=\"e\xfff\" PLAYCOUNT=\"many\" PLAYTIME_FLOAT=\"NaN\" IMPORT_DATE=\"yesterday\" RANKING=\"\"></INFO><TEMPO BPM=\"+Inf\"></TEMPO><MUSICAL_KEY VALUE=\"x\"></MUSICAL_KEY>" +
 			"<CUE_V2 TYPE=\"0\" START=\"1e999\" HOTCUE=\"one\"></CUE_V2></ENTRY></COLLECTION></NML>"
 		c, err := traktor.Read(t.Context(), strings.NewReader(doc))
 		require.NoError(t, err)
-		require.Equal(t, 10, c.Coerced)
+		require.Equal(t, 11, c.Coerced)
 		e := c.Entries[0]
+		require.Zero(t, e.Modified)
 		require.Equal(t, "a\uFFFDb", e.Title)
 		require.Equal(t, "c\uFFFDd", e.Artist)
 		require.Equal(t, "e\uFFFDf", e.Comment)
@@ -1139,6 +1140,8 @@ func TestFileAnalysis(t *testing.T) {
 			"both full, the collection's newer": {entry: on(other, 2022), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickCollection, provider: traktor.Provider},
 			"both full, the file's newer":       {entry: on(other, 2020), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickNewer, provider: traktor.FileProvider},
 			"both full, the same day":           {entry: on(other, 2021), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickCollection, provider: traktor.Provider},
+			"both full, undated collection":     {entry: other, file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickNewer, provider: traktor.FileProvider},
+			"both full, undated file":           {entry: on(other, 2021), file: fileData(), pick: traktor.PickCollection, provider: traktor.Provider},
 			"neither full, a tempo in both": {
 				entry: traktor.Entry{BPM: 120, Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), keys: 1, pick: traktor.PickCollection, provider: traktor.Provider,
 			},

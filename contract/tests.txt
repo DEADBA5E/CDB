@@ -646,6 +646,8 @@ github.com/DEADBA5E/CDB/traktor_test
       both full, the collection's newer
       both full, the file's newer
       both full, the same day
+      both full, undated collection
+      both full, undated file
       neither full, a tempo in both
       neither full, a tempo only in the file
       neither full, no tempo in either

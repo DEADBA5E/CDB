@@ -353,6 +353,8 @@ func (im *builder) analysis(e Entry, track cdb.Track, file string, found bool) e
 // ! select. An analysis is full when it has a tempo and a beat grid. The file's is selected when the collection has
 // ! none, when only the file's is full, when both are and the file's is newer, or when neither is and only the
 // ! file's has a tempo; else the collection's is, so a tie goes to the collection.
+// ! A day is the zero time when the entry has no MODIFIED_DATE or one that isn't a date, or the file has no FMOD,
+// ! so a file's analysis with a day is newer than an entry's without one, and one without a day never is.
 func pick(nml, file *analysis, nmlDay, fileDay time.Time) string {
 	switch {
 	case nml == nil || !nml.full() && file.full():
