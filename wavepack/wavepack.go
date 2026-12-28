@@ -77,6 +77,16 @@ func Unpack(packed []byte, entryBytes int64) ([]byte, error) {
 	return AppendUnpack(make([]byte, 0), packed, entryBytes)
 }
 
+// ! Size returns the number of bytes that Unpack would return for packed, as its frames declare it,
+// ! without decompressing them.
+func Size(packed []byte, entryBytes int64) (int, error) {
+	_, size, ok := measure(packed, entryBytes)
+	if !ok {
+		return 0, ErrCorrupt
+	}
+	return size, nil
+}
+
 // ! AppendUnpack appends the entries that packed holds to dst, which it grows once by their size.
 // ! On an error it returns dst as it was.
 func AppendUnpack(dst, packed []byte, entryBytes int64) ([]byte, error) {

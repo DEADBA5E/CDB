@@ -28,6 +28,8 @@ type Library struct {
 	Waveforms             []Waveform
 }
 
+// ! Load reads every table of db. A packed waveform row has a nil Data: read its entries with
+// ! WaveformData or UnpackWaveform.
 func Load(ctx context.Context, db DBTX) (Library, error) {
 	q := New(db)
 	var lib Library
