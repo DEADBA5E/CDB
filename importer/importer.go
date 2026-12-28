@@ -31,11 +31,13 @@ type Checker interface {
 }
 
 // ! A Report is what an import left out, and what it imported without its file. Damaged counts the values that were
-// ! unreadable, and so left out or repaired.
+// ! unreadable, and so left out or repaired. Analyses says where the selected analysis of each track came from, for
+// ! a source that has more than one.
 type Report struct {
-	Damaged int
-	NoFile  Groups
-	Skipped Groups
+	Analyses Groups
+	Damaged  int
+	NoFile   Groups
+	Skipped  Groups
 }
 
 type Groups []Group

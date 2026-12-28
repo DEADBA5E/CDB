@@ -30,6 +30,14 @@ const (
 	FileOutside = "outside"
 )
 
+// ! Where the selected analysis of an entry comes from, in Skipped.Picks.
+const (
+	PickCollection = "collection"
+	PickFile       = "file"
+	PickNewer      = "newer"
+	PickSame       = "same"
+)
+
 const (
 	CueFadeIn  = "fade_in"
 	CueFadeOut = "fade_out"
@@ -48,11 +56,18 @@ var ErrNoFiles = errors.New("no file found")
 // ! it imported without a file, keyed by FileMissing or FileOutside. Playlist entries name their
 // ! playlist by its path, such as Sets/Friday. Cues has the entry of each cue that has no position, and Files
 // ! the entries whose file has Traktor data the import couldn't read.
+// !
+// ! Picks has each entry whose file has an analysis, keyed by where its selected one came from: PickSame when the
+// ! collection has the same analysis, PickFile when the collection has none, or its has no tempo or no beat grid and
+// ! the file's has both, PickNewer when both have both and the file's is newer, and else PickCollection. Keys has the
+// ! entries whose selected analysis has no key of its own and took the other's.
 type Skipped struct {
 	Cues            []Entry
 	Entries         map[string][]SkippedEntry
 	Files           []SkippedEntry
+	Keys            []SkippedEntry
 	NoFile          map[string][]SkippedEntry
+	Picks           map[string][]SkippedEntry
 	PlaylistEntries []PlaylistEntry
 	SmartPlaylists  []string
 }
@@ -71,8 +86,8 @@ type PlaylistEntry struct {
 
 // ! Source is a Traktor collection. Read looks up its files, and an entry whose file is missing or outside the library
 // ! folder comes in without a file, as the iTunes import brings in a track stored elsewhere. It also reads the analysis
-// ! Traktor keeps in each file it finds, which gives the tempo, key, cues and beat grid of an entry the collection has
-// ! none for.
+// ! Traktor keeps in each file it finds, which is selected over the collection's when it has a tempo and a beat grid
+// ! and the collection's doesn't, or when both have and the file's is newer.
 type Source struct {
 	File    string
 	Options Options
@@ -133,7 +148,7 @@ func ToCDB(ctx context.Context, c Collection, opts Options) (cdb.Library, Skippe
 		observed: convert.Timestamp(c.Modified),
 		opts:     opts,
 		reasons:  map[string]string{},
-		skipped:  Skipped{Entries: map[string][]SkippedEntry{}, NoFile: map[string][]SkippedEntry{}},
+		skipped:  Skipped{Entries: map[string][]SkippedEntry{}, NoFile: map[string][]SkippedEntry{}, Picks: map[string][]SkippedEntry{}},
 	}
 	im.entities = convert.NewEntities(&im.lib)
 	if c.Path != "" {
@@ -290,9 +305,9 @@ func (im *builder) entry(e Entry) error {
 	return im.analysis(e, track, file, found)
 }
 
-// ! analysis keeps the analysis of the collection, and the one Traktor wrote into the entry's file, which
-// ! can be older or newer. The collection's is selected when it has one; the file's is kept beside it when it
-// ! is another analysis, and left out when it is the same one.
+// ! analysis keeps the analysis of the collection, and the one Traktor wrote into the entry's file, which can be
+// ! older or newer, and selects one as pick says. When the selected one has no key, it takes the other's. The file's is
+// ! left out when it is the same analysis as the collection's.
 func (im *builder) analysis(e Entry, track cdb.Track, file string, found bool) error {
 	nml, err := im.build(e, Provider)
 	if err != nil {
@@ -300,7 +315,9 @@ func (im *builder) analysis(e Entry, track cdb.Track, file string, found bool) e
 	}
 	fe, ok := im.readFile(e, file, found)
 	if nml != nil && ok && same(e, fe) {
-		ok = false
+		im.skipped.Picks[PickSame] = append(im.skipped.Picks[PickSame], SkippedEntry{Entry: e, File: file})
+		im.add(nml, track.Uuid, true)
+		return nil
 	}
 	var inFile *analysis
 	if ok {
@@ -308,13 +325,41 @@ func (im *builder) analysis(e Entry, track cdb.Track, file string, found bool) e
 			return err
 		}
 	}
+	if inFile == nil {
+		if nml != nil {
+			im.add(nml, track.Uuid, true)
+		}
+		return nil
+	}
+	how := pick(nml, inFile, e.Modified, fe.Modified)
+	selected, other := nml, inFile
+	if how != PickCollection {
+		selected, other = inFile, nml
+	}
+	if selected.key == nil && other != nil && other.key != nil {
+		selected.key = other.key
+		im.skipped.Keys = append(im.skipped.Keys, SkippedEntry{Entry: e, File: file})
+	}
+	im.skipped.Picks[how] = append(im.skipped.Picks[how], SkippedEntry{Entry: e, File: file})
 	if nml != nil {
-		im.add(nml, track.Uuid, true)
+		im.add(nml, track.Uuid, selected == nml)
 	}
-	if inFile != nil {
-		im.add(inFile, track.Uuid, nml == nil)
-	}
+	im.add(inFile, track.Uuid, selected == inFile)
 	return nil
+}
+
+// ! pick is which of the collection's analysis, written on the day nmlDay, and the file's, written on fileDay, to
+// ! select. An analysis is full when it has a tempo and a beat grid. The file's is selected when the collection has
+// ! none, when only the file's is full, or when both are and the file's is newer; else the collection's is, so a
+// ! tie goes to the collection.
+func pick(nml, file *analysis, nmlDay, fileDay time.Time) string {
+	switch {
+	case nml == nil || !nml.full() && file.full():
+		return PickFile
+	case nml.full() && file.full() && fileDay.After(nmlDay):
+		return PickNewer
+	}
+	return PickCollection
 }
 
 type analysis struct {
@@ -323,6 +368,10 @@ type analysis struct {
 	cues     []cdb.Cue
 	key      *string
 	provider string
+}
+
+func (a *analysis) full() bool {
+	return a.bpm != nil && a.beats != nil
 }
 
 func (im *builder) build(e Entry, provider string) (*analysis, error) {
@@ -400,7 +449,7 @@ func (im *builder) readFile(e Entry, file string, found bool) (Entry, bool) {
 		im.skipped.Files = append(im.skipped.Files, SkippedEntry{Entry: e, File: file})
 		return Entry{}, false
 	}
-	out := Entry{Artist: e.Artist, BPM: a.BPM, Key: e.Key, Location: e.Location, MusicalKey: a.Key, Playtime: e.Playtime, Title: e.Title}
+	out := Entry{Artist: e.Artist, BPM: a.BPM, Key: e.Key, Location: e.Location, Modified: a.Modified, MusicalKey: a.Key, Playtime: e.Playtime, Title: e.Title}
 	if out.Playtime == 0 {
 		out.Playtime = float64(a.Playtime)
 	}

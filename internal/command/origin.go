@@ -126,10 +126,11 @@ func report(w io.Writer, r importer.Report, list bool) {
 	if r.Damaged > 0 {
 		line("left out or repaired", importer.Groups{{Items: make([]string, r.Damaged), Many: "damaged values", One: "damaged value"}})
 	}
+	line("selected analyses:", r.Analyses)
 	if !list {
 		return
 	}
-	for _, groups := range []importer.Groups{r.NoFile, r.Skipped} {
+	for _, groups := range []importer.Groups{r.NoFile, r.Skipped, r.Analyses} {
 		for _, g := range groups {
 			fmt.Fprintf(w, "  %s:\n    %s\n", g.Many, strings.Join(g.Items, "\n    "))
 		}
