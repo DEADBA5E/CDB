@@ -653,6 +653,8 @@ github.com/DEADBA5E/CDB/traktor_test
       only a key in the collection
       only key text in the collection
     tempos
+      0.002 apart
+      a float32 and 6 decimals
       apart in the 6th digit
       the same to 6 digits
     the same analysis as the collection

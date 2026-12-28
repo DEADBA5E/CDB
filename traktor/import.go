@@ -415,12 +415,13 @@ func (im *builder) add(a *analysis, track string, selected bool) {
 	}
 }
 
-// ! same compares the tempo, key and cues of the collection's entry a and the file's entry b as precisely as a
-// ! collection writes them: the tempo and a cue's position to 6 significant digits. When the file has no key, it
-// ! is compared as having the key text the collection shows, which the file's Traktor data doesn't hold.
+// ! same compares the tempo, key and cues of the collection's entry a and the file's entry b: the tempo to a
+// ! relative 1e-5, as the file holds a float32 and the collection 6 decimals, and a cue's position to 6
+// ! significant digits. When the file has no key, it is compared as having the key text the collection shows,
+// ! which the file's Traktor data doesn't hold.
 func same(a, b Entry) bool {
 	b.Key = a.Key
-	if digits(a.BPM) != digits(b.BPM) || !equal(musicalKey(a), musicalKey(b)) || len(a.Cues) != len(b.Cues) {
+	if math.Abs(a.BPM-b.BPM) > 1e-5*max(math.Abs(a.BPM), math.Abs(b.BPM)) || !equal(musicalKey(a), musicalKey(b)) || len(a.Cues) != len(b.Cues) {
 		return false
 	}
 	for i, c := range a.Cues {

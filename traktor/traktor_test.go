@@ -1087,8 +1087,10 @@ func TestFileAnalysis(t *testing.T) {
 			analyses         int
 			collection, file float64
 		}{
-			"apart in the 6th digit": {analyses: 2, collection: 120.0001, file: 120.0049},
-			"the same to 6 digits":   {analyses: 1, collection: 112.985001, file: 112.984955},
+			"0.002 apart":              {analyses: 2, collection: 120.0205, file: 120.0225},
+			"a float32 and 6 decimals": {analyses: 1, collection: 120.0205, file: 120.0205},
+			"apart in the 6th digit":   {analyses: 2, collection: 120.0001, file: 120.0049},
+			"the same to 6 digits":     {analyses: 1, collection: 112.985001, file: 112.984955},
 		} {
 			t.Run(name, func(t *testing.T) {
 				data := fileData()
