@@ -576,6 +576,8 @@ github.com/DEADBA5E/CDB/traktor/trmd_test
       ID3v2.4 compressed
       ID3v2.4 extended header
       ID3v2.4 grouped
+      ID3v2.4 plain 300, UTF-16
+      ID3v2.4 plain 300, capitals
       ID3v2.4 plain size of 300
       ID3v2.4 plain sizes
       ID3v2.4 unsynchronized frame

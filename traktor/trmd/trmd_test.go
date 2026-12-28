@@ -172,6 +172,8 @@ func TestFind(t *testing.T) {
 			"ID3v2.4 compressed":           tag(4, 0, nil, frame{body: append(syncsafe(len(plain)), compressed...), flags: 0x09, id: "PRIV"}),
 			"ID3v2.4 extended header":      tag(4, 0x40, []byte{0, 0, 0, 6, 1, 0}, frame{body: plain, id: "PRIV"}),
 			"ID3v2.4 grouped":              tag(4, 0, nil, frame{body: append([]byte{7}, plain...), flags: 0x40, id: "PRIV"}),
+			"ID3v2.4 plain 300, UTF-16":    plainSizes(tag(3, 0, nil, frame{body: append([]byte{1, 0xFF, 0xFE}, append(bytes.Repeat([]byte("X\x00"), 148), 0, 0)...)[:300], id: "TIT2"}, frame{body: plain, id: "PRIV"})),
+			"ID3v2.4 plain 300, capitals":  plainSizes(tag(3, 0, nil, frame{body: append([]byte{0}, bytes.Repeat([]byte("X"), 299)...), id: "TIT2"}, frame{body: plain, id: "PRIV"})),
 			"ID3v2.4 plain size of 300":    plainSizes(tag(3, 0, nil, frame{body: append([]byte{0}, bytes.Repeat([]byte("x"), 299)...), id: "TIT2"}, frame{body: plain, id: "PRIV"})),
 			"ID3v2.4 plain sizes":          plainSizes(tag(3, 0, nil, text, frame{body: plain, id: "PRIV"})),
 			"ID3v2.4 unsynchronized frame": tag(4, 0, nil, frame{body: append(syncsafe(len(plain)), unsync(plain)...), flags: 0x03, id: "PRIV"}),

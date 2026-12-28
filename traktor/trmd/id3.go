@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"io"
 	"os"
+	"slices"
 
 	"github.com/cockroachdb/errors"
 )
@@ -62,6 +63,7 @@ func Find(r io.ReaderAt) ([]byte, error) {
 			return nil, err
 		}
 	}
+	t.plain = version == 3 || t.plainSizes(pos)
 	for {
 		h, ok, err := t.header(pos)
 		if err != nil {
@@ -70,7 +72,7 @@ func Find(r io.ReaderAt) ([]byte, error) {
 		if !ok || !frameID(h[:4]) {
 			return nil, ErrNone
 		}
-		id, size := string(h[:4]), t.frameSize(pos, h)
+		id, size := string(h[:4]), t.frameSize(h)
 		end := pos + 10 + int64(size)
 		if !t.resynced && end > t.size {
 			return nil, damagedf("frame %q runs past the end of the ID3 tag", id)
@@ -88,6 +90,7 @@ func Find(r io.ReaderAt) ([]byte, error) {
 // ! A tag reads the frames of an ID3 tag, after its header. The r of an unsynchronized ID3v2.3 tag is resynced,
 // ! so it reads forward only, and its length is unknown: size, the length before resynchronization, is more.
 type tag struct {
+	plain    bool
 	r        io.ReaderAt
 	resynced bool
 	size     int64
@@ -136,37 +139,54 @@ func (t tag) header(off int64) ([10]byte, bool, error) {
 	return h, false, damagedf("the file ends inside its ID3 tag")
 }
 
-// ! frameSize is the size in the header h of the frame at off. Sizes in ID3v2.4 are syncsafe, but some writers put
-// ! plain ones, so a size is read as plain when a byte has its high bit set, or when only the plain size ends where
-// ! another frame, padding or the tag does.
-func (t tag) frameSize(off int64, h [10]byte) uint32 {
-	plain := binary.BigEndian.Uint32(h[4:])
-	if t.version != 4 {
-		return plain
-	}
-	safe, ok := syncsafe(h[4:])
-	switch {
-	case !ok:
-		return plain
-	case safe == plain || t.frameAt(off+10+int64(safe)):
+// ! frameSize is the size in the frame header h, which is read as plain when the tag's sizes are, or when a byte
+// ! has its high bit set.
+func (t tag) frameSize(h [10]byte) uint32 {
+	if safe, ok := syncsafe(h[4:]); ok && !t.plain {
 		return safe
-	case t.frameAt(off + 10 + int64(plain)):
-		return plain
 	}
-	return safe
+	return binary.BigEndian.Uint32(h[4:])
 }
 
-// ! frameAt reports whether a frame, padding or the end of the tag is at off.
-func (t tag) frameAt(off int64) bool {
-	if off >= t.size {
-		return off == t.size
+// ! plainSizes reports whether the frame sizes of an ID3v2.4 tag, whose frames start at off, are plain, as some
+// ! writers put them, rather than syncsafe. It walks the frames once each way. A walk that lands only on frame
+// ! headers until padding or the end of the tag beats one that doesn't, and else the walk that reads more frames
+// ! wins. A tie is syncsafe.
+func (t tag) plainSizes(off int64) bool {
+	safe, safeEnds := t.walk(off, false)
+	plain, plainEnds := t.walk(off, true)
+	if safeEnds != plainEnds {
+		return plainEnds
 	}
-	var id [4]byte
-	n, _ := t.r.ReadAt(id[:], off)
-	if n > 0 && id[0] == 0 {
-		return true
+	return plain > safe
+}
+
+// ! walk counts the frame headers from off with sizes read as plain or syncsafe, and reports whether the last frame
+// ! ends at padding, ten zero bytes or what is left of the tag, or at the end of the tag.
+func (t tag) walk(off int64, plain bool) (int, bool) {
+	frames := 0
+	for off < t.size {
+		var b [10]byte
+		h := b[:min(10, t.size-off)]
+		if n, _ := t.r.ReadAt(h, off); n < len(h) {
+			return frames, false
+		}
+		if !slices.ContainsFunc(h, func(c byte) bool { return c != 0 }) {
+			return frames, true
+		}
+		if len(h) < 10 || !frameID(h[:4]) {
+			return frames, false
+		}
+		size, ok := binary.BigEndian.Uint32(h[4:]), true
+		if !plain {
+			size, ok = syncsafe(h[4:])
+		}
+		if off += 10 + int64(size); !ok || off > t.size {
+			return frames, false
+		}
+		frames++
 	}
-	return n == len(id) && frameID(id[:])
+	return frames, true
 }
 
 // ! frameID reports whether id can be the ID of a frame. A tag whose size counts more than its frames, as some
