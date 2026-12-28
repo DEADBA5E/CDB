@@ -35,6 +35,9 @@ func (s Skipped) report() importer.Report {
 	for _, e := range s.PlaylistEntries {
 		r.Skipped.Add("playlist entry", "playlist entries", fmt.Sprintf("%s: %s (%s)", e.Playlist, e.Key, e.Reason))
 	}
+	for _, e := range s.Files {
+		r.Skipped.Add("file with unreadable Traktor data", "files with unreadable Traktor data", describe(e))
+	}
 	for _, e := range s.Cues {
 		r.Skipped.Add("cue with no position", "cues with no position", describe(SkippedEntry{Entry: e}))
 	}

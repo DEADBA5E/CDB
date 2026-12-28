@@ -616,6 +616,16 @@ github.com/DEADBA5E/CDB/traktor_test
       marker before the start
       marker far after the end
       marker far before the start
+  TestFileAnalysis
+    a missing file
+    an entry with no analysis
+    an entry with no length
+    another analysis than the collection's
+    damaged Traktor data
+    no Traktor data
+    the same analysis as the collection
+  TestFileAnalysisReport
+    unreadable data
   TestGrid
     markers
       beats before the marker

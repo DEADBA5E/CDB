@@ -33,7 +33,8 @@ to a link to its media folder.
 The track paths of a .nml become relative to the folder of the library. The .nml has those
 of the machine that wrote it; use -map to say where the files are now. Tracks whose file is
 missing or outside that folder come in without one. An import that finds none of its files
-saves nothing, so it can run again with other maps.
+saves nothing, so it can run again with other maps. The tempo, key, cues and beat grid that
+Traktor wrote into an MP3 come in too, selected only for a track the .nml has none for.
 
 The track paths of a drive are relative to its top folder, so keep the library there. A drive
 is read from its OneLibrary, or from the export.pdb of older players if it has no other; give

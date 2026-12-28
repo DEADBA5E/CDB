@@ -15,9 +15,12 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
+// ! FileProvider is the provider of the analyses and cues read from the Traktor data inside audio files, and
+// ! Provider of those from the collection.
 const (
-	CatalogKind = "traktor"
-	Provider    = "traktor"
+	CatalogKind  = "traktor"
+	FileProvider = "traktor-file"
+	Provider     = "traktor"
 )
 
 const (
