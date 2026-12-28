@@ -70,12 +70,7 @@ func Find(r io.ReaderAt) ([]byte, error) {
 		if !ok {
 			return nil, ErrNone
 		}
-		id := string(h[:4])
-		// ! Some writers put plain sizes in ID3v2.4 frames, so a size that isn't syncsafe is read as one.
-		size := binary.BigEndian.Uint32(h[4:])
-		if s, ok := syncsafe(h[4:]); ok && version == 4 {
-			size = s
-		}
+		id, size := string(h[:4]), t.frameSize(pos, h)
 		end := pos + 10 + int64(size)
 		if !t.resynced && end > t.size {
 			return nil, damagedf("frame %q runs past the end of the ID3 tag", id)
@@ -139,6 +134,47 @@ func (t tag) header(off int64) ([10]byte, bool, error) {
 		return h, false, nil
 	}
 	return h, false, damagedf("the file ends inside its ID3 tag")
+}
+
+// ! frameSize is the size in the header h of the frame at off. Sizes in ID3v2.4 are syncsafe, but some writers put
+// ! plain ones, so a size is read as plain when a byte has its high bit set, or when only the plain size ends where
+// ! another frame, padding or the tag does.
+func (t tag) frameSize(off int64, h [10]byte) uint32 {
+	plain := binary.BigEndian.Uint32(h[4:])
+	if t.version != 4 {
+		return plain
+	}
+	safe, ok := syncsafe(h[4:])
+	switch {
+	case !ok:
+		return plain
+	case safe == plain || t.frameAt(off+10+int64(safe)):
+		return safe
+	case t.frameAt(off + 10 + int64(plain)):
+		return plain
+	}
+	return safe
+}
+
+// ! frameAt reports whether a frame, padding or the end of the tag is at off.
+func (t tag) frameAt(off int64) bool {
+	if off >= t.size {
+		return off == t.size
+	}
+	var id [4]byte
+	n, _ := t.r.ReadAt(id[:], off)
+	if n > 0 && id[0] == 0 {
+		return true
+	}
+	if n < len(id) {
+		return false
+	}
+	for _, c := range id {
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
 }
 
 // ! priv is the data of the PRIV frame of size bytes at off, and whether TRAKTOR4 owns it. It reads the owner first,
