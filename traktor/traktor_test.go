@@ -5,6 +5,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/DEADBA5E/CDB/importer"
 	"github.com/DEADBA5E/CDB/traktor"
+	"github.com/DEADBA5E/CDB/traktor/trmd"
+	"github.com/DEADBA5E/CDB/traktor/trmd/trmdtest"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
@@ -93,6 +96,7 @@ func TestRead(t *testing.T) {
 			Label:       "Mute",
 			LastPlayed:  time.Date(2018, 4, 27, 0, 0, 0, 0, time.UTC),
 			Location:    traktor.Location{Dir: "/:Users/:dj/:Music/:The Band/:Debut/:", File: "01 Opening & Closing.mp3", Volume: "Macintosh HD"},
+			Modified:    time.Date(2016, 8, 14, 0, 0, 0, 0, time.UTC),
 			MusicalKey:  new(int64(21)),
 			PlayCount:   11,
 			Playtime:    3.6,
@@ -132,13 +136,14 @@ func TestRead(t *testing.T) {
 		require.Empty(t, c.Playlists[1].Keys)
 	})
 	t.Run("coerced values", func(t *testing.T) {
-		doc := "<NML VERSION=\"19\"><COLLECTION><ENTRY TITLE=\"a\x01b\" ARTIST=\"c&#1;d\"><LOCATION DIR=\"/:\" FILE=\"a.mp3\" VOLUME=\"HD\"></LOCATION>" +
+		doc := "<NML VERSION=\"19\"><COLLECTION><ENTRY TITLE=\"a\x01b\" ARTIST=\"c&#1;d\" MODIFIED_DATE=\"never\"><LOCATION DIR=\"/:\" FILE=\"a.mp3\" VOLUME=\"HD\"></LOCATION>" +
 			"<INFO COMMENT=\"e\xfff\" PLAYCOUNT=\"many\" PLAYTIME_FLOAT=\"NaN\" IMPORT_DATE=\"yesterday\" RANKING=\"\"></INFO><TEMPO BPM=\"+Inf\"></TEMPO><MUSICAL_KEY VALUE=\"x\"></MUSICAL_KEY>" +
 			"<CUE_V2 TYPE=\"0\" START=\"1e999\" HOTCUE=\"one\"></CUE_V2></ENTRY></COLLECTION></NML>"
 		c, err := traktor.Read(t.Context(), strings.NewReader(doc))
 		require.NoError(t, err)
-		require.Equal(t, 10, c.Coerced)
+		require.Equal(t, 11, c.Coerced)
 		e := c.Entries[0]
+		require.Zero(t, e.Modified)
 		require.Equal(t, "a\uFFFDb", e.Title)
 		require.Equal(t, "c\uFFFDd", e.Artist)
 		require.Equal(t, "e\uFFFDf", e.Comment)
@@ -1009,5 +1014,250 @@ func TestTotals(t *testing.T) {
 				require.Nil(t, track.DiscCount)
 			})
 		}
+	})
+}
+
+// ! withFile imports a collection of the single entry e, whose file holds data.
+func withFile(t *testing.T, e traktor.Entry, data []byte) (cdb.Library, traktor.Skipped) {
+	t.Helper()
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, "a.mp3"), data, 0o644))
+	e.Location = traktor.Location{Dir: "/:", File: "a.mp3", Volume: "HD"}
+	return toCDB(t, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+}
+
+func fileData() trmd.Analysis {
+	return trmd.Analysis{
+		BPM: 120,
+		Cues: []trmd.Cue{
+			{HotCue: 0, Name: "AutoGrid", Repeats: -1, Start: 250.0004, Type: trmd.CueTypeGrid},
+			{HotCue: 1, Len: 1000.0004, Name: "n.n.", Repeats: -1, Start: 1250.0004, Type: trmd.CueTypeLoop},
+		},
+		Key:      new(int64(21)),
+		Playtime: 3,
+		Version:  7,
+	}
+}
+
+func TestFileAnalysis(t *testing.T) {
+	mp3 := trmdtest.MP3(trmdtest.Encode(fileData()))
+	t.Run("an entry with no analysis", func(t *testing.T) {
+		lib, _ := withFile(t, traktor.Entry{Playtime: 2.5}, mp3)
+		require.Len(t, lib.Analyses, 1)
+		a := lib.Analyses[0]
+		require.Equal(t, cdb.Analysis{Bpm100: new(int64(12000)), Key: new("8A"), Provider: new(traktor.FileProvider), Selected: 1, TrackUuid: lib.Tracks[0].Uuid, Uuid: a.Uuid}, a)
+		src := new(traktor.FileProvider)
+		require.Equal(t, []cdb.Cue{
+			{AnalysisUuid: a.Uuid, Comment: new("AutoGrid"), CueIndex: 0, HotCue: new(int64(1)), Kind: new(traktor.CueHot), Source: src, TimeMs: new(int64(250))},
+			{AnalysisUuid: a.Uuid, CueIndex: 1, HotCue: new(int64(2)), Kind: new(traktor.CueHot), LoopTimeMs: new(int64(2250)), Source: src, TimeMs: new(int64(1250))},
+		}, lib.Cues)
+		require.Len(t, lib.BeatGrids, 1)
+		beats, err := cdb.DecodeBeats(lib.BeatGrids[0].BeatsJson)
+		require.NoError(t, err)
+		require.Equal(t, []cdb.Beat{{1, 12000, 250, 250000}, {2, 12000, 750, 750000}, {3, 12000, 1250, 1250000}, {4, 12000, 1750, 1750000}, {1, 12000, 2250, 2250000}}, beats,
+			"the grid ends where the collection says the track does, which is finer than the file")
+		require.Nil(t, lib.Tracks[0].Bpm100, "the track keeps what the collection says")
+	})
+	t.Run("an entry with no length", func(t *testing.T) {
+		lib, _ := withFile(t, traktor.Entry{}, mp3)
+		beats, err := cdb.DecodeBeats(lib.BeatGrids[0].BeatsJson)
+		require.NoError(t, err)
+		require.Len(t, beats, 6, "the grid ends at the length in the file")
+	})
+	same := traktor.Entry{BPM: 120, Cues: []traktor.Cue{
+		{HotCue: 0, Name: "AutoGrid", Start: 250, Type: traktor.CueTypeGrid},
+		{HotCue: 1, Len: 1000, Name: "n.n.", Start: 1250, Type: traktor.CueTypeLoop},
+	}, MusicalKey: new(int64(21)), Playtime: 2.5}
+	t.Run("the same analysis as the collection", func(t *testing.T) {
+		lib, _ := withFile(t, same, mp3)
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
+		require.Len(t, lib.Cues, 2)
+	})
+	t.Run("the same analysis, with the key as text in the collection", func(t *testing.T) {
+		data := fileData()
+		data.Key = nil
+		e := same
+		e.Key, e.MusicalKey = "8A", nil
+		lib, _ := withFile(t, e, trmdtest.MP3(trmdtest.Encode(data)))
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, "8A", *lib.Analyses[0].Key)
+	})
+	t.Run("tempos", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			analyses         int
+			collection, file float64
+		}{
+			"0.002 apart":              {analyses: 2, collection: 120.0205, file: 120.0225},
+			"a float32 and 6 decimals": {analyses: 1, collection: 120.0205, file: 120.0205},
+			"apart in the 6th digit":   {analyses: 2, collection: 120.0001, file: 120.0049},
+			"the same to 6 digits":     {analyses: 1, collection: 112.985001, file: 112.984955},
+		} {
+			t.Run(name, func(t *testing.T) {
+				data := fileData()
+				data.BPM = c.file
+				e := same
+				e.BPM = c.collection
+				lib, _ := withFile(t, e, trmdtest.MP3(trmdtest.Encode(data)))
+				require.Len(t, lib.Analyses, c.analyses)
+			})
+		}
+	})
+	t.Run("another analysis than the collection's", func(t *testing.T) {
+		e := same
+		e.Cues = append(slices.Clone(e.Cues), traktor.Cue{HotCue: -1, Name: "Drop", Start: 2000, Type: traktor.CueTypeCue})
+		lib, _ := withFile(t, e, mp3)
+		require.Len(t, lib.Analyses, 2)
+		nml, file := lib.Analyses[0], lib.Analyses[1]
+		require.Equal(t, traktor.Provider, *nml.Provider)
+		require.Equal(t, int64(1), nml.Selected, "the collection wins")
+		require.Equal(t, traktor.FileProvider, *file.Provider)
+		require.Equal(t, int64(0), file.Selected)
+		require.Len(t, lib.Cues, 5)
+		require.Len(t, lib.BeatGrids, 2)
+	})
+	t.Run("selected", func(t *testing.T) {
+		day := func(year int) time.Time { return time.Date(year, 3, 1, 0, 0, 0, 0, time.UTC) }
+		with := func(change func(*trmd.Analysis)) trmd.Analysis {
+			a := fileData()
+			change(&a)
+			return a
+		}
+		keyless, other := same, same
+		keyless.MusicalKey = nil
+		other.Cues = append(slices.Clone(other.Cues), traktor.Cue{HotCue: -1, Name: "Drop", Start: 2000, Type: traktor.CueTypeCue})
+		on := func(e traktor.Entry, year int) traktor.Entry {
+			e.Modified = day(year)
+			return e
+		}
+		for name, c := range map[string]struct {
+			entry    traktor.Entry
+			file     trmd.Analysis
+			keys     int
+			pick     string
+			provider string
+		}{
+			"both full, the collection's newer": {entry: on(other, 2022), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickCollection, provider: traktor.Provider},
+			"both full, the file's newer":       {entry: on(other, 2020), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickNewer, provider: traktor.FileProvider},
+			"both full, the same day":           {entry: on(other, 2021), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickCollection, provider: traktor.Provider},
+			"both full, undated collection":     {entry: other, file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickNewer, provider: traktor.FileProvider},
+			"both full, undated file":           {entry: on(other, 2021), file: fileData(), pick: traktor.PickCollection, provider: traktor.Provider},
+			"neither full, a tempo in both": {
+				entry: traktor.Entry{BPM: 120, Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), keys: 1, pick: traktor.PickCollection, provider: traktor.Provider,
+			},
+			"neither full, a tempo only in the file": {
+				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), pick: traktor.PickTempo, provider: traktor.FileProvider,
+			},
+			"neither full, no tempo in either": {
+				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.BPM = 0 }), pick: traktor.PickCollection, provider: traktor.Provider,
+			},
+			"no grid in the file": {entry: keyless, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), keys: 1, pick: traktor.PickCollection, provider: traktor.Provider},
+			"only a key in the collection": {
+				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Key = nil }), keys: 1, pick: traktor.PickFile, provider: traktor.FileProvider,
+			},
+			"only key text in the collection": {
+				entry: traktor.Entry{Key: "8A", Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Key = nil }), keys: 1, pick: traktor.PickFile, provider: traktor.FileProvider,
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				lib, skipped := withFile(t, c.entry, trmdtest.MP3(trmdtest.Encode(c.file)))
+				require.Len(t, lib.Analyses, 2)
+				i := slices.IndexFunc(lib.Analyses, func(a cdb.Analysis) bool { return a.Selected == 1 })
+				require.GreaterOrEqual(t, i, 0)
+				require.Equal(t, c.provider, *lib.Analyses[i].Provider)
+				require.Equal(t, "8A", *lib.Analyses[i].Key, "a selected analysis with no key takes the other's")
+				require.Len(t, skipped.Picks[c.pick], 1)
+				require.Len(t, skipped.Keys, c.keys)
+			})
+		}
+	})
+	t.Run("no tempo, cues or key in the file", func(t *testing.T) {
+		e := same
+		e.Key, e.MusicalKey = "8A", nil
+		lib, skipped := withFile(t, e, trmdtest.MP3(trmdtest.Encode(trmd.Analysis{Playtime: 3, Version: 7})))
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
+		require.Empty(t, skipped.Keys)
+		require.Empty(t, skipped.Picks, "Traktor data with nothing in it is no analysis to pick")
+	})
+	t.Run("only key text in the collection, nothing in the file", func(t *testing.T) {
+		lib, skipped := withFile(t, traktor.Entry{Key: "8A", Title: "Song"}, trmdtest.MP3(trmdtest.Encode(trmd.Analysis{Playtime: 3, Version: 7})))
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
+		require.Empty(t, skipped.Picks, "the collection's analysis isn't counted as the same as an empty one")
+	})
+	t.Run("no Traktor data", func(t *testing.T) {
+		untagged := []byte{0xFF, 0xFB, 0x90, 0x00}
+		titled := append([]byte("ID3\x04\x00\x00\x00\x00\x00\x0bTIT2\x00\x00\x00\x01\x00\x00\x03"), untagged...)
+		for name, b := range map[string][]byte{"no ID3 tag": untagged, "no PRIV frame": titled} {
+			t.Run(name, func(t *testing.T) {
+				lib, skipped := withFile(t, traktor.Entry{}, b)
+				require.Empty(t, lib.Analyses)
+				require.Empty(t, skipped.Files)
+			})
+		}
+	})
+	t.Run("a file cut short in its ID3 tag", func(t *testing.T) {
+		lib, skipped := withFile(t, traktor.Entry{}, trmdtest.MP3(nil)[:20])
+		require.Empty(t, lib.Analyses)
+		require.Len(t, skipped.Files, 1)
+	})
+	t.Run("damaged Traktor data", func(t *testing.T) {
+		lib, skipped := withFile(t, traktor.Entry{BPM: 120, Title: "Song"}, trmdtest.MP3([]byte("DMRT\xff\xff\xff\xff\x00\x00\x00\x00")))
+		require.Len(t, lib.Analyses, 1)
+		require.Len(t, skipped.Files, 1)
+		require.Equal(t, "Song", skipped.Files[0].Entry.Title)
+	})
+	t.Run("a missing file", func(t *testing.T) {
+		root := t.TempDir()
+		e := traktor.Entry{Location: traktor.Location{Dir: "/:", File: "gone.mp3", Volume: "HD"}}
+		lib, skipped := toCDB(t, traktor.Collection{Entries: []traktor.Entry{e}}, traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root})
+		require.Empty(t, lib.Analyses)
+		require.Empty(t, skipped.Files)
+	})
+}
+
+func TestFileAnalysisReport(t *testing.T) {
+	t.Run("selected analyses", func(t *testing.T) {
+		root := t.TempDir()
+		data := fileData()
+		data.Key = nil
+		require.NoError(t, os.WriteFile(filepath.Join(root, "a.mp3"), trmdtest.MP3(trmdtest.Encode(data)), 0o644))
+		nml := filepath.Join(root, "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<NML VERSION="19"><COLLECTION ENTRIES="1"><ENTRY TITLE="Song" ARTIST="Band"><LOCATION DIR="/:" FILE="a.mp3" VOLUME="HD"></LOCATION><TEMPO BPM="120"></TEMPO><MUSICAL_KEY VALUE="21"></MUSICAL_KEY></ENTRY></COLLECTION></NML>`), 0o644))
+		_, report, err := traktor.Source{File: nml, Options: traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root}}.Read(t.Context())
+		require.NoError(t, err)
+		require.Empty(t, report.Skipped)
+		song := []string{"Band - Song (" + filepath.Join(root, "a.mp3") + ")"}
+		require.Equal(t, importer.Groups{
+			{Items: song, Many: "from the files (no tempo or grid in the collection)", One: "from the file (no tempo or grid in the collection)"},
+			{Items: song, Many: "keys taken from the other", One: "key taken from the other"},
+		}, report.Analyses)
+	})
+	t.Run("a tempo only in the file", func(t *testing.T) {
+		root := t.TempDir()
+		data := fileData()
+		data.Cues = data.Cues[1:]
+		require.NoError(t, os.WriteFile(filepath.Join(root, "a.mp3"), trmdtest.MP3(trmdtest.Encode(data)), 0o644))
+		nml := filepath.Join(root, "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<NML VERSION="19"><COLLECTION ENTRIES="1"><ENTRY TITLE="Song" ARTIST="Band"><LOCATION DIR="/:" FILE="a.mp3" VOLUME="HD"></LOCATION><MUSICAL_KEY VALUE="21"></MUSICAL_KEY></ENTRY></COLLECTION></NML>`), 0o644))
+		_, report, err := traktor.Source{File: nml, Options: traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root}}.Read(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, importer.Groups{
+			{Items: []string{"Band - Song (" + filepath.Join(root, "a.mp3") + ")"}, Many: "from the files (no grid in either, a tempo only in the file)", One: "from the file (no grid in either, a tempo only in the file)"},
+		}, report.Analyses)
+	})
+	t.Run("unreadable data", func(t *testing.T) {
+		root := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(root, "a.mp3"), trmdtest.MP3([]byte("DMRT")), 0o644))
+		nml := filepath.Join(root, "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<NML VERSION="19"><COLLECTION ENTRIES="1"><ENTRY TITLE="Song" ARTIST="Band"><LOCATION DIR="/:" FILE="a.mp3" VOLUME="HD"></LOCATION></ENTRY></COLLECTION></NML>`), 0o644))
+		_, report, err := traktor.Source{File: nml, Options: traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root}}.Read(t.Context())
+		require.NoError(t, err)
+		require.Len(t, report.Skipped, 1)
+		require.Equal(t, "1 file with unreadable Traktor data", report.Skipped[0].String())
 	})
 }

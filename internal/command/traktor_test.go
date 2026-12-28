@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/DEADBA5E/CDB/traktor/trmd"
+	"github.com/DEADBA5E/CDB/traktor/trmd/trmdtest"
 	cdb "github.com/DEADBA5E/CDB/v2"
 	"github.com/stretchr/testify/require"
 )
@@ -92,6 +94,19 @@ func TestImportTraktor(t *testing.T) {
 		code, stdout, stderr := run(t, "import", "-v", "-o", filepath.Join(folder, "main.cdb"), "-map", "/Users/dj="+folder, nml)
 		require.Zero(t, code, stderr)
 		require.Contains(t, stdout, "  skipped 1 track with no file\n  tracks with no file:\n    Nowhere (HD/:Users/:dj/:)\n", "worded as in an XML import")
+	})
+
+	t.Run("analysis in a file", func(t *testing.T) {
+		folder := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(folder, "a.mp3"), trmdtest.MP3(trmdtest.Encode(trmd.Analysis{BPM: 120, Cues: []trmd.Cue{{Type: trmd.CueTypeGrid}}, Playtime: 3})), 0o644))
+		nml := filepath.Join(t.TempDir(), "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<NML VERSION="19"><COLLECTION>`+
+			`<ENTRY TITLE="Here"><LOCATION DIR="/:Users/:dj/:" FILE="a.mp3" VOLUME="HD"></LOCATION><MUSICAL_KEY VALUE="21"></MUSICAL_KEY></ENTRY>`+
+			`</COLLECTION></NML>`), 0o644))
+		code, stdout, stderr := run(t, "import", "-v", "-o", filepath.Join(folder, "main.cdb"), "-map", "/Users/dj="+folder, nml)
+		require.Zero(t, code, stderr)
+		require.Contains(t, stdout, "  selected analyses: 1 from the file (no tempo or grid in the collection), 1 key taken from the other\n")
+		require.Contains(t, stdout, "  keys taken from the other:\n    Here ("+filepath.Join(folder, "a.mp3")+")\n")
 	})
 
 	t.Run("no maps", func(t *testing.T) {

@@ -73,6 +73,7 @@ catalog, report, err := importer.Import(ctx, db, src)         // report lists wh
 | `importer` | Import the library of other DJ software: a `Source` from `itunes`, `traktor`, `onelib` or `pdb`, or your own |
 | `itunes` | Read the XML export of iTunes or Music.app |
 | `traktor` | Read a Traktor collection |
+| `traktor/trmd` | Read the tempo, key, cues and loudness Traktor keeps inside MP3 files |
 | `onelib` | Import and export rekordbox [OneLibrary](doc/onelib.md) USB drives |
 | `pdb` | Import, read and write `export.pdb`, the database older players read, from the same tables as `onelib` |
 | `anlz` | Read cues from rekordbox analysis files, and make those files player-ready |

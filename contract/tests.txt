@@ -211,6 +211,7 @@ github.com/DEADBA5E/CDB/internal/command
     summary
     verbose
   TestImportTraktor
+    analysis in a file
     analyze
     analyze with the files gone
     imports
@@ -538,6 +539,65 @@ github.com/DEADBA5E/CDB/source_test
       saved address
       track's own path
     Used
+github.com/DEADBA5E/CDB/traktor/trmd_test
+  TestDecode
+    absent fields
+    damaged
+      CUEP without count
+      another root
+      bytes after cues
+      cue cut short
+      cut short
+      empty
+      size past parent
+      text past its end
+      too many children
+      too many cues
+      wrong number size
+    fields
+    nested too deep
+    not a date
+  TestFind
+    damaged
+      compression
+      extended header cut short
+      extended header past the end
+      extended header too small
+      extended size not syncsafe
+      file cut short
+      frame past the end of an unsynchronized tag
+      frame past the end of the tag
+    found
+      ID3v2.3
+      ID3v2.3 compressed
+      ID3v2.3 extended header
+      ID3v2.3 unsynchronized
+      ID3v2.4
+      ID3v2.4 compressed
+      ID3v2.4 extended header
+      ID3v2.4 grouped
+      ID3v2.4 plain 300, UTF-16
+      ID3v2.4 plain 300, capitals
+      ID3v2.4 plain size of 300
+      ID3v2.4 plain sizes
+      ID3v2.4 unsynchronized frame
+      ID3v2.4 unsynchronized tag
+      another owner first
+      another owner first, damaged
+    none
+      ID3v2.2
+      another owner
+      audio inside the tag's size
+      empty
+      encrypted
+      no PRIV
+      no tag
+    unread
+      a big frame before the data
+  TestReadFile
+    missing
+    with data
+    without
 github.com/DEADBA5E/CDB/traktor_test
   TestArtists
     case and normalization
@@ -571,6 +631,41 @@ github.com/DEADBA5E/CDB/traktor_test
       marker before the start
       marker far after the end
       marker far before the start
+  TestFileAnalysis
+    a file cut short in its ID3 tag
+    a missing file
+    an entry with no analysis
+    an entry with no length
+    another analysis than the collection's
+    damaged Traktor data
+    no Traktor data
+      no ID3 tag
+      no PRIV frame
+    no tempo, cues or key in the file
+    only key text in the collection, nothing in the file
+    selected
+      both full, the collection's newer
+      both full, the file's newer
+      both full, the same day
+      both full, undated collection
+      both full, undated file
+      neither full, a tempo in both
+      neither full, a tempo only in the file
+      neither full, no tempo in either
+      no grid in the file
+      only a key in the collection
+      only key text in the collection
+    tempos
+      0.002 apart
+      a float32 and 6 decimals
+      apart in the 6th digit
+      the same to 6 digits
+    the same analysis as the collection
+    the same analysis, with the key as text in the collection
+  TestFileAnalysisReport
+    a tempo only in the file
+    selected analyses
+    unreadable data
   TestGrid
     markers
       beats before the marker

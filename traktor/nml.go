@@ -15,9 +15,12 @@ import (
 	"github.com/cockroachdb/errors"
 )
 
+// ! FileProvider is the provider of the analyses and cues read from the Traktor data inside audio files, and
+// ! Provider of those from the collection.
 const (
-	CatalogKind = "traktor"
-	Provider    = "traktor"
+	CatalogKind  = "traktor"
+	FileProvider = "traktor-file"
+	Provider     = "traktor"
 )
 
 const (
@@ -56,10 +59,12 @@ type Entry struct {
 	Genre      string
 	ImportDate time.Time
 	// ! Key is the key as Traktor shows it, in the notation it was set to, such as 1m in Open Key.
-	Key         string
-	Label       string
-	LastPlayed  time.Time
-	Location    Location
+	Key        string
+	Label      string
+	LastPlayed time.Time
+	Location   Location
+	// ! Modified is MODIFIED_DATE, the day Traktor last changed the entry.
+	Modified    time.Time
 	MusicalKey  *int64
 	PlayCount   int64
 	Playtime    float64
@@ -135,6 +140,7 @@ type xmlEntry struct {
 		Value string `xml:"VALUE,attr"`
 	} `xml:"MUSICAL_KEY"`
 	Location Location `xml:"LOCATION"`
+	Modified string   `xml:"MODIFIED_DATE,attr"`
 	Tempo    struct {
 		BPM string `xml:"BPM,attr"`
 	} `xml:"TEMPO"`
@@ -246,6 +252,7 @@ func (p *parser) entry(e xmlEntry) Entry {
 		Label:       e.Info.Label,
 		LastPlayed:  p.date(e.Info.LastPlayed),
 		Location:    e.Location,
+		Modified:    p.date(e.Modified),
 		PlayCount:   p.integer(e.Info.PlayCount),
 		Playtime:    p.float(e.Info.PlaytimeF),
 		Ranking:     p.integer(e.Info.Ranking),

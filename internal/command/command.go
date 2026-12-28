@@ -45,7 +45,7 @@ func (t tool) importer() cli.Command {
 	var maps mapFlags
 	fl.Var(&maps, "map", "OLD=NEW|find a .nml's files below OLD in NEW instead; the first -map that matches\nwins. An OLD that starts with / matches any volume, else it starts with\nthe volume's name, as in \"My Disk/Music\". A path no -map matches is\nlooked for as written, then below /Volumes/VOLUME")
 	out := fl.String("o", "", "LIBRARY.cdb|library to import into, instead of the one SRC belongs to")
-	verbose := fl.Bool("v", false, "list what an import with -o skips, or imports without a file")
+	verbose := fl.Bool("v", false, "list the tracks behind what an import with -o reports")
 	return cli.Command{
 		About: `Bring a library up to date with its music folder and the .m3u playlists in it, or import
 an iTunes or Music.app library from its XML export, a Traktor collection from its .nml, or
@@ -63,7 +63,10 @@ to a link to its media folder.
 The track paths of a .nml become relative to the folder of the library. The .nml has those
 of the machine that wrote it; use -map to say where the files are now. Tracks whose file is
 missing or outside that folder come in without one. An import that finds none of its files
-saves nothing, so it can run again with other maps.
+saves nothing, so it can run again with other maps. The tempo, key, cues and beat grid that
+Traktor wrote into an MP3 come in too. They are selected over the .nml's when the .nml has
+none, when only they have both a tempo and a beat grid, when both have and the MP3's are
+newer, or when neither has both and only the MP3's has a tempo.
 
 The track paths of a drive are relative to its top folder, so keep the library there. A drive
 is read from its OneLibrary, or from the export.pdb of older players if it has no other; give
