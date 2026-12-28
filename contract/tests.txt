@@ -564,6 +564,7 @@ github.com/DEADBA5E/CDB/traktor/trmd_test
       extended header too small
       extended size not syncsafe
       file cut short
+      frame past the end of an unsynchronized tag
       frame past the end of the tag
     found
       ID3v2.3
@@ -578,6 +579,7 @@ github.com/DEADBA5E/CDB/traktor/trmd_test
       ID3v2.4 unsynchronized frame
       ID3v2.4 unsynchronized tag
       another owner first
+      another owner first, damaged
     none
       ID3v2.2
       another owner
@@ -585,6 +587,8 @@ github.com/DEADBA5E/CDB/traktor/trmd_test
       encrypted
       no PRIV
       no tag
+    unread
+      a big frame before the data
   TestReadFile
     missing
     with data

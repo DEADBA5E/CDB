@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/zlib"
 	"encoding/binary"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -155,6 +156,12 @@ func TestFind(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, w.Close())
 	compressed := z.Bytes()
+	var other bytes.Buffer
+	w = zlib.NewWriter(&other)
+	_, err = w.Write(priv("other", bytes.Repeat([]byte("other data "), 1000)))
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+	damagedAfterOwner := other.Bytes()[:other.Len()/2]
 	t.Run("found", func(t *testing.T) {
 		for name, b := range map[string][]byte{
 			"ID3v2.3":                      tag(3, 0, nil, text, frame{body: plain, id: "PRIV"}),
@@ -169,6 +176,7 @@ func TestFind(t *testing.T) {
 			"ID3v2.4 unsynchronized frame": tag(4, 0, nil, frame{body: append(syncsafe(len(plain)), unsync(plain)...), flags: 0x03, id: "PRIV"}),
 			"ID3v2.4 unsynchronized tag":   tag(4, 0x80, nil, frame{body: unsync(plain), id: "PRIV"}),
 			"another owner first":          tag(4, 0, nil, frame{body: priv("other", []byte{1, 2}), id: "PRIV"}, frame{body: plain, id: "PRIV"}),
+			"another owner first, damaged": tag(4, 0, nil, frame{body: damagedAfterOwner, flags: 0x08, id: "PRIV"}, frame{body: plain, id: "PRIV"}),
 		} {
 			t.Run(name, func(t *testing.T) {
 				got, err := trmd.Find(bytes.NewReader(b))
@@ -192,17 +200,30 @@ func TestFind(t *testing.T) {
 			})
 		}
 	})
+	t.Run("unread", func(t *testing.T) {
+		for name, s := range map[string]*sparse{"a big frame before the data": pictureFirst(data, 16<<20)} {
+			t.Run(name, func(t *testing.T) {
+				got, err := trmd.Find(s)
+				require.NoError(t, err)
+				require.Equal(t, data, got)
+				require.Less(t, s.read, int64(64<<10))
+			})
+		}
+	})
 	t.Run("damaged", func(t *testing.T) {
 		long := tag(4, 0, nil, text)
 		copy(long[14:18], syncsafe(1000))
+		unsyncedLong := tag(3, 0x80, nil, text)
+		copy(unsyncedLong[14:18], []byte{0, 0, 3, 0xE8})
 		for name, b := range map[string][]byte{
-			"compression":                   tag(4, 0, nil, frame{body: append(syncsafe(10), 1, 2, 3), flags: 0x09, id: "PRIV"}),
-			"extended header cut short":     {'I', 'D', '3', 3, 0, 0x40, 0, 0, 0, 2, 0, 0},
-			"extended header past the end":  tag(3, 0x40, []byte{0, 0, 1, 0}),
-			"extended header too small":     tag(4, 0x40, []byte{0, 0, 0, 2, 1, 0}, text),
-			"extended size not syncsafe":    tag(4, 0x40, []byte{0, 0, 0x80, 6, 1, 0}, text),
-			"file cut short":                tag(4, 0, nil, text)[:20],
-			"frame past the end of the tag": long,
+			"compression":                                 tag(4, 0, nil, frame{body: append(syncsafe(10), 1, 2, 3), flags: 0x09, id: "PRIV"}),
+			"extended header cut short":                   {'I', 'D', '3', 3, 0, 0x40, 0, 0, 0, 2, 0, 0},
+			"extended header past the end":                tag(3, 0x40, []byte{0, 0, 1, 0}),
+			"extended header too small":                   tag(4, 0x40, []byte{0, 0, 0, 2, 1, 0}, text),
+			"extended size not syncsafe":                  tag(4, 0x40, []byte{0, 0, 0x80, 6, 1, 0}, text),
+			"file cut short":                              tag(4, 0, nil, text)[:20],
+			"frame past the end of an unsynchronized tag": unsyncedLong,
+			"frame past the end of the tag":               long,
 		} {
 			t.Run(name, func(t *testing.T) {
 				_, err := trmd.Find(bytes.NewReader(b))
@@ -210,6 +231,38 @@ func TestFind(t *testing.T) {
 			})
 		}
 	})
+}
+
+// ! sparse is size bytes that are zero but for head at the start and tail at the end, and counts the bytes read.
+type sparse struct {
+	head, tail []byte
+	read, size int64
+}
+
+func (s *sparse) ReadAt(p []byte, off int64) (int, error) {
+	if off >= s.size {
+		return 0, io.EOF
+	}
+	n := min(int64(len(p)), s.size-off)
+	clear(p[:n])
+	copy(p, s.head[min(off, int64(len(s.head))):])
+	if at := s.size - int64(len(s.tail)); off+n > at {
+		copy(p[max(at-off, 0):n], s.tail[max(off-at, 0):])
+	}
+	s.read += n
+	if n < int64(len(p)) {
+		return int(n), io.EOF
+	}
+	return int(n), nil
+}
+
+// ! pictureFirst is an ID3v2.4 tag of a picture frame of size bytes and then the PRIV frame of data.
+func pictureFirst(data []byte, size int) *sparse {
+	head := append(append([]byte("APIC"), syncsafe(size)...), 0, 0)
+	tail := append(append([]byte("PRIV"), syncsafe(len(priv("TRAKTOR4", data)))...), 0, 0)
+	tail = append(tail, priv("TRAKTOR4", data)...)
+	body := len(head) + size + len(tail)
+	return &sparse{head: append(append([]byte{'I', 'D', '3', 4, 0, 0}, syncsafe(body)...), head...), size: int64(10 + body), tail: tail}
 }
 
 func TestReadFile(t *testing.T) {
