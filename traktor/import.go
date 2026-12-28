@@ -363,10 +363,10 @@ func (im *builder) add(a *analysis, track string, selected bool) {
 	}
 }
 
-// ! same compares the tempo, key and cues of two entries as precisely as a collection writes them: a cue's
-// ! position to 6 significant digits.
+// ! same compares the tempo, key and cues of two entries as precisely as a collection writes them: the tempo and
+// ! a cue's position to 6 significant digits.
 func same(a, b Entry) bool {
-	if !equal(bpm100(a.BPM), bpm100(b.BPM)) || !equal(musicalKey(a), musicalKey(b)) || len(a.Cues) != len(b.Cues) {
+	if digits(a.BPM) != digits(b.BPM) || !equal(musicalKey(a), musicalKey(b)) || len(a.Cues) != len(b.Cues) {
 		return false
 	}
 	for i, c := range a.Cues {

@@ -1081,6 +1081,24 @@ func TestFileAnalysis(t *testing.T) {
 		require.Len(t, lib.Analyses, 1)
 		require.Equal(t, "8A", *lib.Analyses[0].Key)
 	})
+	t.Run("tempos", func(t *testing.T) {
+		for name, c := range map[string]struct {
+			analyses         int
+			collection, file float64
+		}{
+			"apart in the 6th digit": {analyses: 2, collection: 120.0001, file: 120.0049},
+			"the same to 6 digits":   {analyses: 1, collection: 112.985001, file: 112.984955},
+		} {
+			t.Run(name, func(t *testing.T) {
+				data := fileData()
+				data.BPM = c.file
+				e := same
+				e.BPM = c.collection
+				lib, _ := withFile(t, e, trmdtest.MP3(trmdtest.Encode(data)))
+				require.Len(t, lib.Analyses, c.analyses)
+			})
+		}
+	})
 	t.Run("another analysis than the collection's", func(t *testing.T) {
 		e := same
 		e.Cues = append(slices.Clone(e.Cues), traktor.Cue{HotCue: -1, Name: "Drop", Start: 2000, Type: traktor.CueTypeCue})

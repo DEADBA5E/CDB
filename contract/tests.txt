@@ -637,6 +637,9 @@ github.com/DEADBA5E/CDB/traktor_test
     no Traktor data
       no ID3 tag
       no PRIV frame
+    tempos
+      apart in the 6th digit
+      the same to 6 digits
     the same analysis as the collection
     the same analysis, with the key as text in the collection
   TestFileAnalysisReport
