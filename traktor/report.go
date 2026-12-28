@@ -25,6 +25,7 @@ var pickWords = []wording{
 	{many: "the same in the collection and the file", one: "the same in the collection and the file", reason: PickSame},
 	{many: "from the files (no tempo or grid in the collection)", one: "from the file (no tempo or grid in the collection)", reason: PickFile},
 	{many: "from the files (newer)", one: "from the file (newer)", reason: PickNewer},
+	{many: "from the files (no grid in either, a tempo only in the file)", one: "from the file (no grid in either, a tempo only in the file)", reason: PickTempo},
 }
 
 func (s Skipped) report() importer.Report {

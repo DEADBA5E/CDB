@@ -1137,7 +1137,16 @@ func TestFileAnalysis(t *testing.T) {
 			"both full, the collection's newer": {entry: on(other, 2022), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickCollection, provider: traktor.Provider},
 			"both full, the file's newer":       {entry: on(other, 2020), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickNewer, provider: traktor.FileProvider},
 			"both full, the same day":           {entry: on(other, 2021), file: with(func(a *trmd.Analysis) { a.Modified = day(2021) }), pick: traktor.PickCollection, provider: traktor.Provider},
-			"no grid in the file":               {entry: keyless, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), keys: 1, pick: traktor.PickCollection, provider: traktor.Provider},
+			"neither full, a tempo in both": {
+				entry: traktor.Entry{BPM: 120, Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), keys: 1, pick: traktor.PickCollection, provider: traktor.Provider,
+			},
+			"neither full, a tempo only in the file": {
+				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), pick: traktor.PickTempo, provider: traktor.FileProvider,
+			},
+			"neither full, no tempo in either": {
+				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.BPM = 0 }), pick: traktor.PickCollection, provider: traktor.Provider,
+			},
+			"no grid in the file": {entry: keyless, file: with(func(a *trmd.Analysis) { a.Cues = a.Cues[1:] }), keys: 1, pick: traktor.PickCollection, provider: traktor.Provider},
 			"only a key in the collection": {
 				entry: traktor.Entry{MusicalKey: new(int64(21)), Playtime: 2.5}, file: with(func(a *trmd.Analysis) { a.Key = nil }), keys: 1, pick: traktor.PickFile, provider: traktor.FileProvider,
 			},
@@ -1212,6 +1221,20 @@ func TestFileAnalysisReport(t *testing.T) {
 		require.Equal(t, importer.Groups{
 			{Items: song, Many: "from the files (no tempo or grid in the collection)", One: "from the file (no tempo or grid in the collection)"},
 			{Items: song, Many: "keys taken from the other", One: "key taken from the other"},
+		}, report.Analyses)
+	})
+	t.Run("a tempo only in the file", func(t *testing.T) {
+		root := t.TempDir()
+		data := fileData()
+		data.Cues = data.Cues[1:]
+		require.NoError(t, os.WriteFile(filepath.Join(root, "a.mp3"), trmdtest.MP3(trmdtest.Encode(data)), 0o644))
+		nml := filepath.Join(root, "collection.nml")
+		require.NoError(t, os.WriteFile(nml, []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<NML VERSION="19"><COLLECTION ENTRIES="1"><ENTRY TITLE="Song" ARTIST="Band"><LOCATION DIR="/:" FILE="a.mp3" VOLUME="HD"></LOCATION><MUSICAL_KEY VALUE="21"></MUSICAL_KEY></ENTRY></COLLECTION></NML>`), 0o644))
+		_, report, err := traktor.Source{File: nml, Options: traktor.Options{Maps: []traktor.Map{{New: root, Old: "/"}}, Root: root}}.Read(t.Context())
+		require.NoError(t, err)
+		require.Equal(t, importer.Groups{
+			{Items: []string{"Band - Song (" + filepath.Join(root, "a.mp3") + ")"}, Many: "from the files (no grid in either, a tempo only in the file)", One: "from the file (no grid in either, a tempo only in the file)"},
 		}, report.Analyses)
 	})
 	t.Run("unreadable data", func(t *testing.T) {

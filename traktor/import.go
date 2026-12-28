@@ -36,6 +36,7 @@ const (
 	PickFile       = "file"
 	PickNewer      = "newer"
 	PickSame       = "same"
+	PickTempo      = "tempo"
 )
 
 const (
@@ -350,14 +351,16 @@ func (im *builder) analysis(e Entry, track cdb.Track, file string, found bool) e
 
 // ! pick is which of the collection's analysis, written on the day nmlDay, and the file's, written on fileDay, to
 // ! select. An analysis is full when it has a tempo and a beat grid. The file's is selected when the collection has
-// ! none, when only the file's is full, or when both are and the file's is newer; else the collection's is, so a
-// ! tie goes to the collection.
+// ! none, when only the file's is full, when both are and the file's is newer, or when neither is and only the
+// ! file's has a tempo; else the collection's is, so a tie goes to the collection.
 func pick(nml, file *analysis, nmlDay, fileDay time.Time) string {
 	switch {
 	case nml == nil || !nml.full() && file.full():
 		return PickFile
 	case nml.full() && file.full() && fileDay.After(nmlDay):
 		return PickNewer
+	case !nml.full() && !file.full() && nml.bpm == nil && file.bpm != nil:
+		return PickTempo
 	}
 	return PickCollection
 }

@@ -646,6 +646,9 @@ github.com/DEADBA5E/CDB/traktor_test
       both full, the collection's newer
       both full, the file's newer
       both full, the same day
+      neither full, a tempo in both
+      neither full, a tempo only in the file
+      neither full, no tempo in either
       no grid in the file
       only a key in the collection
       only key text in the collection
@@ -655,6 +658,7 @@ github.com/DEADBA5E/CDB/traktor_test
     the same analysis as the collection
     the same analysis, with the key as text in the collection
   TestFileAnalysisReport
+    a tempo only in the file
     selected analyses
     unreadable data
   TestGrid
