@@ -1178,6 +1178,13 @@ func TestFileAnalysis(t *testing.T) {
 		require.Len(t, lib.Analyses, 1)
 		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
 		require.Empty(t, skipped.Keys)
+		require.Empty(t, skipped.Picks, "Traktor data with nothing in it is no analysis to pick")
+	})
+	t.Run("only key text in the collection, nothing in the file", func(t *testing.T) {
+		lib, skipped := withFile(t, traktor.Entry{Key: "8A", Title: "Song"}, trmdtest.MP3(trmdtest.Encode(trmd.Analysis{Playtime: 3, Version: 7})))
+		require.Len(t, lib.Analyses, 1)
+		require.Equal(t, traktor.Provider, *lib.Analyses[0].Provider)
+		require.Empty(t, skipped.Picks, "the collection's analysis isn't counted as the same as an empty one")
 	})
 	t.Run("no Traktor data", func(t *testing.T) {
 		untagged := []byte{0xFF, 0xFB, 0x90, 0x00}

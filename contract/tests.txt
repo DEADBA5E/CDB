@@ -642,6 +642,7 @@ github.com/DEADBA5E/CDB/traktor_test
       no ID3 tag
       no PRIV frame
     no tempo, cues or key in the file
+    only key text in the collection, nothing in the file
     selected
       both full, the collection's newer
       both full, the file's newer

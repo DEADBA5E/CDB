@@ -60,8 +60,9 @@ var ErrNoFiles = errors.New("no file found")
 // !
 // ! Picks has each entry whose file has an analysis, keyed by where its selected one came from: PickSame when the
 // ! collection has the same analysis, PickFile when the collection has none, or its has no tempo or no beat grid and
-// ! the file's has both, PickNewer when both have both and the file's is newer, and else PickCollection. Keys has the
-// ! entries whose selected analysis has no key of its own and took the other's.
+// ! the file's has both, PickNewer when both have both and the file's is newer, PickTempo when neither has both and
+// ! only the file's has a tempo, and else PickCollection. Keys has the entries whose selected analysis has no key of
+// ! its own and took the other's.
 type Skipped struct {
 	Cues            []Entry
 	Entries         map[string][]SkippedEntry
@@ -87,8 +88,9 @@ type PlaylistEntry struct {
 
 // ! Source is a Traktor collection. Read looks up its files, and an entry whose file is missing or outside the library
 // ! folder comes in without a file, as the iTunes import brings in a track stored elsewhere. It also reads the analysis
-// ! Traktor keeps in each file it finds, which is selected over the collection's when it has a tempo and a beat grid
-// ! and the collection's doesn't, or when both have and the file's is newer.
+// ! Traktor keeps in each file it finds, which is selected over the collection's when the collection has none, when it
+// ! has a tempo and a beat grid and the collection's doesn't, when both have and the file's is newer, or when neither
+// ! has both and only the file's has a tempo.
 type Source struct {
 	File    string
 	Options Options
@@ -315,6 +317,8 @@ func (im *builder) analysis(e Entry, track cdb.Track, file string, found bool) e
 		return err
 	}
 	fe, ok := im.readFile(e, file, found)
+	// ! Traktor data with no tempo, key or cues is no analysis, and isn't the same as the collection's.
+	ok = ok && (fe.BPM != 0 || fe.MusicalKey != nil || len(fe.Cues) > 0)
 	if nml != nil && ok && same(e, fe) {
 		im.skipped.Picks[PickSame] = append(im.skipped.Picks[PickSame], SkippedEntry{Entry: e, File: file})
 		im.add(nml, track.Uuid, true)
