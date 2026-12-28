@@ -67,7 +67,7 @@ func Find(r io.ReaderAt) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
+		if !ok || !frameID(h[:4]) {
 			return nil, ErrNone
 		}
 		id, size := string(h[:4]), t.frameSize(pos, h)
@@ -166,9 +166,12 @@ func (t tag) frameAt(off int64) bool {
 	if n > 0 && id[0] == 0 {
 		return true
 	}
-	if n < len(id) {
-		return false
-	}
+	return n == len(id) && frameID(id[:])
+}
+
+// ! frameID reports whether id can be the ID of a frame. A tag whose size counts more than its frames, as some
+// ! writers' sizes do, is followed by audio where the next frame would be.
+func frameID(id []byte) bool {
 	for _, c := range id {
 		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
 			return false

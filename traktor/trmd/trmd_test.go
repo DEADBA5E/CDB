@@ -187,13 +187,16 @@ func TestFind(t *testing.T) {
 		}
 	})
 	t.Run("none", func(t *testing.T) {
+		overstated := append(tag(3, 0, nil, text)[:26:26], append([]byte{0xFF, 0xFB, 0x90, 0x64, 0, 0x0F, 0xF0, 0}, make([]byte, 20)...)...)
+		copy(overstated[6:10], syncsafe(26))
 		for name, b := range map[string][]byte{
-			"ID3v2.2":       {'I', 'D', '3', 2, 0, 0, 0, 0, 0, 10, 'T', 'T', '2', 0, 0, 1, 0, 0, 0, 0},
-			"another owner": tag(4, 0, nil, frame{body: priv("other", data), id: "PRIV"}),
-			"empty":         nil,
-			"encrypted":     tag(4, 0, nil, frame{body: plain, flags: 0x04, id: "PRIV"}),
-			"no PRIV":       tag(4, 0, nil, text),
-			"no tag":        []byte("RIFF....WAVE"),
+			"ID3v2.2":                     {'I', 'D', '3', 2, 0, 0, 0, 0, 0, 10, 'T', 'T', '2', 0, 0, 1, 0, 0, 0, 0},
+			"another owner":               tag(4, 0, nil, frame{body: priv("other", data), id: "PRIV"}),
+			"audio inside the tag's size": overstated,
+			"empty":                       nil,
+			"encrypted":                   tag(4, 0, nil, frame{body: plain, flags: 0x04, id: "PRIV"}),
+			"no PRIV":                     tag(4, 0, nil, text),
+			"no tag":                      []byte("RIFF....WAVE"),
 		} {
 			t.Run(name, func(t *testing.T) {
 				_, err := trmd.Find(bytes.NewReader(b))
