@@ -1086,9 +1086,20 @@ func TestFileAnalysis(t *testing.T) {
 		require.Len(t, lib.BeatGrids, 2)
 	})
 	t.Run("no Traktor data", func(t *testing.T) {
+		untagged := []byte{0xFF, 0xFB, 0x90, 0x00}
+		titled := append([]byte("ID3\x04\x00\x00\x00\x00\x00\x0bTIT2\x00\x00\x00\x01\x00\x00\x03"), untagged...)
+		for name, b := range map[string][]byte{"no ID3 tag": untagged, "no PRIV frame": titled} {
+			t.Run(name, func(t *testing.T) {
+				lib, skipped := withFile(t, traktor.Entry{}, b)
+				require.Empty(t, lib.Analyses)
+				require.Empty(t, skipped.Files)
+			})
+		}
+	})
+	t.Run("a file cut short in its ID3 tag", func(t *testing.T) {
 		lib, skipped := withFile(t, traktor.Entry{}, trmdtest.MP3(nil)[:20])
 		require.Empty(t, lib.Analyses)
-		require.Empty(t, skipped.Files)
+		require.Len(t, skipped.Files, 1)
 	})
 	t.Run("damaged Traktor data", func(t *testing.T) {
 		lib, skipped := withFile(t, traktor.Entry{BPM: 120, Title: "Song"}, trmdtest.MP3([]byte("DMRT\xff\xff\xff\xff\x00\x00\x00\x00")))

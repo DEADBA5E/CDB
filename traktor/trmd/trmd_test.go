@@ -183,7 +183,6 @@ func TestFind(t *testing.T) {
 			"another owner": tag(4, 0, nil, frame{body: priv("other", data), id: "PRIV"}),
 			"empty":         nil,
 			"encrypted":     tag(4, 0, nil, frame{body: plain, flags: 0x04, id: "PRIV"}),
-			"frame too big": tag(4, 0, nil, text)[:20],
 			"no PRIV":       tag(4, 0, nil, text),
 			"no tag":        []byte("RIFF....WAVE"),
 		} {
@@ -193,9 +192,23 @@ func TestFind(t *testing.T) {
 			})
 		}
 	})
-	t.Run("damaged compression", func(t *testing.T) {
-		_, err := trmd.Find(bytes.NewReader(tag(4, 0, nil, frame{body: append(syncsafe(10), 1, 2, 3), flags: 0x09, id: "PRIV"})))
-		require.ErrorIs(t, err, trmd.ErrFormat)
+	t.Run("damaged", func(t *testing.T) {
+		long := tag(4, 0, nil, text)
+		copy(long[14:18], syncsafe(1000))
+		for name, b := range map[string][]byte{
+			"compression":                   tag(4, 0, nil, frame{body: append(syncsafe(10), 1, 2, 3), flags: 0x09, id: "PRIV"}),
+			"extended header cut short":     {'I', 'D', '3', 3, 0, 0x40, 0, 0, 0, 2, 0, 0},
+			"extended header past the end":  tag(3, 0x40, []byte{0, 0, 1, 0}),
+			"extended header too small":     tag(4, 0x40, []byte{0, 0, 0, 2, 1, 0}, text),
+			"extended size not syncsafe":    tag(4, 0x40, []byte{0, 0, 0x80, 6, 1, 0}, text),
+			"file cut short":                tag(4, 0, nil, text)[:20],
+			"frame past the end of the tag": long,
+		} {
+			t.Run(name, func(t *testing.T) {
+				_, err := trmd.Find(bytes.NewReader(b))
+				require.ErrorIs(t, err, trmd.ErrFormat)
+			})
+		}
 	})
 }
 

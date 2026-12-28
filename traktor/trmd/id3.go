@@ -59,12 +59,15 @@ func Find(r io.ReaderAt) ([]byte, error) {
 	}
 	if flags&0x40 != 0 {
 		if len(tag) < 4 {
-			return nil, ErrNone
+			return nil, damagedf("the ID3 extended header is cut short")
 		}
 		skip := uint64(binary.BigEndian.Uint32(tag)) + 4
 		if version == 4 {
-			s, _ := syncsafe(tag)
+			s, ok := syncsafe(tag)
 			skip = uint64(s)
+			if !ok || s < 6 {
+				return nil, damagedf("the ID3 extended header is damaged")
+			}
 		}
 		if skip > uint64(len(tag)) {
 			return nil, damagedf("the ID3 extended header is damaged")
@@ -79,7 +82,7 @@ func Find(r io.ReaderAt) ([]byte, error) {
 			size = s
 		}
 		if uint64(size) > uint64(len(tag)-10) {
-			return nil, ErrNone
+			return nil, damagedf("frame %q runs past the end of the ID3 tag", id)
 		}
 		body, fl := tag[10:10+size], tag[9]
 		tag = tag[10+size:]

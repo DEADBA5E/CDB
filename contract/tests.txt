@@ -557,7 +557,14 @@ github.com/DEADBA5E/CDB/traktor/trmd_test
     nested too deep
     not a date
   TestFind
-    damaged compression
+    damaged
+      compression
+      extended header cut short
+      extended header past the end
+      extended header too small
+      extended size not syncsafe
+      file cut short
+      frame past the end of the tag
     found
       ID3v2.3
       ID3v2.3 compressed
@@ -576,7 +583,6 @@ github.com/DEADBA5E/CDB/traktor/trmd_test
       another owner
       empty
       encrypted
-      frame too big
       no PRIV
       no tag
   TestReadFile
@@ -617,12 +623,15 @@ github.com/DEADBA5E/CDB/traktor_test
       marker far after the end
       marker far before the start
   TestFileAnalysis
+    a file cut short in its ID3 tag
     a missing file
     an entry with no analysis
     an entry with no length
     another analysis than the collection's
     damaged Traktor data
     no Traktor data
+      no ID3 tag
+      no PRIV frame
     the same analysis as the collection
   TestFileAnalysisReport
     unreadable data
